@@ -94,4 +94,4 @@ Keys, themes and your own actions, in a small Lua file. See the [example](exampl
 
 **[The guide](docs/guide.md)** covers review, tabs, configuration, what works in which terminal, and safety.
 
-<sub>The GIFs show the real tool with a scripted agent and faster checks. MIT licence.</sub>
+<sub>The GIFs show the real tool with a scripted agent and faster checks. [Apache 2.0](LICENSE) licence.</sub>
