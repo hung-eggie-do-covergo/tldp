@@ -16,13 +16,10 @@
 </g>
 <g stroke="#f5b94a" stroke-width="13" stroke-linecap="round"><path d="M352 192 L360 158"/><path d="M385 203 L408 175"/><path d="M410 226 L443 211"/></g>
 <g filter="url(#pd)" transform="rotate(6 300 270)">
-<rect x="462" y="222" width="90" height="184" rx="18" fill="#7aa2f7"/>
-<rect x="440" y="214" width="34" height="200" rx="15" fill="#dfe6ff"/>
-<path d="M400 236 H446 V384 H412 Q392 384 392 360 V250 Z" fill="url(#pf)"/>
+<path d="M400 243 H440 C470 243 480 262 570 262 V372 C490 372 474 389 440 389 H412 Q392 389 392 360 V250 Z" fill="#fdcf7b" stroke="#a85f12" stroke-width="6" stroke-linejoin="round"/>
 <rect x="372" y="352" width="76" height="40" rx="20" fill="url(#pf)" stroke="#a85f12" stroke-width="6"/><rect x="362" y="320" width="90" height="40" rx="20" fill="url(#pf)" stroke="#a85f12" stroke-width="6"/><rect x="356" y="288" width="96" height="40" rx="20" fill="url(#pf)" stroke="#a85f12" stroke-width="6"/>
 <rect x="290" y="240" width="164" height="50" rx="25" fill="url(#pf)" stroke="#a85f12" stroke-width="6"/>
-<path d="M438 243 H458 V384 H440 Z" fill="#f7bb5a"/>
+<path d="M426 246 H440 C470 246 480 265 520 265 V300 H426 Z" fill="#fdcf7b"/>
 <path d="M448 256 C424 236 414 262 392 292 C380 312 404 330 420 312 L446 288" fill="url(#pf)" stroke="#a85f12" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="440" y="214" width="34" height="200" rx="15" fill="#dfe6ff"/>
 <path d="M298 256 q6 -9 18 -9" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="6" stroke-linecap="round"/>
 </g></g></svg>
