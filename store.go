@@ -194,9 +194,21 @@ func locked(d string, do func() error) error {
 	return do()
 }
 
-// listening says whether a wait is running. It holds a shared lock for as long as it lives.
-func listening(d string) bool {
-	f, err := openLock(filepath.Join(d, ".wait.lock"))
+// listening says whether a wait is running, and watching the same of a changed.
+func listening(d string) bool { return held(filepath.Join(d, ".wait.lock")) }
+func watching(d string) bool  { return held(filepath.Join(d, ".changed.lock")) }
+
+// hold takes a shared lock that says someone listens, for as long as this process lives.
+func hold(p string) (*os.File, error) {
+	f, err := openLock(p)
+	if err == nil {
+		err = flock(f, syscall.LOCK_SH)
+	}
+	return f, err
+}
+
+func held(p string) bool {
+	f, err := openLock(p)
 	if err != nil {
 		return false
 	}

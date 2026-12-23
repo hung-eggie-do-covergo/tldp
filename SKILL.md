@@ -25,7 +25,8 @@ Outside Rex, tmux and herdr, ask the user to run `tldp render <name>` in another
 Run both of these as background commands. Each exits when something happens, and its exit is what wakes you:
 
 - `tldp wait <name>` prints new notes: from the user, from a review, or from another agent.
-- `tldp changed <name>` prints which check changed. It remembers values between runs.
+- `tldp changed <name>` prints which check changed, also since the last run. It skips what needs nothing from you, such as
+  checks that start after your push. No checks, or only merged PRs: you don't need it.
 
 If your harness doesn't tell you when a background command ends, run `tldp inbox <name>` between steps instead: it prints new
 notes and returns at once.

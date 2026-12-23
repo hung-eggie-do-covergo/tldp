@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -298,13 +300,12 @@ func prCard(e *Entry, ref string, n int, now float64, spin string) []string {
 			break
 		}
 	}
+	if said == "merged" && e.Code == 0 && !(e.Since > 0 && now-e.Since < fresh) {
+		return []string{mergedLine(e, m, n, now)}
+	}
 	line := fmt.Sprintf("%s \033]8;;https://github.com/%s/%s/pull/%s\033\\\033[4m%s\033[24m\033]8;;\033\\", paint(icon, c), m[1], m[2], m[3], paint(first(e.Label, n-2), "link"))
 	if left := n - size(e.Label) - 3; left > 1 {
-		title := short(e.Extra, left)
-		if len(parts) == 1 && parts[0] == "merged" {
-			title = paint(title, "dim")
-		}
-		line += " " + title
+		line += " " + short(e.Extra, left)
 	}
 	lines, row, used := []string{line}, " ", 1
 	add := func(drawn string, wide int) {
@@ -339,8 +340,34 @@ func prCard(e *Entry, ref string, n int, now float64, spin string) []string {
 	return append(lines, row)
 }
 
+// mergedLine keeps a finished PR to one line.
+func mergedLine(e *Entry, m []string, n int, now float64) string {
+	facts := " merged"
+	if e.Since > 0 {
+		facts += sep + ago(now-e.Since) + " ago"
+	}
+	label := first(e.Label, n-2)
+	line := paint(icons["good"], "good") + " " + fmt.Sprintf("\033]8;;https://github.com/%s/%s/pull/%s\033\\\033[4m%s\033[24m\033]8;;\033\\", m[1], m[2], m[3], paint(label, "dim"))
+	if e.Extra != "" {
+		facts += "  " + e.Extra
+	}
+	return line + paint(short(facts, max(0, n-2-size(label))), "dim")
+}
+
+const stale = 30 * 60 // seconds after which steps that nobody edited are worth a mention
+
+// stepsAge gives the seconds since STATUS.md was edited, or 0 if no step is open.
+func stepsAge(d string) float64 {
+	at := filepath.Join(d, "STATUS.md")
+	info, err := os.Stat(at)
+	if done, all := marks(splitLines(read(at))); err != nil || done == all {
+		return 0
+	}
+	return time.Since(info.ModTime()).Seconds()
+}
+
 // agentLine says which agent this belongs to, what it is doing, and whether a note would wake it.
-func agentLine(who *Who, heard bool, n int, spin, rest string) string {
+func agentLine(who *Who, heard, blind bool, n int, spin, rest string) string {
 	if who.State == "gone" {
 		return paint("✗", "bad") + paint(first(" agent gone; run tldp link in its new terminal", n-1), "bad")
 	}
@@ -356,6 +383,9 @@ func agentLine(who *Who, heard bool, n int, spin, rest string) string {
 	ear, tone := "not listening", "warn"
 	if heard {
 		ear, tone = "listening", "dim"
+		if blind {
+			ear, tone = "hears notes, not checks", "warn"
+		}
 	}
 	room := n - 2 - size(word) - size(ear) - 2*size(sep)
 	if room < 3 {
@@ -413,6 +443,24 @@ func sections(status []string) (kept []Section) {
 		}
 		used[name] = true
 		kept = append(kept, Section{name, s.Lines})
+	}
+	return
+}
+
+// cutSection takes a "## name" section out of the lines.
+func cutSection(status []string, name string) (kept, cut []string) {
+	inside := false
+	for _, l := range status {
+		if strings.HasPrefix(l, "#") {
+			if inside = strings.EqualFold(strings.TrimSpace(strings.TrimPrefix(l, "## ")), name); inside {
+				continue
+			}
+		}
+		if inside && strings.TrimSpace(l) != "" {
+			cut = append(cut, l)
+		} else if !inside {
+			kept = append(kept, l)
+		}
 	}
 	return
 }
@@ -546,7 +594,7 @@ type Frame struct {
 	Now           float64
 	Tick          int
 	Who           *Who
-	Heard         bool
+	Heard, Blind  bool // whether a note wakes the agent, and whether it misses changed checks
 	Footer        []string
 	View          *View
 	Jobs          []Job
@@ -568,13 +616,18 @@ func (f Frame) draw() []string {
 	}
 	head := []string{fit(title, n, known, "title")}
 	if f.Who != nil {
-		head = append(head, zone("do:go", agentLine(f.Who, f.Heard, n, spin, string(pulse[f.Tick/2%len(pulse)]))))
+		head = append(head, zone("do:go", agentLine(f.Who, f.Heard, f.Blind, n, spin, string(pulse[f.Tick/2%len(pulse)]))))
 	}
 	done, all := marks(f.Status)
 	if all > 0 {
 		long := max(5, min(24, n-12))
 		full := long * done / all
 		head = append(head, paint(strings.Repeat("━", full), "good")+paint(strings.Repeat("━", long-full), "dim")+fmt.Sprintf(" %d/%d", done, all))
+		if age := stepsAge(f.Dir); age >= stale {
+			if text := sep + "updated " + ago(age) + " ago"; long+size(fmt.Sprintf(" %d/%d", done, all)+text) <= n {
+				head[len(head)-1] += paint(text, "dim")
+			}
+		}
 	}
 
 	body, red := []string{}, false
@@ -584,15 +637,20 @@ func (f Frame) draw() []string {
 			line += paint(" "+spin, "warn")
 		}
 		body = append(body, "", line)
-		pad, others := 0, []*Entry{}
+		pad, others, finished := 0, []*Entry{}, []string{}
 		for _, e := range f.Live {
 			red = red || e.bad()
 			if ref := prOf(e.Cmd); ref != "" {
-				body = append(body, prCard(e, ref, n, f.Now, spin)...)
+				if card := prCard(e, ref, n, f.Now, spin); len(card) == 1 {
+					finished = append(finished, card...)
+				} else {
+					body = append(body, card...)
+				}
 			} else {
 				others, pad = append(others, e), max(pad, size(e.Label))
 			}
 		}
+		body = append(body, finished...)
 		if len(others) > 0 && len(others) < len(f.Live) {
 			body = append(body, "")
 		}
@@ -602,9 +660,14 @@ func (f Frame) draw() []string {
 	}
 
 	gone := f.Who != nil && f.Who.State == "gone"
-	planned := []string{}
+	planned, mine := []string{}, false
 	if len(f.Jobs) > 0 {
 		planned = append([]string{"", paint("Scheduled", "title")}, jobLines(f.Jobs, gone, n, time.UnixMilli(int64(f.Now*1000)))...)
+		var own []string
+		if f.Status, own = cutSection(f.Status, "Scheduled"); len(own) > 0 { // the agent's own words go under the same heading
+			planned = append(append(planned, ""), steps(own, n, known, spin, true)...)
+			mine = strings.Contains(strings.Join(own, "\n"), "(you)")
+		}
 	}
 
 	foot := []string{""}
@@ -625,6 +688,8 @@ func (f Frame) draw() []string {
 		style := ""
 		if gone {
 			style = "bad"
+		} else if mine {
+			style = "warn"
 		}
 		tabs = append(tabs, Tab{"Scheduled", strconv.Itoa(len(f.Jobs)), style})
 	}

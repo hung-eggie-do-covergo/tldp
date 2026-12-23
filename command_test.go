@@ -120,10 +120,17 @@ func TestChangedWakesAndRemembersBetweenRuns(t *testing.T) {
 	x.run("check", "p", "ci", "cat "+x.tmp+"/value")
 	p := x.start("changed", "p")
 	x.settled()
-	x.value("running")
-	equal(t, x.end(p), "ci: queued -> running\n")
+	x.value("running") // not worth waking for
+	time.Sleep(300 * time.Millisecond)
+	equal(t, []bool{p.alive(), watching(x.d)}, []bool{true, true})
+	x.value("failed")
+	equal(t, x.end(p), "ci: running -> failed\n")
+	equal(t, watching(x.d), false)
+	old := time.Now().Add(-2 * time.Hour)
+	write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] build\n")
+	os.Chtimes(filepath.Join(x.d, "STATUS.md"), old, old)
 	x.value("success") // nobody is watching now
-	equal(t, x.run("changed", "p"), "ci: running -> success\n")
+	equal(t, x.run("changed", "p"), "ci: failed -> success\n(STATUS.md was last edited 2h ago: bring its steps up to date)\n")
 }
 
 func TestReplacingACheckIsNotAChange(t *testing.T) {
@@ -148,7 +155,10 @@ func TestPRReportsOnlyThePartThatMoved(t *testing.T) {
 	p := x.start("changed", "p")
 	x.settled()
 	x.value(reply(pull("", [4]string{"unit", "FAILURE", "1", "COMPLETED"})))
-	equal(t, x.end(p), "api#7: checks running -> 1 check failed\n")
+	equal(t, x.end(p), "api#7: checks running -> 1 check failed (now: needs review · 1 check failed · no open threads)\n")
+	x.value(reply(pull(`,"state":"MERGED"`)))
+	equal(t, x.run("changed", "p"), "api#7: needs review · 1 check failed · no open threads -> merged\n")
+	matches(t, x.run("changed", "p", "--help"), "tldp changed NAME")
 }
 
 func TestWithoutGh(t *testing.T) {

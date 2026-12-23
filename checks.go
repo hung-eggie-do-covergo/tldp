@@ -111,6 +111,8 @@ func each[T, R any](items []T, do func(T) R) []R {
 	return out
 }
 
+var merged sync.Map // PR -> title; merged is final, so GitHub is not asked again
+
 func runChecks(d string) []Result {
 	// Panes start with a login shell's env, not ours; init and check save the agent's PATH so gh etc. resolve.
 	env := os.Environ()
@@ -121,11 +123,17 @@ func runChecks(d string) []Result {
 		var lines []string
 		var code int
 		if ref := prOf(c.Cmd); ref != "" {
+			if old, ok := merged.Load(ref); ok {
+				return Result{c, "merged", old.(string), 0}
+			}
 			lines, code = prState(ref, env)
 		} else {
 			lines, code = run([]string{"/bin/sh", "-c", c.Cmd}, env, 45*time.Second)
 		}
 		lines = append(lines, "", "")
+		if isPR(c.Cmd) && code == 0 && lines[0] == "merged" {
+			merged.Store(prOf(c.Cmd), lines[1])
+		}
 		return Result{c, lines[0], lines[1], code}
 	})
 }
@@ -162,11 +170,49 @@ func contains(all []string, x string) bool {
 	return false
 }
 
+var underway = regexp.MustCompile(`(?i)\b(running|queued|in[ _-]?progress|pending|waiting)\b`)
+
+// isNews says whether a change is worth waking the agent for. What it caused itself, such as checks that start, is not.
+func isNews(old, new *Entry) bool {
+	a, b := old.val(), new.val()
+	if new.Code != 0 || old.Code != 0 || a == "" || b == "" {
+		return true
+	}
+	if !isPR(new.Cmd) {
+		return !underway.MatchString(a) || !underway.MatchString(b) || underway.ReplaceAllString(a, "") != underway.ReplaceAllString(b, "")
+	}
+	was, is := strings.Split(a, sep), strings.Split(b, sep)
+	threads := func(parts []string) (n int) {
+		for _, p := range parts {
+			if openThreads.MatchString(p) {
+				fmt.Sscan(p, &n)
+			}
+		}
+		return
+	}
+	for _, p := range without(is, was) {
+		switch {
+		case p == "checks running", p == "no checks":
+		case p == "no open threads" && contains(is, "checks running"): // a push; the checks' result comes next
+		case p == "needs review" && contains(was, "no review required"):
+		case openThreads.MatchString(p) && threads(is) < threads(was):
+		default:
+			return true
+		}
+	}
+	return contains(was, "draft") && !contains(is, "draft")
+}
+
 // difference says what to tell the agent about one check. A PR names only the parts that moved.
 func difference(old, new *Entry) string {
 	if isPR(new.Cmd) && old.val() != "" {
 		a, b := strings.Split(old.val(), sep), strings.Split(new.val(), sep)
-		return strings.Join(without(a, b), sep) + " -> " + strings.Join(without(b, a), sep)
+		moved := without(b, a)
+		text := strings.Join(without(a, b), sep) + " -> " + strings.Join(moved, sep)
+		if len(moved) < len(b) {
+			text += " (now: " + new.val() + ")"
+		}
+		return text
 	}
 	return old.val() + " -> " + new.val()
 }

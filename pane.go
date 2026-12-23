@@ -24,6 +24,7 @@ type Pane struct {
 	again     chan bool
 	who       *Who
 	heard     bool
+	blind     bool // checks can change without the agent hearing of it
 	status    []string
 	mode      string // "", note, panel or theme
 	text      string
@@ -618,7 +619,7 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 // draw gives everything on screen, as exactly height lines.
 func (p *Pane) draw(status []string, n, height, tick int) []string {
 	foot := p.footer(n, height)
-	lines := Frame{p.name, p.d, status, p.live, p.busy, n, height, now(), tick, p.who, p.heard, foot, &p.view, p.jobs}.draw()
+	lines := Frame{p.name, p.d, status, p.live, p.busy, n, height, now(), tick, p.who, p.heard, p.blind, foot, &p.view, p.jobs}.draw()
 	if p.mode == "panel" || p.mode == "theme" {
 		space := height - len(foot)
 		box, wide := p.menu(n, space)
@@ -650,7 +651,10 @@ func (p *Pane) lines(n, height, tick int) []string {
 				p.status[i] = clean(l)
 			}
 		}
-		p.heard = listening(p.d)
+		p.heard, p.blind = listening(p.d), false
+		for _, e := range p.live {
+			p.blind = p.blind || e.val() != "merged" && !watching(p.d)
+		}
 	}
 	if p.said != "" && time.Now().After(p.saidUntil) {
 		p.said = ""

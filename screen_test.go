@@ -709,3 +709,46 @@ func TestPickerAndDraftsPerWorktree(t *testing.T) {
 	p.input("jj\r")
 	equal(t, p.picked.Path, x.repo)
 }
+
+func TestMergedPRsStepAside(t *testing.T) {
+	p := testPane(t)
+	done, open := entry("api#7", "tldp pr-state acme/api#7", "merged"), entry("web#8", "tldp pr-state acme/web#8", "approved · checks passed")
+	done.Extra, done.Since, open.Extra = "Add export", now()-7200, "Show it"
+	p.live = []*Entry{done, open}
+	matches(t, stripAll(p.draw([]string{"# T"}, 60, 30, 0)), `web#8 Show it\n +approved · checks passed\n✓ api#7 merged · 2h ago  Add export\n`)
+	p.see(t, 24, 12)
+	done.Since, done.Moved = now(), map[string]bool{"merged": true} // stands out at first
+	matches(t, stripAll(p.draw([]string{"# T"}, 60, 30, 0)), `api#7 Add export\n +merged`)
+}
+
+func TestScheduledIsOneTab(t *testing.T) {
+	p := testPane(t)
+	p.jobs = []Job{{ID: "1", Text: "check the deploy", Next: time.Now().Add(time.Hour)}}
+	status := []string{"# T", "[ ] a", "## Scheduled", "- then tell QA (you)", "## Later", "- b"}
+	screen := stripAll(p.draw(status, 60, 30, 0))
+	equal(t, strings.Count(screen, "Scheduled"), 2) // the tab and the heading
+	has(t, screen, "check the deploy")
+	has(t, screen, "then tell QA")
+	p.view.Tab = "Scheduled"
+	screen = stripAll(p.draw(status, 60, 30, 0))
+	has(t, screen, "then tell QA")
+	hasNot(t, screen, "- b")
+	p.jobs, p.view.Tab = nil, "Scheduled" // nothing planned: an ordinary section
+	has(t, stripAll(p.draw(status, 60, 30, 0)), "then tell QA")
+}
+
+func TestStaleStepsAndMissedChecksShow(t *testing.T) {
+	p := testPane(t)
+	at := filepath.Join(p.d, "STATUS.md")
+	draw := func() string { return stripAll(p.draw(splitLines(read(at)), 60, 30, 0)) }
+	write(at, "# T\n[~] a\n")
+	hasNot(t, draw(), "updated")
+	old := time.Now().Add(-3 * time.Hour)
+	os.Chtimes(at, old, old)
+	has(t, draw(), "0/1 · updated 3h ago")
+	write(at, "# T\n[x] a\n")
+	os.Chtimes(at, old, old)
+	hasNot(t, draw(), "updated")
+	p.who, p.heard, p.blind = &Who{State: "idle", Name: "a"}, true, true
+	has(t, draw(), "hears notes, not checks")
+}

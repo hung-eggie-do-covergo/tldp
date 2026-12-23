@@ -283,10 +283,9 @@ func closePane(name string) {
 func wait(d string) {
 	at, err := link(d)
 	check(err)
-	lock, err := openLock(filepath.Join(d, ".wait.lock")) // held until we exit: it says that someone listens
+	lock, err := hold(filepath.Join(d, ".wait.lock"))
 	check(err)
 	defer lock.Close()
-	check(flock(lock, syscall.LOCK_SH))
 	for ; ; time.Sleep(tick) {
 		stillWanted(d, at)
 		found, err := takeNotes(d)
@@ -324,6 +323,9 @@ func inbox(names []string) {
 func changed(d string) {
 	at, err := link(d)
 	check(err)
+	lock, err := hold(filepath.Join(d, ".changed.lock"))
+	check(err)
+	defer lock.Close()
 	// The last values are kept on disk, so a change between two runs is reported by the next one.
 	seen := filepath.Join(d, ".seen.json")
 	base := map[string]*Entry{}
@@ -335,11 +337,14 @@ func changed(d string) {
 			was := base[r.Label]
 			e := settle(was, r)
 			new[r.Label] = e
-			if was != nil && was.Cmd == r.Cmd && was.val() != e.val() && (was.Val != nil || e.Code != 0) {
+			if was != nil && was.Cmd == r.Cmd && was.val() != e.val() && (was.Val != nil || e.Code != 0) && isNews(was, e) {
 				diff += r.Label + ": " + difference(was, e) + "\n"
 			}
 		}
 		base = new
+		if age := stepsAge(d); diff != "" && age >= stale {
+			diff += "(STATUS.md was last edited " + ago(age) + " ago: bring its steps up to date)\n"
+		}
 		if _, err := os.Stdout.WriteString(diff); err != nil { // before the mark: better twice than never
 			os.Exit(1)
 		}
@@ -391,7 +396,7 @@ var word = regexp.MustCompile(`^[a-z]+$`)
 func main() {
 	args := os.Args[1:]
 	for i, a := range args {
-		if i < 2 && (a == "-h" || a == "--help") {
+		if (i < 2 || i == 2 && args[0] != "note" && args[0] != "check") && (a == "-h" || a == "--help") {
 			fmt.Println(help)
 			return
 		}

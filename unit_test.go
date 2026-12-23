@@ -429,3 +429,38 @@ func TestMain(m *testing.M) {
 	browse = func(url string) error { opened = append(opened, url); return nil } // never the real browser
 	os.Exit(m.Run())
 }
+
+func TestOnlyNewsWakesTheAgent(t *testing.T) {
+	const pr = "tldp pr-state acme/api#7"
+	for _, x := range []struct {
+		cmd, old, new string
+		news          bool
+	}{
+		{pr, "needs review · checks passed · 2 open threads", "needs review · checks running · no open threads", false},
+		{pr, "needs review · behind base · checks passed · no open threads", "needs review · checks passed · no open threads", false},
+		{pr, "no review required · checks passed · no open threads", "needs review · checks passed · no open threads", false},
+		{pr, "needs review · checks passed · 2 open threads", "needs review · checks passed · 1 open thread", false},
+		{pr, "needs review · checks passed · 1 open thread", "needs review · checks passed · no open threads", true},
+		{pr, "needs review · checks passed · 1 open thread", "needs review · checks running · 2 open threads", true},
+		{pr, "needs review · checks running · no open threads", "needs review · checks passed · no open threads", true},
+		{pr, "approved · checks passed · no open threads", "needs review · checks running · no open threads", true},
+		{pr, "draft · needs review · checks passed · no open threads", "needs review · checks passed · no open threads", true},
+		{pr, "approved · checks passed · no open threads", "merged", true},
+		{"x", "queued", "in_progress", false},
+		{"x", "#303 pending", "#304 pending", true},
+		{"x", "running", "completed success", true},
+		{"x", "2.1", "2.2", true},
+	} {
+		if isNews(entry("l", x.cmd, x.old), entry("l", x.cmd, x.new)) != x.news {
+			t.Errorf("%s -> %s: want %v", x.old, x.new, x.news)
+		}
+	}
+}
+
+func TestMergedIsNotAskedAgain(t *testing.T) {
+	d := t.TempDir()
+	write(d+"/checks.tsv", "z#1\ttldp pr-state acme/z#1\n")
+	merged.Store("acme/z#1", "A title")
+	got := runChecks(d)[0]
+	equal(t, []string{got.Val, got.Extra}, []string{"merged", "A title"})
+}
