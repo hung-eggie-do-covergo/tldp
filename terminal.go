@@ -1,0 +1,195 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+	"unicode/utf8"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	// Alternate screen, no cursor, no wrap, and tell us about focus.
+	enterScreen = "\033[?1049h\033[?25l\033[?7l\033[?1004h"
+	leaveScreen = "\033[0m\033[?1003l\033[?1006l\033[?1004l\033[?7h\033[?25h\033[?1049l"
+	mouseOn     = "\033[?1003h\033[?1006h"
+	mouseOff    = "\033[?1003l\033[?1006l"
+)
+
+// Terminal is the one we run in, while we have it to ourselves.
+type Terminal struct {
+	keyboard bool     // it can be read
+	shown    []string // the last frame
+	w, h     int
+	mouse    bool
+	asked    int    // the tick at which it was last asked for its background colour
+	partial  []byte // the start of a character
+}
+
+// takeTerminal takes over the screen and the keyboard; restore gives them back.
+func takeTerminal() *Terminal {
+	stdin := int(os.Stdin.Fd())
+	before, _ := unix.IoctlGetTermios(stdin, getTermios)
+	if before != nil {
+		raw := *before
+		raw.Lflag &^= unix.ECHO | unix.ICANON
+		raw.Cc[unix.VMIN], raw.Cc[unix.VTIME] = 1, 0
+		unix.IoctlSetTermios(stdin, setTermios, &raw)
+	}
+	os.Stdout.WriteString(enterScreen)
+	var once sync.Once
+	restore = func() {
+		once.Do(func() {
+			os.Stdout.WriteString(leaveScreen)
+			if before != nil {
+				unix.IoctlSetTermios(stdin, setTermios, before)
+			}
+		})
+	}
+	return &Terminal{keyboard: before != nil, asked: -1}
+}
+
+func (t *Terminal) askBackground(tick int) {
+	if t.keyboard && tick != t.asked {
+		t.asked = tick
+		os.Stdout.WriteString("\033]11;?\033\\")
+	}
+}
+
+func (t *Terminal) wantMouse(on bool) {
+	if on == t.mouse {
+		return
+	}
+	t.mouse = on
+	if on {
+		os.Stdout.WriteString(mouseOn)
+	} else {
+		os.Stdout.WriteString(mouseOff)
+	}
+}
+
+// show draws a frame. Only changed lines are written, so animation doesn't flicker.
+func (t *Terminal) show(lines []string, w, h int, base, alerts string) {
+	var out strings.Builder
+	if w != t.w || h != t.h {
+		t.w, t.h, t.shown = w, h, nil
+		out.WriteString("\033[2J")
+	}
+	for i := range lines {
+		lines[i] = base + strings.ReplaceAll(lines[i], "\033[0m", base)
+		if i >= len(t.shown) || t.shown[i] != lines[i] {
+			fmt.Fprintf(&out, "\033[%d;1H%s\033[K%s\033[0m", i+1, base, lines[i])
+		}
+	}
+	t.shown = lines
+	out.WriteString(alerts)
+	if out.Len() > 0 {
+		os.Stdout.WriteString(out.String())
+	}
+}
+
+// read waits for input until a time, and gives what was typed.
+func (t *Terminal) read(until time.Time) string {
+	if !t.keyboard {
+		time.Sleep(time.Until(until))
+		return ""
+	}
+	stdin := int(os.Stdin.Fd())
+	var ready unix.FdSet
+	ready.Set(stdin)
+	wait := unix.NsecToTimeval(max(0, time.Until(until)).Nanoseconds())
+	if n, err := unix.Select(stdin+1, &ready, nil, nil, &wait); err != nil || n == 0 {
+		return ""
+	}
+	buf := make([]byte, 4096)
+	n, err := unix.Read(stdin, buf)
+	if err == unix.EINTR || err == unix.EAGAIN {
+		return ""
+	}
+	if n <= 0 { // closed
+		t.keyboard = false
+		return ""
+	}
+	return t.whole(buf[:n])
+}
+
+// whole gives the text so far, and keeps half a character for the next read.
+func (t *Terminal) whole(got []byte) string {
+	t.partial = append(t.partial, got...)
+	cut := len(t.partial)
+	for i := 1; i < 4 && i <= len(t.partial); i++ {
+		if tail := t.partial[len(t.partial)-i:]; utf8.RuneStart(tail[0]) {
+			if !utf8.FullRune(tail) {
+				cut -= i
+			}
+			break
+		}
+	}
+	text := strings.ToValidUTF8(string(t.partial[:cut]), "\uFFFD")
+	t.partial = slices.Clone(t.partial[cut:])
+	return text
+}
+
+func isTerminal(f *os.File) bool {
+	_, err := unix.IoctlGetTermios(int(f.Fd()), getTermios)
+	return err == nil
+}
+
+func terminalSize() (int, int) {
+	w, err := unix.IoctlGetWinsize(int(os.Stdout.Fd()), unix.TIOCGWINSZ)
+	if err != nil || w.Col == 0 || w.Row == 0 {
+		return 80, 24
+	}
+	return int(w.Col), int(w.Row)
+}
+
+var restore = func() {} // puts the terminal back
+
+// guard runs background work; if it crashes, the terminal is put back first so the message can be read.
+func guard(do func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			restore()
+			panic(r)
+		}
+	}()
+	do()
+}
+
+// lend gives the terminal to a command until it ends, and returns its result.
+func lend(cmd []string, quit chan os.Signal) string {
+	tmp, err := os.MkdirTemp("", "tldp")
+	if err != nil {
+		return err.Error()
+	}
+	defer os.RemoveAll(tmp)
+	f := filepath.Join(tmp, "result")
+	os.Stdout.WriteString("\033[2J\033[H")
+	c := attached(cmd[0], cmd[1:]...)
+	c.Env = append(os.Environ(), "TLDP_RESULT="+f)
+	if err = c.Start(); err == nil {
+		ended := make(chan error, 1)
+		go func() { ended <- c.Wait() }()
+		for running := true; running; {
+			select {
+			case err = <-ended:
+				running = false
+			case sig := <-quit:
+				if sig != syscall.SIGINT { // ctrl+c was meant for the command
+					c.Process.Signal(sig)
+					defer func() { quit <- sig }()
+				}
+			}
+		}
+	}
+	if said := read(f); said != "" || err == nil {
+		return said
+	}
+	return cmd[len(cmd)-2] + " stopped: " + err.Error()
+}

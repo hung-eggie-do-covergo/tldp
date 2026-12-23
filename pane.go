@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -181,10 +180,7 @@ func arg(args map[string]any, name string) string {
 }
 
 func (p *Pane) do(action string, args map[string]any) {
-	at, number := agentAt(p.d), p.config.runs[action]
-	if at != nil && at.Mux == "" {
-		at = nil
-	}
+	number := p.config.runs[action]
 	if n, ok := strings.CutPrefix(action, "lua:"); ok {
 		number, _ = strconv.Atoi(n)
 	}
@@ -193,78 +189,69 @@ func (p *Pane) do(action string, args map[string]any) {
 	about, isStep := stepKeys[action]
 	switch {
 	case number > 0:
-		facts := map[string]any{"name": p.name, "dir": p.d, "cwd": "", "agent": "", "state": "", "listening": p.heard}
-		if at != nil {
-			facts["cwd"] = at.Cwd
-		}
-		if p.who != nil {
-			facts["agent"], facts["state"] = p.who.Name, p.who.State
-		}
-		config := p.config
-		go guard(func() { p.callLua(config, number, facts, args) })
-	case action == "note":
+		p.runLua(number, args)
+	case isStep:
+		p.ask(about)
+	case isTab:
+		p.switchTab(move, strings.HasPrefix(action, "tab_"))
+	case isScroll:
+		p.view.Scroll = max(0, min(p.view.Scroll+scroll, p.view.Most))
+	default:
+		p.doNamed(action, args)
+	}
+}
+
+func (p *Pane) doNamed(action string, args map[string]any) {
+	switch action {
+	case "note":
 		if text := arg(args, "text"); text != "" {
 			p.send(text)
 		} else {
 			p.enter("note")
 		}
-	case isStep:
-		p.ask(about)
-	case action == "next_step":
+	case "next_step":
 		p.choose(1)
-	case action == "previous_step":
+	case "previous_step":
 		p.choose(-1)
-	case action == "panel":
+	case "panel":
 		p.enter("panel")
-	case action == "refresh":
+	case "refresh":
 		select {
 		case p.again <- true:
 		default:
 		}
-	case isTab:
-		if len(p.view.Tabs) == 0 {
-			return
-		}
-		if !strings.HasPrefix(action, "tab_") {
-			move = (slices.Index(p.view.Tabs, p.view.Tab) + move + len(p.view.Tabs)) % len(p.view.Tabs)
-		}
-		if move < len(p.view.Tabs) {
-			p.view.Tab, p.view.Scroll, p.step = p.view.Tabs[move], 0, nil
-		}
-	case isScroll:
-		p.view.Scroll = max(0, min(p.view.Scroll+scroll, p.view.Most))
-	case action == "done":
+	case "done":
 		p.view.All = !p.view.All
-	case action == "reload":
+	case "reload":
 		p.configure()
 		if p.config.Error == "" {
 			p.say("reloaded", 6)
 		}
-	case action == "quit":
+	case "quit":
 		p.over = true
-	case action == "open":
+	case "open":
 		if err := browse(arg(args, "url")); err != nil {
 			p.say("could not open the browser: "+err.Error(), 6)
 		}
-	case action == "theme":
-		name := arg(args, "name")
-		if name == "" {
-			p.enter("theme")
-			return
-		}
-		if slices.Index(p.config.Themes.Names, name) < 0 {
-			p.say(fmt.Sprintf("no theme '%s'", name), 6)
-			return
-		}
-		p.preview(name)
-		if name != p.config.Set.Theme {
-			p.say(fmt.Sprintf(`%s; keep it with tldp.set{ theme = "%s" }`, name, name), 6)
-		}
-	case at == nil:
+	case "theme":
+		p.useTheme(arg(args, "name"))
+	case "go", "poke", "review":
+		p.doWithAgent(action)
+	}
+}
+
+func (p *Pane) doWithAgent(action string) {
+	at := agentAt(p.d)
+	if at == nil || at.Mux == "" {
 		p.say("no agent linked: run tldp link in its terminal", 6)
-	case action == "go":
+		return
+	}
+	switch action {
+	case "go":
 		p.say(goTo(at), 6)
-	case action == "poke":
+	case "review":
+		p.lent, p.back = ownCommand("review", p.name), func(said string) { p.say(said, 6) }
+	case "poke":
 		if p.heard {
 			p.say("the agent is listening, a note wakes it", 6)
 			return
@@ -274,9 +261,48 @@ func (p *Pane) do(action string, args map[string]any) {
 			state = p.who.State
 		}
 		p.say(poke(at, state, p.name), 6)
-	case action == "review":
-		p.lent, p.back = ownCommand("review", p.name), func(said string) { p.say(said, 6) }
 	}
+}
+
+// switchTab goes to a tab by its place in the bar, or by so many from this one.
+func (p *Pane) switchTab(to int, byPlace bool) {
+	all := len(p.view.Tabs)
+	if all == 0 {
+		return
+	}
+	if !byPlace {
+		to = (slices.Index(p.view.Tabs, p.view.Tab) + to + all) % all
+	}
+	if to < all {
+		p.view.Tab, p.view.Scroll, p.step = p.view.Tabs[to], 0, nil
+	}
+}
+
+func (p *Pane) useTheme(name string) {
+	switch {
+	case name == "":
+		p.enter("theme")
+	case !slices.Contains(p.config.Themes.Names, name):
+		p.say(fmt.Sprintf("no theme '%s'", name), 6)
+	default:
+		p.preview(name)
+		if name != p.config.Set.Theme {
+			p.say(fmt.Sprintf(`%s; keep it with tldp.set{ theme = "%s" }`, name, name), 6)
+		}
+	}
+}
+
+// runLua calls a function of init.lua with what it may want to know.
+func (p *Pane) runLua(number int, args map[string]any) {
+	facts := map[string]any{"name": p.name, "dir": p.d, "cwd": "", "agent": "", "state": "", "listening": p.heard}
+	if at := agentAt(p.d); at != nil && at.Mux != "" {
+		facts["cwd"] = at.Cwd
+	}
+	if p.who != nil {
+		facts["agent"], facts["state"] = p.who.Name, p.who.State
+	}
+	config := p.config
+	go guard(func() { p.callLua(config, number, facts, args) })
 }
 
 // browse opens a page in the human's browser.
@@ -378,123 +404,6 @@ func (p *Pane) press(key string) {
 	}
 }
 
-func (p *Pane) write(k Key, pasted bool) {
-	var found []Row
-	if !p.typing() {
-		found = p.choices()
-	}
-	at := min(p.pick, len(found)-1)
-	switch {
-	case k.Name == "esc":
-		if p.mode == "theme" {
-			p.preview(p.before)
-		}
-		p.enter("")
-	case k.Name == "backspace":
-		p.text, p.pick = first(p.text, size(p.text)-1), 0
-	case k.Name == "ctrl+u":
-		p.text, p.pick = "", 0
-	case k.Name == "enter" && pasted:
-		p.text += " " // a line break inside a paste must not send
-	case k.Name == "enter":
-		mode, text := p.mode, p.text
-		typing := p.typing()
-		if !typing && len(found) == 0 {
-			return
-		}
-		p.enter("")
-		if mode == "note" {
-			if strings.TrimSpace(text) != "" {
-				p.send(text)
-			}
-		} else if typing {
-			p.tell(mode, text)
-		} else if row := found[at]; row.Off != "" {
-			p.say(row.Off, 6)
-		} else {
-			p.do(row.Action, row.Args)
-		}
-	case len(found) > 0 && slices.Contains([]string{"up", "ctrl+p", "shift+tab"}, k.Name):
-		p.pick = (at - 1 + len(found)) % len(found)
-	case len(found) > 0 && slices.Contains([]string{"down", "ctrl+n", "tab"}, k.Name):
-		p.pick = (at + 1) % len(found)
-	case len(found) > 0 && (k.Name == "home" || k.Name == "pageup"):
-		p.pick = 0
-	case len(found) > 0 && (k.Name == "end" || k.Name == "pagedown"):
-		p.pick = len(found) - 1
-	case k.Char != "":
-		p.text, p.pick = p.text+k.Char, 0
-	}
-	if p.mode == "theme" {
-		if found := p.choices(); len(found) > 0 {
-			p.preview(arg(found[min(p.pick, len(found)-1)].Args, "name"))
-		}
-	}
-}
-
-func (p *Pane) preview(theme string) {
-	p.theme = theme
-	p.recolour()
-}
-
-// unavailable says why an action can't run now, or "".
-func (p *Pane) unavailable(action string) string {
-	switch {
-	case action != "go" && action != "poke" && action != "review":
-		return ""
-	case p.who == nil:
-		return "No agent is linked: run tldp link in its terminal."
-	case action != "review" && p.who.State == "gone":
-		return "The agent's terminal is gone."
-	case action == "poke" && p.heard:
-		return "The agent is listening, so a note wakes it."
-	}
-	return ""
-}
-
-// Row is a line of the menu. Off says why it can't be used now.
-type Row struct {
-	Group, Title, Key, Action string
-	Args                      map[string]any
-	Detail, Off               string
-}
-
-// choices gives the menu's rows that match what was typed.
-func (p *Pane) choices() (found []Row) {
-	rows := []Row{}
-	if p.mode == "theme" {
-		for _, t := range p.config.Themes.Names {
-			rows = append(rows, Row{Group: "Themes", Title: t, Action: "theme", Args: map[string]any{"name": t}})
-		}
-	} else {
-		for _, a := range p.config.Actions {
-			if a.Name != "panel" && (a.Group != "Step" || p.step != nil) {
-				rows = append(rows, Row{a.Group, a.Title, p.config.keyOf(a.Name), a.Name, nil, a.Detail, p.unavailable(a.Name)})
-			}
-		}
-		for _, e := range p.live {
-			if ref := prOf(e.Cmd); ref != "" {
-				m := prRef.FindStringSubmatch(ref)
-				rows = append(rows, Row{Group: "Pull requests", Title: "Open " + e.Label, Action: "open", Args: map[string]any{"url": prURL(m[1], m[2], m[3])}, Detail: e.Extra})
-			}
-		}
-		groups := []string{"Step", "Agent", "Pull requests", "Yours", "Pane"}
-		sort.SliceStable(rows, func(i, j int) bool { return slices.Index(groups, rows[i].Group) < slices.Index(groups, rows[j].Group) })
-	}
-	words := strings.Fields(strings.ToLower(p.text))
-next:
-	for _, x := range rows {
-		all := strings.ToLower(x.Group + " " + x.Title + " " + x.Detail)
-		for _, w := range words {
-			if !strings.Contains(all, w) {
-				continue next
-			}
-		}
-		found = append(found, x)
-	}
-	return
-}
-
 // --- drawing
 
 // footer is the bar at the bottom: a rule, then keys, the note being written, or a half-typed key sequence.
@@ -502,162 +411,80 @@ func (p *Pane) footer(n, height int) (lines []string) {
 	if height > 10 {
 		lines = []string{rule(n)}
 	}
-	if p.mode == "note" {
+	choose := func(enter string) []string {
+		return append(lines, bar([]Hint{{"↑↓", "choose"}, {"enter", enter}, {"esc", "back"}}, nil, n))
+	}
+	rows := min(5, max(1, height-4)) // for text being typed
+	switch {
+	case p.mode == "note":
 		to := "the agent"
 		if p.who != nil && p.who.Name != "" {
 			to = p.who.Name
 		}
-		return append(inputBox("note to "+to, p.text, n, min(5, max(1, height-4))), bar([]Hint{{"enter", "send"}, {"esc", "cancel"}}, nil, n))
-	}
-	if p.typing() {
-		return p.stepBox(n, min(5, max(1, height-4)))
-	}
-	if p.mode == "ask" {
-		return append(lines, bar([]Hint{{"↑↓", "choose"}, {"enter", "answer"}, {"esc", "back"}}, nil, n))
-	}
-	if p.mode != "" {
-		does := "run"
-		if p.mode == "theme" {
-			does = "keep it"
-		}
-		return append(lines, bar([]Hint{{"↑↓", "choose"}, {"enter", does}, {"esc", "back"}}, nil, n))
-	}
-	if len(p.seq) > 0 {
-		after, wide := []Hint{}, 0
-		for _, b := range p.config.Keys {
-			if startsWith(b.Keys, p.seq) {
-				h := Hint{strings.Join(b.Keys[len(p.seq):], " "), p.config.title(b.Action, "your function")}
-				after, wide = append(after, h), max(wide, size(h.Key))
-			}
-		}
-		for i, h := range after {
-			if i < max(1, height-5) {
-				lines = append(lines, zone("key:"+h.Key, "  "+paint(spaces(wide-size(h.Key))+h.Key, "title")+"  "+fit(h.Does, max(1, n-wide-4), nil, "")))
-			}
-		}
-		return append(lines, bar([]Hint{{strings.Join(p.seq, " "), "…"}}, []Hint{{"esc", "cancel"}}, n))
-	}
-	size, seen := unread(p.d)
-	shown, menu := []Hint{}, []Hint{}
-	if key := p.config.keyOf("step_approve"); key != "" && p.asked != nil {
-		shown = append(shown, Hint{key, "answer"})
-	}
-	for _, x := range [][2]string{{"note", "note"}, {"review", "review"}, {"go", "agent"}, {"poke", "poke"}} {
-		if key := p.config.keyOf(x[0]); key != "" && p.unavailable(x[0]) == "" && (x[0] != "poke" || size > seen) {
-			shown = append(shown, Hint{key, x[1]})
-		}
-	}
-	if len(p.view.Steps) > 0 {
-		shown = append(shown, Hint{"↑↓", "steps"})
-	}
-	if len(p.view.Tabs) > 0 {
-		shown = append(shown, Hint{"←→", "tabs"})
-	}
-	if p.view.Most > 0 && len(p.view.Steps) == 0 {
-		shown = append(shown, Hint{"↑↓", "scroll"})
-	}
-	if key := p.config.keyOf("panel"); key != "" {
-		menu = append(menu, Hint{key, "menu"})
-	}
-	if s := p.step; s != nil {
-		shown, menu = p.stepHints(s), []Hint{{"esc", "back"}}
+		return append(inputBox("note to "+to, p.text, n, rows), bar([]Hint{{"enter", "send"}, {"esc", "cancel"}}, nil, n))
+	case p.typing():
+		return p.stepBox(n, rows)
+	case p.mode == "ask":
+		return choose("answer")
+	case p.mode == "theme":
+		return choose("keep it")
+	case p.mode != "":
+		return choose("run")
+	case len(p.seq) > 0:
+		return append(append(lines, p.nextKeys(n, height-5)...), bar([]Hint{{strings.Join(p.seq, " "), "…"}}, []Hint{{"esc", "cancel"}}, n))
 	}
 	said := []string{}
-	for i, l := range fold(p.said, max(10, n)) {
-		if i < 3 {
-			said = append(said, paint(l, "warn"))
-		}
+	for _, l := range fold(p.said, max(10, n)) {
+		said = append(said, paint(l, "warn"))
 	}
-	return append(append(said, lines...), bar(shown, menu, n))
+	keys, menu := p.hints()
+	return append(append(said[:min(3, len(said))], lines...), bar(keys, menu, n))
 }
 
-// menu is the box for the menu and the theme list, and how wide it is.
-func (p *Pane) menu(n, height int) ([]string, int) {
-	wide, rows := min(n, 68), p.choices()
-	inner, at := wide-4, max(0, min(p.pick, len(rows)-1))
-	edge := paint("│", "dim")
-	line := func(text string, used int) string { return edge + " " + text + spaces(inner-used) + " " + edge }
-	name := " Menu "
-	if p.mode == "theme" {
-		name = " Themes "
-	}
-	out := []string{paint("╭─", "dim") + paint(name, "title") + paint(strings.Repeat("─", wide-3-size(name))+"╮", "dim")}
-	if typed := last(p.text, inner-3); typed != "" {
-		out = append(out, line(paint("› ", "accent")+typed+paint("▏", "accent"), 3+size(typed)))
-	} else {
-		out = append(out, line(paint("› ", "accent")+paint("▏", "accent")+paint("type to search", "dim"), 17))
-	}
-	listed, where := []string{}, 0 // rows with their group headings
-	if p.mode == "theme" {
-		listed = append(listed, line("", 0))
-	}
-	for i, x := range rows {
-		was := len(listed)
-		if p.mode == "panel" && (i == 0 || rows[i-1].Group != x.Group) {
-			listed = append(listed, line("", 0), line(paint(x.Group, "accent"), size(x.Group)))
-		}
-		if i == at {
-			where = len(listed)
-		}
-		title := short(x.Title, inner-size(x.Key)-3)
-		gap := spaces(inner - 2 - size(title) - size(x.Key))
-		switch {
-		case i == at:
-			listed = append(listed, edge+"\033[7m"+paint("  "+title+gap+x.Key+"  ", "title")+"\033[0m"+edge)
-		case p.mode == "theme":
-			look, _ := p.config.Themes.look(x.Title, p.isDark(), 0)
-			dots, mark := []string{}, ""
-			for _, role := range []string{"accent", "good", "warn", "bad"} {
-				dot := "●"
-				if code, _ := sgr(look[role], false); code != "" {
-					dot = "\033[" + code + "m●\033[0m"
-				}
-				dots = append(dots, dot)
-			}
-			if x.Title == p.before {
-				mark = "in use"
-			}
-			title = short(x.Title, inner-18)
-			listed = append(listed, line(" "+title+spaces(inner-9-size(title)-size(mark))+paint(mark, "dim")+" "+strings.Join(dots, " "), inner))
-		case x.Off != "":
-			listed = append(listed, line(paint(" "+title+gap+x.Key+" ", "dim"), inner))
-		default:
-			listed = append(listed, line(" "+title+gap+paint(x.Key, "dim")+" ", inner))
-		}
-		if len(listed) > was {
-			listed[len(listed)-1] = zone(fmt.Sprint("row:", i), listed[len(listed)-1])
+// nextKeys lists what can follow the keys typed so far.
+func (p *Pane) nextKeys(n, height int) (lines []string) {
+	after, wide := []Hint{}, 0
+	for _, b := range p.config.Keys {
+		if startsWith(b.Keys, p.seq) {
+			h := Hint{strings.Join(b.Keys[len(p.seq):], " "), p.config.title(b.Action, "your function")}
+			after, wide = append(after, h), max(wide, size(h.Key))
 		}
 	}
-	if len(rows) == 0 {
-		listed = []string{line(paint("nothing matches", "dim"), 15)}
+	for _, h := range after[:min(len(after), max(1, height))] {
+		lines = append(lines, zone("key:"+h.Key, "  "+paint(spaces(wide-size(h.Key))+h.Key, "title")+"  "+fit(h.Does, max(1, n-wide-4), nil, "")))
 	}
-	more, tone := []string{}, "dim"
-	if p.mode == "panel" && height >= 14 {
-		if len(rows) > 0 {
-			if rows[at].Off != "" {
-				tone = "warn"
-			}
-			more = fold(or(rows[at].Off, rows[at].Detail), inner)
-		}
-		more = append(more, "", "")[:2] // so the box doesn't jump
+	return
+}
+
+// hints are the keys worth showing now, and the one at the right.
+func (p *Pane) hints() (keys, right []Hint) {
+	if p.step != nil {
+		return p.stepHints(p.step), []Hint{{"esc", "back"}}
 	}
-	room := height - len(out) - len(more) - 1
-	if len(more) > 0 {
-		room--
-	}
-	room = max(1, room)
-	start := min(max(0, where-room/2), max(0, len(listed)-room))
-	if where < min(3, room) {
-		start = 0
-	}
-	out = append(out, listed[start:min(len(listed), start+room)]...)
-	if len(more) > 0 {
-		out = append(out, paint("├"+strings.Repeat("─", wide-2)+"┤", "dim"))
-		for _, x := range more {
-			out = append(out, line(paint(x, tone), size(x)))
+	add := func(action, does string, useful bool) {
+		if key := p.config.keyOf(action); useful && key != "" && p.unavailable(action) == "" {
+			keys = append(keys, Hint{key, does})
 		}
 	}
-	return append(out, paint("╰"+strings.Repeat("─", wide-2)+"╯", "dim")), wide
+	size, seen := unread(p.d)
+	add("step_approve", "answer", p.asked != nil)
+	add("note", "note", true)
+	add("review", "review", true)
+	add("go", "agent", true)
+	add("poke", "poke", size > seen)
+	if len(p.view.Steps) > 0 {
+		keys = append(keys, Hint{"↑↓", "steps"})
+	}
+	if len(p.view.Tabs) > 0 {
+		keys = append(keys, Hint{"←→", "tabs"})
+	}
+	if p.view.Most > 0 && len(p.view.Steps) == 0 {
+		keys = append(keys, Hint{"↑↓", "scroll"})
+	}
+	if key := p.config.keyOf("panel"); key != "" {
+		right = []Hint{{key, "menu"}}
+	}
+	return
 }
 
 // draw gives everything on screen, as exactly height lines.
@@ -676,22 +503,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		Width: n, Height: height, Now: now(), Tick: tick, Footer: foot, View: &p.view,
 	}.draw()
 	if p.mode == "panel" || p.mode == "theme" {
-		space := height - len(foot)
-		box, wide := p.menu(n, space)
-		top := (space - len(box)) / 3
-		if p.mode == "theme" { // sits low, so the cards above it show the preview
-			top = space - len(box)
-		}
-		top = max(0, top)
-		for i, l := range box {
-			if !strings.Contains(l, zoneMark) {
-				l = zone("none", l) // a click between the rows must not close the box
-			}
-			l = spaces((n-wide)/2) + l
-			if top+i < len(lines) {
-				lines[top+i] = l
-			}
-		}
+		p.coverWithMenu(lines, n, height-len(foot))
 	}
 	return lines
 }

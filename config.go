@@ -158,102 +158,15 @@ print = function() end
 os.exit = function() error("stopped: it called os.exit", 0) end
 `
 
+// start runs init.lua, with the tldp functions it can call.
 func (c *Config) start() error {
 	c.script = lua.NewState()
-	L, tool := c.script, c.script.NewTable()
+	L := c.script
 	if err := L.DoString(quiet); err != nil {
 		return err
 	}
-	keep := func(f *lua.LFunction) int {
-		c.funcs = append(c.funcs, f)
-		return len(c.funcs)
-	}
-	L.SetGlobal("tldp", L.SetFuncs(tool, map[string]lua.LGFunction{
-		"set": func(L *lua.LState) int {
-			var wrong error
-			L.CheckTable(1).ForEach(func(k, v lua.LValue) {
-				if err := c.set(k.String(), v); err != nil && wrong == nil {
-					wrong = err
-				}
-			})
-			if wrong != nil {
-				L.RaiseError("%s", wrong)
-			}
-			return 0
-		},
-		"bind": func(L *lua.LState) int {
-			key, action, args := text(L, 1, "the key"), "", map[string]any(nil)
-			if f, ok := L.Get(2).(*lua.LFunction); ok {
-				action = fmt.Sprintf("lua:%d", keep(f))
-			} else {
-				action = text(L, 2, "the action")
-			}
-			if t, ok := L.Get(3).(*lua.LTable); ok {
-				args, _ = toGo(t).(map[string]any)
-			}
-			c.calls = append(c.calls, func() error {
-				keys, err := c.parse(key)
-				if err != nil {
-					return err
-				}
-				if !strings.HasPrefix(action, "lua:") && !c.known(action) {
-					names := []string{}
-					for _, a := range c.Actions {
-						names = append(names, a.Name)
-					}
-					return fmt.Errorf("no action '%s'; there are %s", action, strings.Join(append(names, moves...), ", "))
-				}
-				c.bind(keys, action, args)
-				return nil
-			})
-			return 0
-		},
-		"unbind": func(L *lua.LState) int {
-			key := text(L, 1, "the key")
-			c.calls = append(c.calls, func() error {
-				keys, err := c.parse(key)
-				if err == nil {
-					c.unbind(keys)
-				}
-				return err
-			})
-			return 0
-		},
-		"unbind_all": func(L *lua.LState) int {
-			c.calls = append(c.calls, func() error { c.Keys = nil; return nil })
-			return 0
-		},
-		"action": func(L *lua.LState) int {
-			t := L.CheckTable(1)
-			name, ok := t.RawGetString("name").(lua.LString)
-			f, runs := t.RawGetString("run").(*lua.LFunction)
-			if !ok || !runs {
-				L.RaiseError("an action needs a name (a string) and run (a function)")
-			}
-			a := Action{string(name), "Yours", string(name), ""}
-			if title, ok := t.RawGetString("title").(lua.LString); ok {
-				a.Title = clean(string(title))
-			}
-			if detail, ok := t.RawGetString("detail").(lua.LString); ok {
-				a.Detail = clean(string(detail))
-			}
-			c.runs[a.Name] = keep(f)
-			if old := c.action(a.Name); old != nil {
-				*old = a
-			} else {
-				c.Actions = append(c.Actions, a)
-			}
-			return 0
-		},
-		"theme": func(L *lua.LState) int {
-			name := clean(text(L, 1, "the theme name"))
-			theme, err := toTheme(L.CheckTable(2))
-			if err != nil {
-				L.RaiseError("theme '%s': %s", name, err)
-			}
-			c.Themes.add(name, theme)
-			return 0
-		},
+	L.SetGlobal("tldp", L.SetFuncs(L.NewTable(), map[string]lua.LGFunction{
+		"set": c.luaSet, "bind": c.luaBind, "unbind": c.luaUnbind, "unbind_all": c.luaUnbindAll, "action": c.luaAction, "theme": c.luaTheme,
 	}))
 	if pack, ok := L.GetGlobal("package").(*lua.LTable); ok {
 		pack.RawSetString("path", lua.LString(filepath.Join(filepath.Dir(c.Path), "?.lua")+";"+pack.RawGetString("path").String()))
@@ -265,6 +178,104 @@ func (c *Config) start() error {
 		}
 		return L.CallByParam(lua.P{Fn: f, Protect: true})
 	})
+}
+
+// keep remembers a function of the script, and gives its number.
+func (c *Config) keep(f *lua.LFunction) int {
+	c.funcs = append(c.funcs, f)
+	return len(c.funcs)
+}
+
+func (c *Config) luaSet(L *lua.LState) int {
+	var wrong error
+	L.CheckTable(1).ForEach(func(k, v lua.LValue) {
+		if err := c.set(k.String(), v); err != nil && wrong == nil {
+			wrong = err
+		}
+	})
+	if wrong != nil {
+		L.RaiseError("%s", wrong)
+	}
+	return 0
+}
+
+// luaBind only takes note: the prefix and the actions may come later in the script.
+func (c *Config) luaBind(L *lua.LState) int {
+	key, action, args := text(L, 1, "the key"), "", map[string]any(nil)
+	if f, ok := L.Get(2).(*lua.LFunction); ok {
+		action = fmt.Sprintf("lua:%d", c.keep(f))
+	} else {
+		action = text(L, 2, "the action")
+	}
+	if t, ok := L.Get(3).(*lua.LTable); ok {
+		args, _ = toGo(t).(map[string]any)
+	}
+	c.calls = append(c.calls, func() error {
+		keys, err := c.parse(key)
+		if err != nil {
+			return err
+		}
+		if !strings.HasPrefix(action, "lua:") && !c.known(action) {
+			names := []string{}
+			for _, a := range c.Actions {
+				names = append(names, a.Name)
+			}
+			return fmt.Errorf("no action '%s'; there are %s", action, strings.Join(append(names, moves...), ", "))
+		}
+		c.bind(keys, action, args)
+		return nil
+	})
+	return 0
+}
+
+func (c *Config) luaUnbind(L *lua.LState) int {
+	key := text(L, 1, "the key")
+	c.calls = append(c.calls, func() error {
+		keys, err := c.parse(key)
+		if err == nil {
+			c.unbind(keys)
+		}
+		return err
+	})
+	return 0
+}
+
+func (c *Config) luaUnbindAll(L *lua.LState) int {
+	c.calls = append(c.calls, func() error { c.Keys = nil; return nil })
+	return 0
+}
+
+func (c *Config) luaAction(L *lua.LState) int {
+	t := L.CheckTable(1)
+	name, ok := t.RawGetString("name").(lua.LString)
+	f, runs := t.RawGetString("run").(*lua.LFunction)
+	if !ok || !runs {
+		L.RaiseError("an action needs a name (a string) and run (a function)")
+	}
+	a := Action{string(name), "Yours", string(name), ""}
+	if title, ok := t.RawGetString("title").(lua.LString); ok {
+		a.Title = clean(string(title))
+	}
+	if detail, ok := t.RawGetString("detail").(lua.LString); ok {
+		a.Detail = clean(string(detail))
+	}
+	c.runs[a.Name] = c.keep(f)
+	if old := c.action(a.Name); old != nil {
+		*old = a
+	} else {
+		c.Actions = append(c.Actions, a)
+	}
+	return 0
+}
+
+func (c *Config) luaTheme(L *lua.LState) int {
+	name := clean(text(L, 1, "the theme name"))
+	theme, err := toTheme(L.CheckTable(2))
+	if err != nil {
+		L.RaiseError("theme '%s': %s", name, err)
+	}
+	c.Themes.add(name, theme)
+	return 0
 }
 
 func text(L *lua.LState, n int, what string) string {

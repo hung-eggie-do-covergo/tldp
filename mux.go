@@ -116,52 +116,55 @@ func quote(args ...string) string {
 var show = func(p *Place, cmd []string, label string, tab bool, ratio int, focus bool) (*Place, error) {
 	var out, made string
 	var ok bool
-	pick := func(yes bool, a, b []string) []string {
-		if yes {
-			return a
-		}
-		return b
-	}
 	switch p.Mux {
 	case "tmux":
-		target := p.Pane
-		if tab {
-			target, _ = p.tell("display-message", "-p", "-t", p.Pane, "#{window_id}")
-		}
-		args := pick(tab, []string{"new-window", "-a", "-n", label}, []string{"split-window", "-h", "-l", fmt.Sprintf("%d%%", ratio)})
-		if !focus {
-			args = append(args, "-d")
-		}
-		out, ok = p.tell(append(args, "-t", target, "-P", "-F", "#{pane_id}", quote(cmd...))...)
+		out, ok = p.tmuxShow(cmd, label, tab, ratio, focus)
 		made = out
 	case "rex":
-		args := pick(tab, []string{"window", "new", label, "-s", p.Pane}, []string{"split", "-b", p.Pane, "--ratio", fmt.Sprint(ratio)})
+		args := []string{"split", "-b", p.Pane, "--ratio", fmt.Sprint(ratio)}
+		if tab {
+			args = []string{"window", "new", label, "-s", p.Pane}
+		}
 		out, ok = p.tell(append(append(args, fmt.Sprintf("--focus=%t", focus), "--json", "--"), cmd...)...)
 		made = created(out, "block_ids", 0)
 	default:
-		flag := "--no-focus"
-		if focus {
-			flag = "--focus"
-		}
-		if tab {
-			out, ok = p.tell("tab", "create", "--label", label, "--workspace", strings.Split(p.Pane, ":")[0], flag)
-			made = created(out, "result", "root_pane", "pane_id")
-		} else {
-			out, ok = p.tell("pane", "split", p.Pane, "--direction", "right", "--ratio", fmt.Sprint(1-float64(ratio)/100), flag)
-			made = created(out, "result", "pane", "pane_id")
-		}
-		if ok && made != "" {
-			out, ok = p.tell("pane", "run", made, "exec "+quote(cmd...))
-		}
+		out, made, ok = p.herdrShow(cmd, label, tab, ratio, focus)
 	}
 	// Keys and close go to this id later; the agent's own terminal must never end up here.
 	if !ok || made == "" || made == p.Pane {
-		if out == "" {
-			out = "could not open a pane"
-		}
-		return nil, errors.New(p.Mux + ": " + out)
+		return nil, errors.New(p.Mux + ": " + or(out, "could not open a pane"))
 	}
 	return &Place{Mux: p.Mux, Pane: made, Server: p.Server}, nil
+}
+
+func (p *Place) tmuxShow(cmd []string, label string, tab bool, ratio int, focus bool) (string, bool) {
+	target, args := p.Pane, []string{"split-window", "-h", "-l", fmt.Sprintf("%d%%", ratio)}
+	if tab {
+		target, _ = p.tell("display-message", "-p", "-t", p.Pane, "#{window_id}")
+		args = []string{"new-window", "-a", "-n", label}
+	}
+	if !focus {
+		args = append(args, "-d")
+	}
+	return p.tell(append(args, "-t", target, "-P", "-F", "#{pane_id}", quote(cmd...))...)
+}
+
+func (p *Place) herdrShow(cmd []string, label string, tab bool, ratio int, focus bool) (out, made string, ok bool) {
+	flag := "--no-focus"
+	if focus {
+		flag = "--focus"
+	}
+	if tab {
+		out, ok = p.tell("tab", "create", "--label", label, "--workspace", strings.Split(p.Pane, ":")[0], flag)
+		made = created(out, "result", "root_pane", "pane_id")
+	} else {
+		out, ok = p.tell("pane", "split", p.Pane, "--direction", "right", "--ratio", fmt.Sprint(1-float64(ratio)/100), flag)
+		made = created(out, "result", "pane", "pane_id")
+	}
+	if ok && made != "" {
+		out, ok = p.tell("pane", "run", made, "exec "+quote(cmd...))
+	}
+	return
 }
 
 // created digs a new pane's id out of a JSON reply.
@@ -248,59 +251,70 @@ var goTo = func(p *Place) string {
 
 var onlyShells = regexp.MustCompile(`^\d+ (?:background )?shells? still running$`)
 
+var gone = Who{State: "gone"}
+
 // agent looks at who is in a terminal. last: what it found before.
 func (p *Place) agent(last *Who) *Who {
-	gone := &Who{State: "gone"}
 	switch p.Mux {
 	case "tmux":
-		out, ok := p.tell("display-message", "-p", "-t", p.Pane, "#{pane_id}|#{pane_dead}|#{pane_current_command}|#{pane_title}")
-		if !ok || !strings.HasPrefix(out, p.Pane+"|0|") {
-			return gone
-		}
-		parts := strings.SplitN(out, "|", 4)
-		if len(parts) < 4 || isShell(parts[2]) {
-			return gone
-		}
-		// tmux has no agent state; agents animate while they work, so a still screen means idle.
-		screen, _ := p.tell("capture-pane", "-p", "-t", p.Pane)
-		who := &Who{State: "running", Name: parts[3], screen: &screen}
-		if last != nil && last.screen != nil {
-			who.State = "working"
-			if *last.screen == screen {
-				who.State = "idle"
-			}
-		}
-		if who.State != "working" && parseAsk(screen) != nil {
-			who.State = "blocked"
-		}
-		host, _ := os.Hostname()
-		if parts[3] == "" || parts[3] == host || parts[3] == strings.Split(host, ".")[0] { // an unset title is the host name
-			who.Name = parts[2]
-		}
-		return who
+		return p.tmuxAgent(last)
 	case "herdr":
-		out, _ := p.tell("pane", "get", p.Pane)
-		var reply struct {
-			Result struct {
-				Pane struct {
-					Agent, Title string
-					Status       string `json:"agent_status"`
-				}
+		return p.herdrAgent()
+	}
+	return p.rexAgent(last)
+}
+
+func (p *Place) tmuxAgent(last *Who) *Who {
+	out, ok := p.tell("display-message", "-p", "-t", p.Pane, "#{pane_id}|#{pane_dead}|#{pane_current_command}|#{pane_title}")
+	parts := strings.SplitN(out, "|", 4)
+	if !ok || len(parts) < 4 || parts[0] != p.Pane || parts[1] != "0" || isShell(parts[2]) {
+		return new(gone)
+	}
+	command, title := parts[2], parts[3]
+	// tmux has no agent state; agents animate while they work, so a still screen means idle.
+	screen, _ := p.tell("capture-pane", "-p", "-t", p.Pane)
+	who := &Who{State: "running", Name: title, screen: &screen}
+	if last != nil && last.screen != nil {
+		who.State = "working"
+		if *last.screen == screen {
+			who.State = "idle"
+		}
+	}
+	if who.State != "working" && parseAsk(screen) != nil {
+		who.State = "blocked"
+	}
+	host, _ := os.Hostname()
+	if title == "" || title == host || title == strings.Split(host, ".")[0] { // an unset title is the host name
+		who.Name = command
+	}
+	return who
+}
+
+func (p *Place) herdrAgent() *Who {
+	out, _ := p.tell("pane", "get", p.Pane)
+	var reply struct {
+		Result struct {
+			Pane struct {
+				Agent, Title string
+				Status       string `json:"agent_status"`
 			}
 		}
-		if json.Unmarshal([]byte(out), &reply) != nil || reply.Result.Pane.Agent == "" {
-			return gone
-		}
-		found := reply.Result.Pane
-		state := "running"
-		switch found.Status {
-		case "done":
-			state = "idle"
-		case "working", "idle", "blocked":
-			state = found.Status
-		}
-		return &Who{State: state, Name: found.Agent, Msg: found.Title}
 	}
+	if json.Unmarshal([]byte(out), &reply) != nil || reply.Result.Pane.Agent == "" {
+		return new(gone)
+	}
+	found := reply.Result.Pane
+	state := "running"
+	switch found.Status {
+	case "done":
+		state = "idle"
+	case "working", "idle", "blocked":
+		state = found.Status
+	}
+	return &Who{State: state, Name: found.Agent, Msg: found.Title}
+}
+
+func (p *Place) rexAgent(last *Who) *Who {
 	out, _ := p.tell("block", "call", "-s", p.Pane, "-b", p.Pane, "program_status", "{}")
 	var reply struct {
 		Records *[]struct {
@@ -310,7 +324,7 @@ func (p *Place) agent(last *Who) *Who {
 	}
 	if json.Unmarshal([]byte(out), &reply) != nil || reply.Records == nil {
 		if last == nil || strings.Contains(out, "not found") {
-			return gone
+			return new(gone)
 		}
 		return last // Rex didn't answer; that says nothing about the agent
 	}
@@ -323,15 +337,13 @@ func (p *Place) agent(last *Who) *Who {
 		if (x.State == "working" || x.State == "blocked") && !onlyShells.MatchString(x.Msg) {
 			state = x.State
 		}
-		if x.App == "" {
-			x.App = "agent"
-		}
-		return &Who{State: state, Name: clean(x.App), Msg: clean(x.Msg)}
+		return &Who{State: state, Name: clean(or(x.App, "agent")), Msg: clean(x.Msg)}
 	}
+	// It reports no agent, so go by the program that runs there.
 	out, _ = p.tell("block", "call", "-s", p.Pane, "-b", p.Pane, "process", "{}")
 	var process struct{ Foreground struct{ Name string } }
 	if json.Unmarshal([]byte(out), &process) != nil || process.Foreground.Name == "" || isShell(process.Foreground.Name) {
-		return gone
+		return new(gone)
 	}
 	return &Who{State: "running", Name: clean(process.Foreground.Name)}
 }

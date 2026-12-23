@@ -1,10 +1,8 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -12,9 +10,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	"unicode/utf8"
-
-	"golang.org/x/sys/unix"
 )
 
 var frameTime = 200 * time.Millisecond
@@ -105,96 +100,14 @@ func (s *Screen) input(text string) {
 	s.page.typed(readKeys(text))
 }
 
-func isTerminal(f *os.File) bool {
-	_, err := unix.IoctlGetTermios(int(f.Fd()), getTermios)
-	return err == nil
-}
-
-func terminalSize() (int, int) {
-	w, err := unix.IoctlGetWinsize(int(os.Stdout.Fd()), unix.TIOCGWINSZ)
-	if err != nil || w.Col == 0 || w.Row == 0 {
-		return 80, 24
-	}
-	return int(w.Col), int(w.Row)
-}
-
-var restore = func() {} // puts the terminal back
-
-// guard runs background work; if it crashes, the terminal is put back first so the message can be read.
-func guard(do func()) {
-	defer func() {
-		if r := recover(); r != nil {
-			restore()
-			panic(r)
-		}
-	}()
-	do()
-}
-
-// lend gives the terminal to a command until it ends, and returns its result.
-func lend(cmd []string, quit chan os.Signal) string {
-	tmp, err := os.MkdirTemp("", "tldp")
-	if err != nil {
-		return err.Error()
-	}
-	defer os.RemoveAll(tmp)
-	f := filepath.Join(tmp, "result")
-	os.Stdout.WriteString("\033[2J\033[H")
-	c := attached(cmd[0], cmd[1:]...)
-	c.Env = append(os.Environ(), "TLDP_RESULT="+f)
-	if err = c.Start(); err == nil {
-		ended := make(chan error, 1)
-		go func() { ended <- c.Wait() }()
-		for running := true; running; {
-			select {
-			case err = <-ended:
-				running = false
-			case sig := <-quit:
-				if sig != syscall.SIGINT { // ctrl+c was meant for the command
-					c.Process.Signal(sig)
-					defer func() { quit <- sig }()
-				}
-			}
-		}
-	}
-	if said := read(f); said != "" || err == nil {
-		return said
-	}
-	return cmd[len(cmd)-2] + " stopped: " + err.Error()
-}
-
 func (s *Screen) loop() {
-	stdin := int(os.Stdin.Fd())
-	before, _ := unix.IoctlGetTermios(stdin, getTermios)
-	takeOver := func() {
-		if before != nil {
-			raw := *before
-			raw.Lflag &^= unix.ECHO | unix.ICANON
-			raw.Cc[unix.VMIN], raw.Cc[unix.VTIME] = 1, 0
-			unix.IoctlSetTermios(stdin, setTermios, &raw)
-		}
-		// Alternate screen, no cursor, no wrap; only changed lines are redrawn so animation doesn't flicker.
-		os.Stdout.WriteString("\033[?1049h\033[?25l\033[?7l\033[?1004h")
-		var once sync.Once
-		restore = func() {
-			once.Do(func() {
-				os.Stdout.WriteString("\033[0m\033[?1003l\033[?1006l\033[?1004l\033[?7h\033[?25h\033[?1049l")
-				if before != nil {
-					unix.IoctlSetTermios(stdin, setTermios, before)
-				}
-			})
-		}
-	}
-	takeOver()
+	term := takeTerminal()
 	defer func() { restore() }()
 	quit := make(chan os.Signal, 9)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(quit)
 
-	var prev []string
-	var pending []byte
-	oldW, oldH, listen, mouse := 0, 0, before != nil, false
-	tick, asked, next := 0, -1, time.Now().Add(frameTime)
+	tick, next := 0, time.Now().Add(frameTime)
 	for {
 		// Time alone moves the animation: input must neither stop it nor speed it up.
 		if now := time.Now(); !now.Before(next) {
@@ -207,16 +120,10 @@ func (s *Screen) loop() {
 			os.Exit(0)
 		default:
 		}
-		if tick%25 == 0 && tick != asked && before != nil {
-			asked = tick
-			os.Stdout.WriteString("\033]11;?\033\\")
+		if tick%25 == 0 {
+			term.askBackground(tick)
 		}
-		w, h := terminalSize()
-		var out strings.Builder
-		if w != oldW || h != oldH {
-			oldW, oldH, prev = w, h, nil
-			out.WriteString("\033[2J")
-		}
+
 		s.mu.Lock()
 		if s.over {
 			s.mu.Unlock()
@@ -227,71 +134,34 @@ func (s *Screen) loop() {
 			s.mu.Unlock()
 			restore()
 			said := lend(cmd, quit)
-			takeOver()
-			mouse, oldW = false, 0
+			term = takeTerminal()
 			s.mu.Lock()
 			s.back(said)
 			s.mu.Unlock()
 			continue
 		}
-		lines := s.page.lines(max(w, 20), h, tick) // narrower than 20, the terminal cuts it off
-		lines = lines[:min(len(lines), h)]
-		s.zones = findZones(lines)
-		s.hover(lines)
+		w, h := terminalSize()
+		lines, alerts := s.frame(w, h, tick)
 		base := "\033[0;" + baseColour + "m"
-		alerts := strings.Join(s.alerts, "")
-		s.alerts = nil
 		s.mu.Unlock()
-		if on := s.config.Set.Mouse; on != mouse {
-			mouse = on
-			out.WriteString(map[bool]string{true: "\033[?1003h\033[?1006h", false: "\033[?1003l\033[?1006l"}[on])
-		}
-		for i := range lines {
-			lines[i] = base + strings.ReplaceAll(lines[i], "\033[0m", base)
-			if i >= len(prev) || prev[i] != lines[i] {
-				fmt.Fprintf(&out, "\033[%d;1H%s\033[K%s\033[0m", i+1, base, lines[i])
-			}
-		}
-		out.WriteString(alerts)
-		if out.Len() > 0 {
-			os.Stdout.WriteString(out.String())
-		}
-		prev = lines
 
-		if !listen {
-			time.Sleep(time.Until(next))
-			continue
+		term.wantMouse(s.config.Set.Mouse)
+		term.show(lines, w, h, base, alerts)
+		if text := term.read(next); text != "" {
+			s.mu.Lock()
+			s.input(text)
+			s.mu.Unlock()
 		}
-		var ready unix.FdSet
-		ready.Set(stdin)
-		wait := unix.NsecToTimeval(max(0, time.Until(next)).Nanoseconds())
-		if n, err := unix.Select(stdin+1, &ready, nil, nil, &wait); err != nil || n == 0 {
-			continue
-		}
-		buf := make([]byte, 4096)
-		n, err := unix.Read(stdin, buf)
-		if err == unix.EINTR || err == unix.EAGAIN {
-			continue
-		}
-		if n <= 0 {
-			listen = false
-			continue
-		}
-		pending = append(pending, buf[:n]...)
-		cut := len(pending)
-		for i := 1; i < 4 && i <= len(pending); i++ { // keep half a character for the next read
-			if utf8.RuneStart(pending[len(pending)-i]) {
-				if !utf8.FullRune(pending[len(pending)-i:]) {
-					cut -= i
-				}
-				break
-			}
-		}
-		text := strings.ToValidUTF8(string(pending[:cut]), "\uFFFD")
-		pending = append([]byte{}, pending[cut:]...)
-		s.mu.Lock()
-		s.input(text)
-		s.mu.Unlock()
 	}
 	s.config.stop()
+}
+
+// frame draws the page, and gives the notifications to send with it.
+func (s *Screen) frame(w, h, tick int) (lines []string, alerts string) {
+	lines = s.page.lines(max(w, 20), h, tick) // narrower than 20, the terminal cuts it off
+	lines = lines[:min(len(lines), h)]
+	s.zones = findZones(lines)
+	s.hover(lines)
+	alerts, s.alerts = strings.Join(s.alerts, ""), nil
+	return
 }
