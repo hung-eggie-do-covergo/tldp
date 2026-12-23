@@ -10,7 +10,7 @@
 It is a status pane for Claude Code and other coding agents, in tmux, herdr or Rex. It also wakes the agent when CI
 finishes, a PR gets reviewed or you leave a note.
 
-![CI fails and tl;dp wakes the agent to fix the test. A typed note wakes it, then a message from another agent. Tabs show the checks, the schedule and the steps. The PR is approved and you get a notification.](docs/demo.gif)
+![A hotfix with tickets, two batches and three PRs. CI fails and tl;dp wakes the agent, which fixes the test. A typed note wakes it too. PRs merge, staging updates, and the steps tick off. Then the mouse opens the schedule, the tickets, a batch and what waits on you.](docs/demo.gif)
 
 ## Why
 

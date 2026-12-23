@@ -8,11 +8,8 @@ permissions:
   contents: read
 jobs:
   test:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
+    runs-on: ubuntu-latest
+    steps: &test
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
@@ -20,6 +17,9 @@ jobs:
       - run: command -v tmux || if [ "$RUNNER_OS" = macOS ]; then brew install tmux; else sudo apt-get update && sudo apt-get install -y tmux; fi
       - run: go vet ./...
       - run: go test ./...
+  test-macos: # a release doesn't wait for this one: GitHub's Macs can take long to start
+    runs-on: macos-latest
+    steps: *test
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test

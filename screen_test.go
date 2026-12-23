@@ -752,3 +752,19 @@ func TestStaleStepsAndMissedChecksShow(t *testing.T) {
 	p.who, p.heard, p.blind = &Who{State: "idle", Name: "a"}, true, true
 	has(t, draw(), "hears notes, not checks")
 }
+
+func TestANarrowReviewStillSaysHowToCommentAndSend(t *testing.T) {
+	diff := one + two
+	r, _ := testReview(t, &diff)
+	r.many = true
+	has(t, r.see(t, 48, 20), "c comment")
+	has(t, r.see(t, 48, 20), "z zoom")
+	r.on("+c")
+	r.input("c")
+	r.input("why\r")
+	r.input("jj")
+	for _, key := range []string{"c comment", "s send 1", "q close"} {
+		has(t, r.see(t, 48, 20), key)
+	}
+	has(t, r.see(t, 130, 20), "w worktrees")
+}

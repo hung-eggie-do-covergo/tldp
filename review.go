@@ -808,7 +808,7 @@ func (r *Reviewer) footer(n int) []string {
 	case "help":
 		return []string{rule(n), bar([]Hint{{"any key", "back"}}, nil, n)}
 	}
-	var keys, right []Hint
+	var keys []Hint
 	switch {
 	case r.mark >= 0:
 		keys = []Hint{{"c", "comment on the selection"}, {"esc", "drop it"}}
@@ -819,17 +819,16 @@ func (r *Reviewer) footer(n int) []string {
 		if r.split {
 			view = "one column"
 		}
-		keys = []Hint{{"c", "comment"}, {"v", "select"}}
+		keys = []Hint{{"c", "comment"}}
 		if count > 0 { // before the rest: a narrow pane drops the last ones
 			keys = append(keys, Hint{"s", fmt.Sprintf("send %d", count)})
 		}
-		keys = append(keys, Hint{"r", "reviewed"}, Hint{"t", view}, Hint{"}", "next file"})
+		keys = append(keys, Hint{"v", "select"}, Hint{"z", "zoom"}, Hint{"r", "reviewed"}, Hint{"t", view}, Hint{"}", "next file"})
+		if r.many {
+			keys = append(keys, Hint{"w", "worktrees"})
+		}
 	}
-	right = append(right, Hint{"z", "zoom"})
-	if r.many {
-		right = append(right, Hint{"w", "worktrees"})
-	}
-	foot := []string{rule(n), bar(keys, append(right, Hint{"?", "keys"}, Hint{"q", "close"}), n)}
+	foot := []string{rule(n), bar(keys, []Hint{{"?", "keys"}, {"q", "close"}}, n)}
 	if r.said != "" {
 		foot = append([]string{paint(r.said, "warn")}, foot...)
 	}
