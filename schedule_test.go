@@ -149,7 +149,7 @@ func TestThePaneShowsTheSchedule(t *testing.T) {
 	page := p.see(t, 60, 30)
 	has(t, page, " Scheduled 2 ", "in 26h", "Update the ticket 1. check", "…", "in 27h · repeats")
 	p.see(t, 60, 30)
-	p.keys("2")
+	p.keys("3")
 	hasNot(t, p.see(t, 60, 30), "○ a\n")
 	has(t, p.see(t, 60, 30), "Update the ticket")
 	p.who.State = "gone"

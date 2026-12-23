@@ -431,7 +431,7 @@ func sections(status []string) (kept []Section) {
 			s.Lines = append(s.Lines, l)
 		}
 	}
-	used := map[string]bool{"All": true, "Live": true}
+	used := map[string]bool{"All": true, "Now": true, "Live": true}
 	for i, s := range found {
 		if _, steps := marks(s.Lines); i == 0 && steps == 0 || strings.TrimSpace(strings.Join(s.Lines, "")) == "" {
 			continue
@@ -443,6 +443,86 @@ func sections(status []string) (kept []Section) {
 		}
 		used[name] = true
 		kept = append(kept, Section{name, s.Lines})
+	}
+	return
+}
+
+var logName = regexp.MustCompile(`(?i)^((work|activity|session|progress|change) ?)?(log|history)s?$`)
+
+// cutLogs takes out what agents write for themselves: it has a tab, and is in no overview.
+func cutLogs(status []string) (rest, logs []string) {
+	in := false
+	for _, l := range status {
+		if strings.HasPrefix(l, "## ") {
+			in = logName.MatchString(strings.TrimSpace(l[3:]))
+		}
+		if in {
+			logs = append(logs, l)
+		} else {
+			rest = append(rest, l)
+		}
+	}
+	return
+}
+
+// forYou counts what waits on the human.
+func forYou(status []string) (n int) {
+	for _, l := range status {
+		if m := stepRow.FindStringSubmatch(l); strings.Contains(l, "(you)") && (m == nil || m[1] != "x") {
+			n++
+		}
+	}
+	return
+}
+
+// nowLines answers three questions: what waits on the human, what is broken, and what is being done or comes next.
+func nowLines(parts []Section, live []*Entry, n int, known map[string]string, spin string) (body []string) {
+	groups := [4][]string{}
+	add := func(group int, icon, text, where, style string) {
+		if size(text)+size(where)+5 <= n && where != "" {
+			text += "  "
+		} else {
+			where = ""
+		}
+		rows := hung(icon, text, n-size(where), known, style)
+		rows[0] += paint(where, "dim")
+		groups[group] = append(groups[group], rows...)
+	}
+	for _, s := range parts {
+		next := false
+		for _, l := range s.Lines {
+			at := stepRow.FindStringSubmatchIndex(l)
+			mark, text := byte(0), strings.TrimPrefix(strings.TrimSpace(l), "- ")
+			if at != nil {
+				mark, text = l[at[2]], strings.TrimSpace(l[at[1]:])
+			}
+			switch {
+			case mark == 'x':
+			case strings.Contains(l, "(you)"):
+				add(0, paint("●", "warn"), text, "", "warn")
+			case mark == '~':
+				add(2, paint(spin, "warn"), text, s.Name, "title")
+			case mark == ' ' && !next:
+				next = true
+				add(3, paint("○", "dim"), text, s.Name, "")
+			}
+		}
+	}
+	for _, e := range live {
+		if e.bad() {
+			facts := []string{}
+			for _, p := range strings.Split(or(e.val(), e.Error), sep) {
+				if !isPR(e.Cmd) || partStyle(p) == "alarm" {
+					facts = append(facts, p)
+				}
+			}
+			groups[1] = append(groups[1], paint("✗", "bad")+" "+fit(e.Label, n-2, known, "")+paint(short("  "+strings.Join(facts, sep), max(0, n-2-size(e.Label))), "bad"))
+		}
+	}
+	for i, name := range []string{"Needs you", "Broken", "Doing", "Next"} {
+		if len(groups[i]) > 0 {
+			body = append(append(body, "", heading(name, 0, 0, n, known)), groups[i]...)
+		}
 	}
 	return
 }
@@ -513,13 +593,17 @@ func or(a, b string) string {
 }
 
 // steps draws STATUS.md below its title; done=false leaves finished steps out.
+// Bright is still to do, yellow is moving or waits on the human, dim is done or background.
 func steps(status []string, n int, known map[string]string, spin string, done bool) (body []string) {
-	for _, l := range status {
+	background := true // prose above the first heading, and sections that hold no steps
+	for i, l := range status {
 		at := stepRow.FindStringSubmatchIndex(l)
 		if strings.HasPrefix(l, "# ") || at != nil && l[at[2]] == 'x' && !done {
 			continue
 		}
-		if at != nil {
+		yours := strings.Contains(l, "(you)")
+		switch {
+		case at != nil:
 			icon, style := paint("○", "dim"), ""
 			switch l[at[2]] {
 			case 'x':
@@ -527,26 +611,66 @@ func steps(status []string, n int, known map[string]string, spin string, done bo
 			case '~':
 				icon, style = paint(spin, "warn"), "title"
 			}
-			for i, row := range wrap(strings.TrimLeft(l[at[1]:], " "), n-2, known, style, 0) {
-				if i > 0 {
-					icon = " "
-				}
-				body = append(body, icon+" "+row)
+			if yours && l[at[2]] != 'x' {
+				icon, style = paint("●", "warn"), "warn"
 			}
-		} else if strings.HasPrefix(l, "#") {
-			body = append(body, fit(strings.TrimLeft(l, "# "), n, known, "title"))
-		} else {
-			hang := len(l) - len(strings.TrimLeft(l, " "))
+			body = append(body, hung(icon, strings.TrimLeft(l[at[1]:], " "), n, known, style)...)
+		case strings.HasPrefix(l, "#"):
+			name, rest := strings.TrimLeft(l, "# "), status[i+1:]
+			for k, x := range rest {
+				if strings.HasPrefix(x, "#") {
+					rest = rest[:k]
+					break
+				}
+			}
+			ticked, all := marks(rest)
+			background = all == 0 && !strings.HasPrefix(strings.ToLower(name), "wait")
+			body = append(body, heading(name, ticked, all, n, known))
+		case yours:
+			body = append(body, hung(paint("●", "warn"), strings.TrimPrefix(strings.TrimLeft(l, " "), "- "), n, known, "warn")...)
+		default:
+			style, hang := "", len(l)-len(strings.TrimLeft(l, " "))
+			if background {
+				style = "dim"
+			}
 			if strings.HasPrefix(l, "- ") {
 				hang = 2
 			}
-			body = append(body, wrap(l, n, known, "", hang)...)
+			body = append(body, wrap(l, n, known, style, hang)...)
 		}
 	}
 	for len(body) > 0 && body[0] == "" {
 		body = body[1:]
 	}
 	return
+}
+
+// hung wraps text beside an icon.
+func hung(icon, text string, n int, known map[string]string, style string) (rows []string) {
+	for i, row := range wrap(text, n-2, known, style, 0) {
+		if i > 0 {
+			icon = " "
+		}
+		rows = append(rows, icon+" "+row)
+	}
+	return
+}
+
+// heading draws a section's name on a line that ends in how far it is.
+func heading(name string, done, all, n int, known map[string]string) string {
+	count, style, tone := "", "title", "dim"
+	switch {
+	case all > 0 && done == all:
+		count, style, tone = " ✓ done", "dim", "good"
+	case all > 0:
+		count, tone = fmt.Sprintf(" %d/%d", done, all), "title"
+	}
+	room := n - size(count) - 1
+	if room < 12 {
+		return fit(name, n, known, style)
+	}
+	name = short(name, room)
+	return fit(name, room, known, style) + " " + rule(room-size(name)) + paint(count, tone)
 }
 
 // checkLine draws a check that isn't a PR.
@@ -602,6 +726,8 @@ type Frame struct {
 
 // draw gives one screen as a list of lines.
 func (f Frame) draw() []string {
+	var logs []string
+	f.Status, logs = cutLogs(f.Status)
 	n, spins, pulse := f.Width, []rune(spinner), []rune(resting)
 	known, spin, view := owners(f.Dir), string(spins[f.Tick%len(spins)]), f.View
 	if view == nil {
@@ -623,6 +749,10 @@ func (f Frame) draw() []string {
 		long := max(5, min(24, n-12))
 		full := long * done / all
 		head = append(head, paint(strings.Repeat("━", full), "good")+paint(strings.Repeat("━", long-full), "dim")+fmt.Sprintf(" %d/%d", done, all))
+		if mine := forYou(f.Status); mine > 0 && long+20 < n {
+			head[len(head)-1] += paint(sep, "dim") + paint(fmt.Sprintf("%d for you", mine), "warn")
+			long += size(sep) + 9
+		}
 		if age := stepsAge(f.Dir); age >= stale {
 			if text := sep + "updated " + ago(age) + " ago"; long+size(fmt.Sprintf(" %d/%d", done, all)+text) <= n {
 				head[len(head)-1] += paint(text, "dim")
@@ -632,9 +762,9 @@ func (f Frame) draw() []string {
 
 	body, red := []string{}, false
 	if len(f.Live) > 0 || f.Busy {
-		line := paint("Live", "title")
+		line := heading("Live", 0, 0, n, known)
 		if f.Busy {
-			line += paint(" "+spin, "warn")
+			line = heading("Live", 0, 0, n-2, known) + paint(" "+spin, "warn")
 		}
 		body = append(body, "", line)
 		pad, others, finished := 0, []*Entry{}, []string{}
@@ -661,9 +791,9 @@ func (f Frame) draw() []string {
 
 	gone := f.Who != nil && f.Who.State == "gone"
 	planned, mine := []string{}, false
+	var own []string
 	if len(f.Jobs) > 0 {
-		planned = append([]string{"", paint("Scheduled", "title")}, jobLines(f.Jobs, gone, n, time.UnixMilli(int64(f.Now*1000)))...)
-		var own []string
+		planned = append([]string{"", heading("Scheduled", 0, 0, n, known)}, jobLines(f.Jobs, gone, n, time.UnixMilli(int64(f.Now*1000)))...)
 		if f.Status, own = cutSection(f.Status, "Scheduled"); len(own) > 0 { // the agent's own words go under the same heading
 			planned = append(append(planned, ""), steps(own, n, known, spin, true)...)
 			mine = strings.Contains(strings.Join(own, "\n"), "(you)")
@@ -676,7 +806,11 @@ func (f Frame) draw() []string {
 	}
 	foot = append(foot, f.Footer...)
 
-	parts, tabs := sections(f.Status), []Tab{{Name: "All"}}
+	parts, tabs, enough := sections(f.Status), []Tab{{Name: "All"}}, 3 // with fewer there is nothing to separate
+	nowBody := nowLines(append(parts[:len(parts):len(parts)], Section{"", own}), f.Live, n, known, spin)
+	if len(nowBody) > 0 {
+		tabs, enough = append(tabs, Tab{Name: "Now"}), enough+1
+	}
 	if len(f.Live) > 0 {
 		style := ""
 		if red {
@@ -703,8 +837,15 @@ func (f Frame) draw() []string {
 		}
 		tabs = append(tabs, t)
 	}
+	if past := sections(logs); len(past) > 0 {
+		enough = 0
+		for _, s := range past {
+			tabs = append(tabs, Tab{Name: s.Name, Style: "dim"})
+		}
+		parts = append(parts, past...)
+	}
 	view.Tabs = nil
-	if len(tabs) >= 3 && f.Height >= 14 { // otherwise nothing to separate, or no room to spare
+	if len(tabs) >= enough && f.Height >= 14 { // a short pane has no room to spare
 		for _, t := range tabs {
 			view.Tabs = append(view.Tabs, t.Name)
 		}
@@ -716,7 +857,9 @@ func (f Frame) draw() []string {
 		head = append(head, tabBar(tabs, index(view.Tabs, view.Tab), n)...)
 	}
 	status := f.Status
-	if view.Tab == "Live" {
+	if view.Tab == "Now" {
+		status, body, done = nil, nowBody, 0
+	} else if view.Tab == "Live" {
 		status, done = nil, 0
 	} else if view.Tab == "Scheduled" && len(f.Jobs) > 0 {
 		status, body, done = nil, planned, 0

@@ -536,6 +536,11 @@ func TestTmuxReviewOpensInThePane(t *testing.T) {
 	has(t, read(filepath.Join(x.d, "INBOX.md")), "good")
 	equal(t, len(strings.Split(x.tmux("list-panes", "-a"), "\n")), len(strings.Split(windows, "\n")))
 	x.until("the mouse back on", func() bool { return x.tmux("display", "-p", "-t", pane, "#{mouse_all_flag}") == "1" })
+	x.tmux("send-keys", "-t", pane, "r")
+	x.shows(pane, "0/1 files reviewed")
+	pid, _ := strconv.Atoi(x.tmux("display", "-p", "-t", pane, "#{pane_pid}"))
+	x.tmux("kill-pane", "-t", pane)
+	x.until("the pane and its review gone", func() bool { return syscall.Kill(-pid, 0) != nil })
 }
 
 func TestInboxForHooks(t *testing.T) {

@@ -187,7 +187,7 @@ func TestTheFooterSurvivesAFullPane(t *testing.T) {
 
 func TestAShortPaneFoldsFinishedStepsFirst(t *testing.T) {
 	f := Frame{Name: "n", Dir: t.TempDir(), Status: []string{"# T", "[x] one", "[x] two", "[ ] three", "## Waiting on", "- you"}, Width: 40, Height: 8}.draw()
-	equal(t, stripAll(f[3:7]), "✓ 2 done\n○ three\nWaiting on\n- you")
+	equal(t, stripAll(f[3:7]), "✓ 2 done\n○ three\nWaiting on "+strings.Repeat("─", 29)+"\n- you")
 }
 
 func TestEscapeCodesAreDropped(t *testing.T) {

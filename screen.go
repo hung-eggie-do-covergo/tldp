@@ -131,7 +131,7 @@ func guard(do func()) {
 }
 
 // lend gives the terminal to a command until it ends, and returns its result.
-func lend(cmd []string) string {
+func lend(cmd []string, quit chan os.Signal) string {
 	tmp, err := os.MkdirTemp("", "tldp")
 	if err != nil {
 		return err.Error()
@@ -141,7 +141,21 @@ func lend(cmd []string) string {
 	os.Stdout.WriteString("\033[2J\033[H")
 	c := attached(cmd[0], cmd[1:]...)
 	c.Env = append(os.Environ(), "TLDP_RESULT="+f)
-	err = c.Run()
+	if err = c.Start(); err == nil {
+		ended := make(chan error, 1)
+		go func() { ended <- c.Wait() }()
+		for running := true; running; {
+			select {
+			case err = <-ended:
+				running = false
+			case sig := <-quit:
+				if sig != syscall.SIGINT { // ctrl+c was meant for the command
+					c.Process.Signal(sig)
+					defer func() { quit <- sig }()
+				}
+			}
+		}
+	}
 	if said := read(f); said != "" || err == nil {
 		return said
 	}
@@ -172,7 +186,7 @@ func (s *Screen) loop() {
 	}
 	takeOver()
 	defer func() { restore() }()
-	quit := make(chan os.Signal, 1)
+	quit := make(chan os.Signal, 9)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(quit)
 
@@ -211,14 +225,7 @@ func (s *Screen) loop() {
 			s.lent, s.pointer = nil, Pointer{}
 			s.mu.Unlock()
 			restore()
-			said := lend(cmd)
-			select {
-			case sig := <-quit:
-				if sig != syscall.SIGINT { // ctrl+c was meant for the command
-					quit <- sig
-				}
-			default:
-			}
+			said := lend(cmd, quit)
 			takeOver()
 			mouse, oldW = false, 0
 			s.mu.Lock()

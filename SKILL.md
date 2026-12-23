@@ -50,7 +50,8 @@ A review arrives as one note with a `file:line: comment` per line. Fix each one,
 ## Rules
 
 - Each `## heading` in STATUS.md becomes a tab, so give each part of the task one, with a short name.
-- Keep STATUS.md short: one line per step. Put what the user must do under "Waiting on", marked "(you)".
+- Never write a log or history: ticked steps already say what was done. A "## Log" section is hidden from the overview.
+- Keep STATUS.md short: one line per step, no commit ids or background. Put what the user must do under "Waiting on", marked "(you)".
 - Make checks print only states worth waking for: `running` until a job has completed, then its result.
 - Checks run in a shell every minute. Never build one from text you did not write yourself.
 - Write to another agent with `TLDP_FROM=<you> tldp note <their-name> "<one line>"`; `tldp ls` lists names.

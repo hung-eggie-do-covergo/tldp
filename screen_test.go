@@ -204,14 +204,46 @@ func tabPane(t *testing.T) *Pane {
 func TestEachSectionIsATabAndAllShowsEverything(t *testing.T) {
 	p := tabPane(t)
 	has(t, p.see(t, 60, 30, tabbed...), " Build 1/2 ", "intro", "api", "two", "say yes", "same name")
-	equal(t, p.view.Tabs, []string{"All", "Live", "Build: api", "Waiting on", "Live 2"})
+	equal(t, p.view.Tabs, []string{"All", "Now", "Live", "Build: api", "Waiting on", "Live 2"})
+}
+
+func TestLogsStayOutOfEverythingButTheirOwnTab(t *testing.T) {
+	p, status := testPane(t), []string{"# T", "[ ] ship", "## Log", "- old story (you)", "[x] x", "## Login", "[ ] form"}
+	for i := 1; i < 3; i++ {
+		page := p.see(t, 60, 30, status...)
+		has(t, page, "ship", "form", " 0/2", " Log")
+		hasNot(t, page, "old story")
+		hasNot(t, page, "for you")
+		p.input("2")
+	}
+	equal(t, p.view.Tabs, []string{"All", "Now", "Steps", "Login", "Log"})
+	p.input("5")
+	has(t, p.see(t, 60, 30, status...), "old story")
+}
+
+func TestNowSaysWhatNeedsYouWhatBrokeAndWhatIsNext(t *testing.T) {
+	p := tabPane(t)
+	status := []string{"# T", "## Build", "[x] one", "[~] two", "[ ] three", "[ ] four", "## Waiting on", "- the bot", "- say yes (you)"}
+	has(t, p.see(t, 60, 30, status...), "1 for you")
+	equal(t, p.view.Tab, "All")
+	p.input("2")
+	page := p.see(t, 60, 30, status...)
+	last := 0
+	for _, x := range []string{"Needs you ─", "say yes", "Broken ─", "failed", "Doing ─", "two", "Next ─", "three"} {
+		at := strings.Index(page, x)
+		equal(t, at > last, true)
+		last = at
+	}
+	for _, x := range []string{"one", "four", "the bot"} {
+		hasNot(t, page, x)
+	}
 }
 
 func TestMovingBetweenTabs(t *testing.T) {
 	p := tabPane(t)
 	p.keys("\x1b[D", "\x1b[Z", "3") // before anything was drawn there are no tabs
 	p.see(t, 60, 30, tabbed...)
-	for _, x := range [][3]string{{"\x1b[C", "failed", "two"}, {"\t", "two", "failed"}, {"4", "say yes", "two"}, {"\x1b[D", "two", "say yes"}, {"5", "same name", "failed"},
+	for _, x := range [][3]string{{"3", "failed", "two"}, {"\t", "two", "failed"}, {"5", "say yes", "two"}, {"\x1b[D", "two", "say yes"}, {"6", "same name", "failed"},
 		{"\x1b[C", "intro", "nothing"}, {"\x1b[Z", "same name", "intro"}, {"9", "same name", "intro"}, {"1", "intro", "nothing"}} {
 		p.input(x[0])
 		out := p.see(t, 60, 30, tabbed...)
@@ -223,7 +255,7 @@ func TestMovingBetweenTabs(t *testing.T) {
 func TestOverallProgressStaysWhileTheTabHasItsOwnCount(t *testing.T) {
 	p, status := tabPane(t), []string{"# T", "## A", "[x] a", "## B", "[x] b", "[ ] c"}
 	has(t, p.see(t, 60, 30, status...), "━ 2/3")
-	p.input("4")
+	p.input("5")
 	has(t, p.see(t, 60, 30, status...), "━ 2/3", " B 1/2 ")
 }
 
@@ -239,7 +271,7 @@ func TestAnIdleAgentStillMoves(t *testing.T) {
 func TestATabThatDisappearsFallsBackToAll(t *testing.T) {
 	p := tabPane(t)
 	p.see(t, 60, 30, tabbed...)
-	p.input("4")
+	p.input("5")
 	has(t, p.see(t, 60, 30, "# T", "intro", "## Build: api", "[ ] two"), "intro")
 }
 

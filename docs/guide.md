@@ -23,8 +23,10 @@ An agent restarted in a new terminal links itself the next time it runs either c
 ## Tabs
 
 - Each `## heading` in `STATUS.md` gets a tab. The first tab shows everything.
+- **Now** is the short version: what needs you, what is broken, what is being done and what comes next.
+- A section called Log or History stays out of the overview. It only has a tab, at the end.
 - Switch with left and right, `Tab`, or `1` to `9`.
-- Red means a check fails. Yellow means a line is marked `(you)`.
+- Red means a check fails. Yellow means a line is marked `(you)`. The top line counts those as "for you".
 - **Scheduled** comes from Claude Code's own record, so the agent does nothing for it. It warns you if the session has
   exited, because then the task won't run.
 
