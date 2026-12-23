@@ -15,7 +15,8 @@ import (
 
 const (
 	spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-	fresh   = 15 // seconds for which a change stands out
+	resting = "○○○◎◉◎" // an idle agent: slow, but visibly alive
+	fresh   = 15       // seconds for which a change stands out
 )
 
 var (
@@ -339,7 +340,7 @@ func prCard(e *Entry, ref string, n int, now float64, spin string) []string {
 }
 
 // agentLine says which agent this belongs to, what it is doing, and whether a note would wake it.
-func agentLine(who *Who, heard bool, n int, spin string) string {
+func agentLine(who *Who, heard bool, n int, spin, rest string) string {
 	if who.State == "gone" {
 		return paint("✗", "bad") + paint(first(" agent gone; run tldp link in its new terminal", n-1), "bad")
 	}
@@ -350,7 +351,7 @@ func agentLine(who *Who, heard bool, n int, spin string) string {
 	case "blocked":
 		icon, c, word = "!", "alarm", "needs you"
 	case "idle":
-		icon, word = "○", "idle"
+		icon, word = rest, "idle"
 	}
 	ear, tone := "not listening", "warn"
 	if heard {
@@ -553,7 +554,7 @@ type Frame struct {
 
 // draw gives one screen as a list of lines.
 func (f Frame) draw() []string {
-	n, spins := f.Width, []rune(spinner)
+	n, spins, pulse := f.Width, []rune(spinner), []rune(resting)
 	known, spin, view := owners(f.Dir), string(spins[f.Tick%len(spins)]), f.View
 	if view == nil {
 		view = &View{}
@@ -567,7 +568,7 @@ func (f Frame) draw() []string {
 	}
 	head := []string{fit(title, n, known, "title")}
 	if f.Who != nil {
-		head = append(head, agentLine(f.Who, f.Heard, n, spin))
+		head = append(head, agentLine(f.Who, f.Heard, n, spin, string(pulse[f.Tick/2%len(pulse)])))
 	}
 	done, all := marks(f.Status)
 	if all > 0 {

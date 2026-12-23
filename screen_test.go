@@ -227,6 +227,15 @@ func TestOverallProgressStaysWhileTheTabHasItsOwnCount(t *testing.T) {
 	has(t, p.see(t, 60, 30, status...), "━ 2/3", " B 1/2 ")
 }
 
+func TestAnIdleAgentStillMoves(t *testing.T) {
+	p, seen := testPane(t), map[string]bool{}
+	p.who = &Who{State: "idle", Name: "a"}
+	for tick := 0; tick < 12; tick++ {
+		seen[stripAll(p.draw([]string{"# T"}, 60, 20, tick))] = true
+	}
+	equal(t, len(seen), 3)
+}
+
 func TestATabThatDisappearsFallsBackToAll(t *testing.T) {
 	p := tabPane(t)
 	p.see(t, 60, 30, tabbed...)
