@@ -16,7 +16,7 @@ const (
 // agentLine says which agent this belongs to, what it is doing, and whether a note would wake it.
 func agentLine(who *Who, heard, blind bool, n int, spin, rest string) string {
 	if who.New {
-		return paint("○", "warn") + paint(first(" no agent yet; start one in the terminal you ran tldp in", n-1), "warn")
+		return paint("○", "warn") + paint(first(" no agent yet; start it where you ran tldp", n-1), "warn")
 	}
 	if who.State == "gone" {
 		return paint("✗", "bad") + paint(first(" agent gone; run tldp link in its new terminal", n-1), "bad")
@@ -176,14 +176,7 @@ func (f Frame) draw() []string {
 
 // head is the title, the agent and the progress.
 func (f Frame) head(status []string) []string {
-	title := f.Name
-	for _, l := range status {
-		if strings.HasPrefix(l, "# ") {
-			title = strings.TrimLeft(l, "# ")
-			break
-		}
-	}
-	head := []string{fit(title, f.Width, f.known, "title")}
+	head := []string{fit(titleOf(status, f.Name), f.Width, f.known, "title")}
 	if f.Who != nil {
 		who := *f.Who
 		if f.Doing != "" {

@@ -28,6 +28,23 @@ func marks(lines []string) (done, all int) {
 	return
 }
 
+func readStatus(d string) []string {
+	lines := splitLines(read(filepath.Join(d, "STATUS.md")))
+	for i := range lines {
+		lines[i] = clean(lines[i])
+	}
+	return lines
+}
+
+func titleOf(status []string, other string) string {
+	for _, l := range status {
+		if strings.HasPrefix(l, "# ") {
+			return strings.TrimLeft(l, "# ")
+		}
+	}
+	return other
+}
+
 // sections splits STATUS.md at its headings. The part above the first one counts only if it has steps.
 func sections(status []string) (kept []Section) {
 	found := []Section{{Name: "Steps"}}
@@ -105,9 +122,8 @@ const stale = 30 * 60 // seconds after which steps that nobody edited are worth 
 
 // stepsAge gives the seconds since STATUS.md was edited, or 0 if no step is open.
 func stepsAge(d string) float64 {
-	at := filepath.Join(d, "STATUS.md")
-	info, err := os.Stat(at)
-	if done, all := marks(splitLines(read(at))); err != nil || done == all {
+	info, err := os.Stat(filepath.Join(d, "STATUS.md"))
+	if done, all := marks(readStatus(d)); err != nil || done == all {
 		return 0
 	}
 	return time.Since(info.ModTime()).Seconds()

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -509,11 +508,8 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 }
 
 func (p *Pane) reread() {
-	if text := read(filepath.Join(p.d, "STATUS.md")); text != "" {
-		p.status = splitLines(text)
-		for i, l := range p.status {
-			p.status[i] = clean(l)
-		}
+	if status := readStatus(p.d); len(status) > 0 { // empty while an editor is saving it
+		p.status = status
 	}
 }
 

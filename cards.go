@@ -16,79 +16,87 @@ var (
 // prCard is two lines: linked number and title, then the facts (wrapped between facts when the pane is narrow).
 func prCard(e *Entry, ref string, n int, now float64, spin string) []string {
 	m := prRef.FindStringSubmatch(ref)
-	said := e.val()
-	if said == "" {
-		said = e.Error
+	url := prURL(m[1], m[2], m[3])
+	recent := e.Since > 0 && now-e.Since < fresh
+	if e.val() == "merged" && e.Code == 0 && !recent {
+		return []string{mergedLine(e, url, n, now)}
 	}
-	if said == "" {
-		said = "loading"
-	}
-	parts, styles := strings.Split(said, sep), []string{}
-	for _, p := range parts {
-		style := partStyle(p)
-		if e.val() == "" || e.Code != 0 {
-			style = "dim"
-			if e.Error != "" || e.Code != 0 {
-				style = "alarm"
-			}
-		}
-		styles = append(styles, style)
-	}
-	c, icon := "dim", icons["dim"]
+	parts := strings.Split(or(or(e.val(), e.Error), "loading"), sep)
+	styles := partStyles(e, parts)
+	style, icon := "dim", icons["dim"] // of the worst one
 	for _, x := range [][2]string{{"alarm", "bad"}, {"warn", "warn"}, {"good", "good"}} {
 		if slices.Contains(styles, x[0]) {
-			c, icon = x[0], icons[x[1]]
+			style, icon = x[0], icons[x[1]]
 			break
 		}
 	}
-	if said == "merged" && e.Code == 0 && !(e.Since > 0 && now-e.Since < fresh) {
-		return []string{mergedLine(e, m, n, now)}
-	}
-	line := paint(icon, c) + " " + hyper(paint(first(e.Label, n-2), "link"), prURL(m[1], m[2], m[3]))
+	line := paint(icon, style) + " " + hyper(paint(first(e.Label, n-2), "link"), url)
 	if left := n - size(e.Label) - 3; left > 1 {
 		line += " " + short(e.Extra, left)
 	}
-	lines, row, used := []string{line}, " ", 1
-	add := func(drawn string, wide int) {
-		wide = min(wide, n-2)
-		if used > 1 && used+3+wide > n {
-			lines, row, used = append(lines, row), " ", 1
-		}
-		if used > 1 {
-			row, used = row+paint(sep, "dim")+drawn, used+wide+3
-		} else {
-			row, used = row+" "+drawn, used+wide+1
-		}
-	}
+	facts := factRows{n: n}
 	for i, p := range parts {
-		drawn, wide := p, size(p)
+		text := p
 		if p == "checks running" {
-			drawn, wide = spin+" "+p, wide+2
+			text = spin + " " + p
 		}
-		drawn = paint(drawn, styles[i])
-		if e.Since > 0 && now-e.Since < fresh && e.Moved[p] {
+		drawn := paint(text, styles[i])
+		if recent && e.Moved[p] {
 			drawn = "\033[7m" + drawn + "\033[0m"
 		}
-		add(drawn, wide)
+		facts.add(drawn, size(text))
 	}
 	if e.Since > 0 {
 		t := ago(now-e.Since) + " ago"
-		add(paint(t, "dim"), size(t))
+		facts.add(paint(t, "dim"), size(t))
 	}
 	if e.Fails > 0 && e.val() != "" {
-		add(paint("can't refresh", "dim"), 13)
+		facts.add(paint(cantRefresh, "dim"), size(cantRefresh))
 	}
-	return append(lines, row)
+	return append([]string{line}, facts.rows...)
+}
+
+const cantRefresh = "can't refresh"
+
+// partStyles colours a PR's facts, or all of them alike when they couldn't be read.
+func partStyles(e *Entry, parts []string) (styles []string) {
+	for _, p := range parts {
+		switch {
+		case e.Code != 0 || e.val() == "" && e.Error != "":
+			styles = append(styles, "alarm")
+		case e.val() == "":
+			styles = append(styles, "dim")
+		default:
+			styles = append(styles, partStyle(p))
+		}
+	}
+	return
+}
+
+// factRows puts facts side by side in rows of n characters.
+type factRows struct {
+	n, used int
+	rows    []string
+}
+
+func (f *factRows) add(drawn string, wide int) {
+	wide = min(wide, f.n-2)
+	if len(f.rows) == 0 || f.used+size(sep)+wide > f.n {
+		f.rows, f.used = append(f.rows, "  "+drawn), 2+wide
+		return
+	}
+	f.rows[len(f.rows)-1] += paint(sep, "dim") + drawn
+	f.used += size(sep) + wide
 }
 
 // mergedLine keeps a finished PR to one line.
-func mergedLine(e *Entry, m []string, n int, now float64) string {
+func mergedLine(e *Entry, url string, n int, now float64) string {
 	facts := " merged"
 	if e.Since > 0 {
 		facts += sep + ago(now-e.Since) + " ago"
 	}
 	label := first(e.Label, n-2)
-	line := paint(icons["good"], "good") + " " + hyper(paint(label, "dim"), prURL(m[1], m[2], m[3]))
+	line := paint(icons["good"], "good") + " " + hyper(paint(label, "dim"), url)
 	if e.Extra != "" {
 		facts += "  " + e.Extra
 	}
@@ -118,7 +126,7 @@ func checkLine(e *Entry, pad, n int, known map[string]string, now float64, spin 
 		line += paint("  "+ago(now-e.Since), "dim")
 	}
 	if stale {
-		line += paint("  can't refresh", "dim")
+		line += paint("  "+cantRefresh, "dim")
 	}
 	return line
 }

@@ -33,48 +33,65 @@ func parseAsk(screen string) *Ask {
 	for i := range lines {
 		lines[i] = clean(lines[i])
 	}
-	a, last, top := &Ask{On: -1}, 0, -1
-	below, gap := 0, 0
-	for i := len(lines) - 1; i >= 0 && top < 0; i-- {
-		m := askOption.FindStringSubmatch(lines[i])
-		n := 0
+	a, top := findOptions(lines)
+	if a == nil {
+		return nil
+	}
+	a.About = textAbove(lines[:top])
+	for len(a.About) > 0 && a.Text == "" {
+		end := len(a.About) - 1
+		a.Text, a.About = strings.TrimSpace(a.About[end]), a.About[:end]
+	}
+	for len(a.About) > 0 && a.About[len(a.About)-1] == "" {
+		a.About = a.About[:len(a.About)-1]
+	}
+	return a
+}
+
+// findOptions reads the numbered answers from the bottom up, and says on which line the first one is.
+func findOptions(lines []string) (*Ask, int) {
+	const mostHints, mostDetail = 6, 4 // lines under the answers, and under one answer
+	a, number := &Ask{On: -1}, 0       // number: of the answer above which we are
+	hints, detail := 0, 0
+	for i := len(lines) - 1; i >= 0; i-- {
+		m, n := askOption.FindStringSubmatch(lines[i]), 0
 		if m != nil {
 			n, _ = strconv.Atoi(m[2])
 		}
 		switch {
-		case last == 0 && n == 0: // the key hints under the answers
-			if strings.TrimSpace(lines[i]) != "" {
-				if below++; below > 6 {
-					return nil
-				}
-			}
-		case last == 0 || n == last-1 && n > 0:
-			last, gap = n, 0
+		case n > 0 && (number == 0 || n == number-1):
+			number, detail = n, 0
 			a.Options = append([]string{m[3]}, a.Options...)
-			if a.On++; m[1] != "" {
+			a.Multi = a.Multi || askTicks.MatchString(m[3])
+			if m[1] != "" {
 				a.On = 0
-			} else if a.On == 0 { // no cursor seen yet
-				a.On = -1
+			} else if a.On >= 0 {
+				a.On++
 			}
-			if n == 1 {
-				top = i
+		case number > 0:
+			detail++
+		case strings.TrimSpace(lines[i]) != "":
+			hints++
+		}
+		if hints > mostHints || detail > mostDetail {
+			return nil, 0
+		}
+		if number == 1 {
+			if len(a.Options) < 2 || a.On < 0 {
+				return nil, 0
 			}
-		default: // an answer's description
-			if gap++; gap > 4 {
-				return nil
-			}
+			return a, i
 		}
 	}
-	if top < 0 || len(a.Options) < 2 || a.On < 0 {
-		return nil
-	}
-	for _, o := range a.Options {
-		a.Multi = a.Multi || askTicks.MatchString(o)
-	}
-	from := max(0, top-12)
+	return nil, 0
+}
+
+// textAbove gives the box above the answers, without its lines and borders.
+func textAbove(lines []string) (text []string) {
+	from := max(0, len(lines)-12)
 	// The command can sit between two rules of its own. Better to show too much than to leave out what is being approved.
 	dashed, rules := false, 0
-	for i := top - 1; i >= 0 && rules < 3; i-- {
+	for i := len(lines) - 1; i >= 0 && rules < 3; i-- {
 		dashed = dashed || askDashes.MatchString(lines[i])
 		if askRule.MatchString(lines[i]) {
 			from = i + 1
@@ -83,21 +100,15 @@ func parseAsk(screen string) *Ask {
 			}
 		}
 	}
-	for _, l := range lines[from:top] {
+	for _, l := range lines[from:] {
 		if l = strings.TrimRight(askBox.ReplaceAllString(l, ""), " "); askDashes.MatchString(l) || askRule.MatchString(l) {
 			l = ""
 		}
-		if l != "" || len(a.About) > 0 && a.About[len(a.About)-1] != "" {
-			a.About = append(a.About, l)
+		if l != "" || len(text) > 0 && text[len(text)-1] != "" {
+			text = append(text, l)
 		}
 	}
-	for len(a.About) > 0 && a.Text == "" {
-		a.Text, a.About = strings.TrimSpace(a.About[len(a.About)-1]), a.About[:len(a.About)-1]
-	}
-	for len(a.About) > 0 && a.About[len(a.About)-1] == "" {
-		a.About = a.About[:len(a.About)-1]
-	}
-	return a
+	return
 }
 
 // same says whether it is still that question. A countdown in it may have moved on.

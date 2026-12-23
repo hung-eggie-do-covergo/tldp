@@ -177,38 +177,18 @@ func list() {
 		fmt.Printf("no panes in %s; run tldp to open one\n", root)
 		return
 	}
-	rows := each(panes, func(d string) []string {
-		state, open, notes, title := "not linked", "", "", ""
-		if at := agentAt(d); at != nil && at.Mux != "" {
-			state = at.agent(nil).State
-			state = or(map[string]string{"gone": "agent gone", "blocked": "needs you"}[state], state)
-		}
-		if viewAt(d).isOpen() {
-			open = "open"
-		}
-		if size, seen := unread(d); size > seen {
-			notes = "unread notes"
-		}
-		for _, l := range splitLines(read(filepath.Join(d, "STATUS.md"))) {
-			if strings.HasPrefix(l, "# ") {
-				title = strings.TrimLeft(clean(l), "# ")
-				break
-			}
-		}
-		return []string{filepath.Base(d), state, open, notes, title}
-	})
-	rows = append([][]string{{"NAME", "AGENT", "PANE", "INBOX", "TITLE"}}, rows...)
-	wide := make([]int, 5)
-	for _, r := range rows {
-		for i, v := range r {
+	table := append([][]string{{"NAME", "AGENT", "PANE", "INBOX", "TITLE"}}, each(panes, listed)...)
+	wide := make([]int, len(table[0]))
+	for _, row := range table {
+		for i, v := range row {
 			wide[i] = max(wide[i], size(v))
 		}
 	}
 	tty := isTerminal(os.Stdout)
 	cols, _ := terminalSize()
-	for _, r := range rows {
+	for _, row := range table {
 		line := ""
-		for i, v := range r {
+		for i, v := range row {
 			line += padded(v, wide[i]) + "  "
 		}
 		if line = strings.TrimRight(line, " "); tty {
@@ -219,6 +199,22 @@ func list() {
 	if tty {
 		fmt.Printf("\nKept in %s, one folder each.\n", shortHome(root))
 	}
+}
+
+// listed is a pane's row in tldp ls.
+func listed(d string) []string {
+	state, open, notes := "not linked", "", ""
+	if at := agentAt(d); at != nil && at.Mux != "" {
+		state = at.agent(nil).State
+		state = or(map[string]string{"gone": "agent gone", "blocked": "needs you"}[state], state)
+	}
+	if viewAt(d).isOpen() {
+		open = "open"
+	}
+	if size, seen := unread(d); size > seen {
+		notes = "unread notes"
+	}
+	return []string{filepath.Base(d), state, open, notes, titleOf(readStatus(d), "")}
 }
 
 func showConfig() {
@@ -345,7 +341,7 @@ func changed(d string) {
 		base = new
 		if age := stepsAge(d); diff != "" && age >= stale {
 			diff += "(STATUS.md was last edited " + ago(age) + " ago: bring its steps up to date)\n"
-		} else if diff != "" && unmarked(splitLines(read(filepath.Join(d, "STATUS.md")))) {
+		} else if diff != "" && unmarked(readStatus(d)) {
 			diff += markIt
 		}
 		if _, err := os.Stdout.WriteString(diff); err != nil { // before the mark: better twice than never
@@ -394,110 +390,121 @@ func render(name string) {
 	p.config.stop()
 }
 
-var word = regexp.MustCompile(`^[a-z]+$`)
+// alone are the commands that need no pane's name.
+var alone = map[string]func(rest []string){
+	"-V":        func([]string) { fmt.Println("tldp", version) },
+	"--version": func([]string) { fmt.Println("tldp", version) },
+	"skill":     func([]string) { fmt.Print(skill) },
+	"inbox":     inbox,
+	"ls":        func([]string) { list() },
+	"config":    func([]string) { showConfig() },
+	"pr-state":  showPR,
+}
+
+// onPane are the commands about one pane.
+var onPane = map[string]func(name string, rest []string){
+	"init":    func(name string, rest []string) { fmt.Println(create(name, strings.Join(rest, " "))) },
+	"open":    open,
+	"close":   func(name string, _ []string) { closePane(name) },
+	"link":    linkHere,
+	"check":   addCheck,
+	"pr":      addPR,
+	"uncheck": dropCheck,
+	"note":    note,
+	"wait":    func(name string, _ []string) { wait(folder(name, true)) },
+	"changed": func(name string, _ []string) { changed(folder(name, true)) },
+	"path":    func(name string, _ []string) { fmt.Println(folder(name, true)) },
+	"trees":   func(name string, rest []string) { trees(folder(name, true), rest) },
+	"review":  review,
+	"render":  func(name string, _ []string) { render(name) },
+}
+
+// wantsHelp looks only where a flag can be: a note or a check may well contain --help.
+func wantsHelp(args []string) bool {
+	for i, a := range args[:min(3, len(args))] {
+		if (a == "-h" || a == "--help") && (i < 2 || args[0] != "note" && args[0] != "check") {
+			return true
+		}
+	}
+	return false
+}
 
 func main() {
 	args := os.Args[1:]
-	for i, a := range args {
-		if (i < 2 || i == 2 && args[0] != "note" && args[0] != "check") && (a == "-h" || a == "--help") {
-			fmt.Println(help)
-			return
-		}
+	if wantsHelp(args) {
+		fmt.Println(help)
+		return
 	}
 	if len(args) == 0 || args[0] == "--tab" || args[0] == "--ratio" {
 		args = append([]string{"open", defaultName()}, args...)
 	}
 	cmd, rest := args[0], args[1:]
-	switch cmd {
-	case "-V", "--version":
-		fmt.Println("tldp", version)
-		return
-	case "skill":
-		fmt.Print(skill)
-		return
-	case "inbox":
-		inbox(rest)
-		return
-	case "ls":
-		list()
-		return
-	case "config":
-		showConfig()
-		return
-	case "pr-state":
-		if len(rest) == 0 {
-			fail("usage: tldp pr-state OWNER/REPO#NUM")
-		}
-		lines, code := prState(rest[0], os.Environ())
-		if code != 0 {
-			fail("%s", lines[0])
-		}
-		fmt.Println(strings.Join(lines, "\n"))
+	if do := alone[cmd]; do != nil {
+		do(rest)
 		return
 	}
-	if len(rest) == 0 || !word.MatchString(cmd) || !strings.Contains(help, "\n  tldp "+cmd+" ") {
+	do := onPane[cmd]
+	if do == nil || len(rest) == 0 {
 		usage(cmd)
 	}
-	name, rest := rest[0], rest[1:]
-	text := strings.Join(rest, " ")
-	switch cmd {
-	case "init":
-		fmt.Println(create(name, text))
-	case "open":
-		open(name, rest)
-	case "close":
-		closePane(name)
-	case "link":
-		at, err := link(folder(name, true))
-		check(err)
-		if at == nil {
-			fail("not in Rex, tmux or herdr")
-		}
-	case "check":
-		if len(rest) < 2 || strings.TrimSpace(rest[0]) == "" {
-			usage(cmd)
-		}
-		check(setCheck(folder(name, true), rest[0], strings.Join(rest[1:], " ")))
-	case "pr":
-		var m []string
-		if len(rest) > 0 {
-			m = prRef.FindStringSubmatch(rest[0])
-		}
-		if m == nil {
-			usage(cmd)
-		}
-		check(setCheck(folder(name, true), m[2]+"#"+m[3], fmt.Sprintf("tldp pr-state %s/%s#%s", m[1], m[2], m[3])))
-	case "uncheck":
-		if len(rest) == 0 {
-			usage(cmd)
-		}
-		d := folder(name, true)
-		known, err := changeChecks(d, text, nil)
-		check(err)
-		if !known {
-			labels := []string{}
-			for _, c := range checks(d) {
-				labels = append(labels, c.Label)
-			}
-			fail("no check '%s'; there are: %s", text, or(strings.Join(labels, ", "), "none"))
-		}
-	case "note":
-		d := folder(name, true)
-		if strings.TrimSpace(text) == "" {
-			usage(cmd)
-		}
-		check(addNote(d, or(os.Getenv("TLDP_FROM"), userName("?")), text))
-	case "wait":
-		wait(folder(name, true))
-	case "changed":
-		changed(folder(name, true))
-	case "path":
-		fmt.Println(folder(name, true))
-	case "trees":
-		trees(folder(name, true), rest)
-	case "review":
-		review(name, rest)
-	case "render":
-		render(name)
+	do(rest[0], rest[1:])
+}
+
+func showPR(rest []string) {
+	if len(rest) == 0 {
+		fail("usage: tldp pr-state OWNER/REPO#NUM")
 	}
+	lines, code := prState(rest[0], os.Environ())
+	if code != 0 {
+		fail("%s", lines[0])
+	}
+	fmt.Println(strings.Join(lines, "\n"))
+}
+
+func linkHere(name string, _ []string) {
+	at, err := link(folder(name, true))
+	check(err)
+	if at == nil {
+		fail("not in Rex, tmux or herdr")
+	}
+}
+
+func addCheck(name string, rest []string) {
+	if len(rest) < 2 || strings.TrimSpace(rest[0]) == "" {
+		usage("check")
+	}
+	check(setCheck(folder(name, true), rest[0], strings.Join(rest[1:], " ")))
+}
+
+func addPR(name string, rest []string) {
+	m := prRef.FindStringSubmatch(strings.Join(rest[:min(1, len(rest))], ""))
+	if m == nil {
+		usage("pr")
+	}
+	check(setCheck(folder(name, true), m[2]+"#"+m[3], fmt.Sprintf("tldp pr-state %s/%s#%s", m[1], m[2], m[3])))
+}
+
+func dropCheck(name string, rest []string) {
+	if len(rest) == 0 {
+		usage("uncheck")
+	}
+	d, label := folder(name, true), strings.Join(rest, " ")
+	known, err := changeChecks(d, label, nil)
+	check(err)
+	if known {
+		return
+	}
+	labels := []string{}
+	for _, c := range checks(d) {
+		labels = append(labels, c.Label)
+	}
+	fail("no check '%s'; there are: %s", label, or(strings.Join(labels, ", "), "none"))
+}
+
+func note(name string, rest []string) {
+	d, text := folder(name, true), strings.Join(rest, " ")
+	if strings.TrimSpace(text) == "" {
+		usage("note")
+	}
+	check(addNote(d, or(os.Getenv("TLDP_FROM"), userName("?")), text))
 }
