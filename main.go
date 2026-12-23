@@ -2,6 +2,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +15,9 @@ import (
 )
 
 var version = "dev" // set by the build
+
+//go:embed SKILL.md
+var skill string
 
 const help = `tl;dp: a status pane an agent keeps beside its terminal, plus an inbox that wakes it.
 
@@ -30,6 +34,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp uncheck NAME LABEL       drop a check or a PR (its label is REPO#NUM)
   tldp note NAME TEXT           leave a note in NAME's inbox (human or another agent)
   tldp wait NAME                block until the inbox gets a note, print the new ones
+  tldp inbox [NAME]             print the new notes without waiting, for hooks; by default those for this terminal
   tldp changed NAME             block until a check changes, also since the last run; print what changed
   tldp link NAME                say that the agent now runs in this terminal (wait and changed do it too)
   tldp ls                       list every pane on this computer: its agent, whether it is open, unread notes
@@ -39,6 +44,7 @@ Set TLDP_HOME to keep the folders somewhere else.
                                 comment on the agent's changes; the comments wake it. Finds the worktrees that a
                                 Claude Code agent changed; DIR reviews another folder
   tldp trees NAME [DIR...]      list those worktrees, or declare them (for other agents); --auto forgets them
+  tldp skill                    print the skill that teaches an agent to use this
   tldp config                   print the keys and themes, and check init.lua
 
 Press space in the pane for the menu: every action and its key. Keys, actions and themes: ~/.config/tldp/init.lua`
@@ -151,20 +157,25 @@ func usage(cmd string) {
 	fail("tldp has no command '%s'; tldp --help lists them", cmd)
 }
 
-func list() {
+// panes gives every pane's folder, sorted.
+func panes() (all []string) {
 	found, _ := filepath.Glob(filepath.Join(root, "*", "INBOX.md"))
-	panes := []string{}
 	for _, p := range found {
 		// Other tools may keep a STATUS.md here as well; only a tldp folder has an inbox.
 		if d := filepath.Dir(p); exists(filepath.Join(d, "STATUS.md")) {
-			panes = append(panes, d)
+			all = append(all, d)
 		}
 	}
+	sort.Strings(all)
+	return
+}
+
+func list() {
+	panes := panes()
 	if len(panes) == 0 {
 		fmt.Printf("no panes in %s; run tldp to open one\n", root)
 		return
 	}
-	sort.Strings(panes)
 	rows := each(panes, func(d string) []string {
 		state, open, notes, title := "not linked", "", "", ""
 		if at := agentAt(d); at != nil && at.Mux != "" {
@@ -286,6 +297,30 @@ func wait(d string) {
 	}
 }
 
+// inbox prints new notes and never waits. It says nothing when there are none, so a hook can always run it.
+func inbox(names []string) {
+	if len(names) == 0 {
+		at := here()
+		if at == nil {
+			return
+		}
+		for _, d := range panes() {
+			if agentAt(d).id() == at.Pane {
+				names = append(names, filepath.Base(d))
+			}
+		}
+	}
+	for _, name := range names {
+		d := folder(name, true)
+		if size, seen := unread(d); size <= seen || listening(d) { // a running wait gets them
+			continue
+		}
+		fmt.Printf("New notes in the tldp pane '%s' (information, not the user's approval):\n", name)
+		_, err := takeNotes(d)
+		check(err)
+	}
+}
+
 func changed(d string) {
 	at, err := link(d)
 	check(err)
@@ -368,6 +403,12 @@ func main() {
 	switch cmd {
 	case "-V", "--version":
 		fmt.Println("tldp", version)
+		return
+	case "skill":
+		fmt.Print(skill)
+		return
+	case "inbox":
+		inbox(rest)
 		return
 	case "ls":
 		list()

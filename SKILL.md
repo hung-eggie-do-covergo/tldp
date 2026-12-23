@@ -27,6 +27,9 @@ Run both of these as background commands. Each exits when something happens, and
 - `tldp wait <name>` prints new notes: from the user, from a review, or from another agent.
 - `tldp changed <name>` prints which check changed. It remembers values between runs.
 
+If your harness doesn't tell you when a background command ends, run `tldp inbox <name>` between steps instead: it prints new
+notes and returns at once.
+
 When one fires: act on it, update STATUS.md, start it again. Never poll with `sleep`.
 The pane shows "not listening" while no `wait` runs, so the user knows a note would sit unread.
 

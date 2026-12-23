@@ -49,6 +49,15 @@ Or download it from the [releases](https://github.com/hung-eggie-do-covergo/tldp
 
 This puts `tldp` in `~/.local/bin`, and teaches Claude Code to use it, if you have that.
 
+### Set up your agent
+
+For Codex, Cursor, Gemini CLI, OpenCode or any other, paste this into it. It installs the skill, a hook if that agent needs
+one, and `tldp` itself if it's missing:
+
+```text
+Fetch and follow the instructions from https://raw.githubusercontent.com/hung-eggie-do-covergo/tldp/main/docs/install.md
+```
+
 PR cards also need GitHub's [`gh`](https://cli.github.com).
 
 ## Use

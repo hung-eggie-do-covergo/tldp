@@ -31,8 +31,9 @@ main() {
 	mkdir -p "$bin"
 	install -m 755 "$tmp/tldp" "$bin/tldp.new"
 	mv "$bin/tldp.new" "$bin/tldp"
-	if [ -d "$HOME/.claude" ]; then mkdir -p "$skill" && cp "$tmp/SKILL.md" "$skill/SKILL.md"; fi
+	if [ -d "$HOME/.claude" ]; then mkdir -p "$skill" && "$bin/tldp" skill > "$skill/SKILL.md"; fi
 	echo "installed $("$bin/tldp" --version) in $bin"
+	echo "for another agent than Claude Code: https://github.com/hung-eggie-do-covergo/tldp#set-up-your-agent"
 	case ":$PATH:" in *":$bin:"*) ;; *) echo "add $bin to your PATH to use it" ;; esac
 }
 

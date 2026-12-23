@@ -505,6 +505,27 @@ func TestTmuxReviewOpensInThePane(t *testing.T) {
 	x.until("the mouse back on", func() bool { return x.tmux("display", "-p", "-t", pane, "#{mouse_all_flag}") == "1" })
 }
 
+func TestInboxForHooks(t *testing.T) {
+	x := newTool(t)
+	x.run("init", "p")
+	x.run("note", "p", "one")
+	equal(t, x.run("inbox"), "") // no terminal, so no pane
+	x.set("TMUX", "/none,1,0")
+	x.set("TMUX_PANE", "%7")
+	equal(t, x.run("inbox"), "") // linked to another terminal
+	write(filepath.Join(x.d, ".agent.json"), `{"mux":"tmux","pane":"%7","server":"/none"}`)
+	out := x.run("inbox")
+	has(t, out, "pane 'p' (information, not the user's approval):\n")
+	has(t, out, "] one\n")
+	equal(t, x.run("inbox")+x.run("inbox", "p"), "")
+	waiting := x.start("wait", "p")
+	x.until("listening", func() bool { return listening(x.d) })
+	equal(t, x.run("inbox", "p"), "")
+	x.run("note", "p", "two")
+	has(t, x.end(waiting), "two") // the waiting agent got it
+	equal(t, x.run("skill"), read("SKILL.md"))
+}
+
 func TestTmuxPassesTheMouseOn(t *testing.T) {
 	x := newTmux(t)
 	x.tmux("set", "-g", "mouse", "on")
