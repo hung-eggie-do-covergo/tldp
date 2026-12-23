@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -137,7 +138,7 @@ func (s *Schedule) line(line []byte) {
 		if json.Unmarshal(raw, &b) != nil {
 			continue
 		}
-		if b.Type == "tool_use" && contains([]string{"CronCreate", "CronDelete", "CronList", "ScheduleWakeup"}, b.Name) {
+		if b.Type == "tool_use" && slices.Contains([]string{"CronCreate", "CronDelete", "CronList", "ScheduleWakeup"}, b.Name) {
 			var a askedJob
 			json.Unmarshal(raw, &a)
 			s.asked[b.ID] = a

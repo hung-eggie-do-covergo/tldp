@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -225,7 +226,7 @@ func (p *Pane) do(action string, args map[string]any) {
 			return
 		}
 		if !strings.HasPrefix(action, "tab_") {
-			move = (index(p.view.Tabs, p.view.Tab) + move + len(p.view.Tabs)) % len(p.view.Tabs)
+			move = (slices.Index(p.view.Tabs, p.view.Tab) + move + len(p.view.Tabs)) % len(p.view.Tabs)
 		}
 		if move < len(p.view.Tabs) {
 			p.view.Tab, p.view.Scroll, p.step = p.view.Tabs[move], 0, nil
@@ -251,7 +252,7 @@ func (p *Pane) do(action string, args map[string]any) {
 			p.enter("theme")
 			return
 		}
-		if index(p.config.Themes.Names, name) < 0 {
+		if slices.Index(p.config.Themes.Names, name) < 0 {
 			p.say(fmt.Sprintf("no theme '%s'", name), 6)
 			return
 		}
@@ -334,7 +335,7 @@ func (p *Pane) send(text string) {
 func (p *Pane) enter(mode string) {
 	p.mode, p.text, p.pick, p.seq = mode, "", 0, nil
 	if mode == "theme" {
-		p.before, p.pick = p.theme, index(p.config.Themes.Names, p.theme)
+		p.before, p.pick = p.theme, slices.Index(p.config.Themes.Names, p.theme)
 	}
 }
 
@@ -350,7 +351,9 @@ func (p *Pane) typed(keys []Key) {
 	}
 }
 
-func startsWith(keys, seq []string) bool { return len(keys) >= len(seq) && same(keys[:len(seq)], seq) }
+func startsWith(keys, seq []string) bool {
+	return len(keys) >= len(seq) && slices.Equal(keys[:len(seq)], seq)
+}
 
 func (p *Pane) press(key string) {
 	if key == "esc" && len(p.seq) > 0 {
@@ -411,9 +414,9 @@ func (p *Pane) write(k Key, pasted bool) {
 		} else {
 			p.do(row.Action, row.Args)
 		}
-	case len(found) > 0 && contains([]string{"up", "ctrl+p", "shift+tab"}, k.Name):
+	case len(found) > 0 && slices.Contains([]string{"up", "ctrl+p", "shift+tab"}, k.Name):
 		p.pick = (at - 1 + len(found)) % len(found)
-	case len(found) > 0 && contains([]string{"down", "ctrl+n", "tab"}, k.Name):
+	case len(found) > 0 && slices.Contains([]string{"down", "ctrl+n", "tab"}, k.Name):
 		p.pick = (at + 1) % len(found)
 	case len(found) > 0 && (k.Name == "home" || k.Name == "pageup"):
 		p.pick = 0
@@ -472,12 +475,11 @@ func (p *Pane) choices() (found []Row) {
 		for _, e := range p.live {
 			if ref := prOf(e.Cmd); ref != "" {
 				m := prRef.FindStringSubmatch(ref)
-				url := fmt.Sprintf("https://github.com/%s/%s/pull/%s", m[1], m[2], m[3])
-				rows = append(rows, Row{Group: "Pull requests", Title: "Open " + e.Label, Action: "open", Args: map[string]any{"url": url}, Detail: e.Extra})
+				rows = append(rows, Row{Group: "Pull requests", Title: "Open " + e.Label, Action: "open", Args: map[string]any{"url": prURL(m[1], m[2], m[3])}, Detail: e.Extra})
 			}
 		}
 		groups := []string{"Step", "Agent", "Pull requests", "Yours", "Pane"}
-		sort.SliceStable(rows, func(i, j int) bool { return index(groups, rows[i].Group) < index(groups, rows[j].Group) })
+		sort.SliceStable(rows, func(i, j int) bool { return slices.Index(groups, rows[i].Group) < slices.Index(groups, rows[j].Group) })
 	}
 	words := strings.Fields(strings.ToLower(p.text))
 next:
@@ -668,7 +670,11 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		p.say("the agent just changed that step, look again", 6)
 	}
 	foot := p.footer(n, height)
-	lines := Frame{p.name, p.d, numbered(status), p.live, p.busy, n, height, now(), tick, p.who, p.heard, p.blind, foot, &p.view, p.jobs, p.unlisted(), p.askLines(n, height-len(foot)-5)}.draw()
+	lines := Frame{
+		Name: p.name, Dir: p.d, Status: numbered(status), Live: p.live, Busy: p.busy, Jobs: p.jobs,
+		Who: p.who, Heard: p.heard, Blind: p.blind, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
+		Width: n, Height: height, Now: now(), Tick: tick, Footer: foot, View: &p.view,
+	}.draw()
 	if p.mode == "panel" || p.mode == "theme" {
 		space := height - len(foot)
 		box, wide := p.menu(n, space)

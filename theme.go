@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -57,15 +58,6 @@ var (
 	baseColour string
 )
 
-func index(all []string, x string) int {
-	for i, y := range all {
-		if x == y {
-			return i
-		}
-	}
-	return -1
-}
-
 // sgr turns "bold #ff8800" into SGR codes.
 func sgr(spec string, back bool) (string, error) {
 	codes, layer := []string{}, 0
@@ -78,7 +70,7 @@ func sgr(spec string, back bool) (string, error) {
 			if code != "" {
 				codes = append(codes, code)
 			}
-		} else if i := index(colours, base); i >= 0 {
+		} else if i := slices.Index(colours, base); i >= 0 {
 			first := 30
 			if bright {
 				first = 90
@@ -140,7 +132,7 @@ func (t *Themes) look(name string, dark bool, depth int) (map[string]string, err
 	}
 	for _, from := range []map[string]string{base, theme.Both, side} {
 		for role, spec := range from {
-			if index(roles, role) < 0 {
+			if slices.Index(roles, role) < 0 {
 				unknown = append(unknown, role)
 			}
 			all[role] = spec

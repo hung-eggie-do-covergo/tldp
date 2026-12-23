@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -238,8 +239,8 @@ func showConfig() {
 }
 
 func open(name string, rest []string) {
-	tab, ratio := contains(rest, "--tab"), 35
-	if i := index(rest, "--ratio"); i >= 0 {
+	tab, ratio := slices.Contains(rest, "--tab"), 35
+	if i := slices.Index(rest, "--ratio"); i >= 0 {
 		ratio = 0
 		if i+1 < len(rest) && len(rest[i+1]) == 2 {
 			ratio, _ = strconv.Atoi(rest[i+1])

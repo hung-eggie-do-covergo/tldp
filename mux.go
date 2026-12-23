@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -29,7 +30,7 @@ type Who struct {
 
 var shells = []string{"sh", "bash", "zsh", "fish", "dash", "ksh", "nu", "login"}
 
-func isShell(name string) bool { return contains(shells, strings.TrimLeft(name, "-")) }
+func isShell(name string) bool { return slices.Contains(shells, strings.TrimLeft(name, "-")) }
 
 // here is this terminal, or nil. tmux first: it is the one started inside the others.
 func here() *Place {

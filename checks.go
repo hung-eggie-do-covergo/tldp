@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -154,20 +155,11 @@ func settle(old *Entry, r Result) *Entry {
 
 func without(a, b []string) (left []string) {
 	for _, x := range a {
-		if !contains(b, x) {
+		if !slices.Contains(b, x) {
 			left = append(left, x)
 		}
 	}
 	return
-}
-
-func contains(all []string, x string) bool {
-	for _, y := range all {
-		if x == y {
-			return true
-		}
-	}
-	return false
 }
 
 var underway = regexp.MustCompile(`(?i)\b(running|queued|in[ _-]?progress|pending|waiting)\b`)
@@ -193,14 +185,14 @@ func isNews(old, new *Entry) bool {
 	for _, p := range without(is, was) {
 		switch {
 		case p == "checks running", p == "no checks":
-		case p == "no open threads" && contains(is, "checks running"): // a push; the checks' result comes next
-		case p == "needs review" && contains(was, "no review required"):
+		case p == "no open threads" && slices.Contains(is, "checks running"): // a push; the checks' result comes next
+		case p == "needs review" && slices.Contains(was, "no review required"):
 		case openThreads.MatchString(p) && threads(is) < threads(was):
 		default:
 			return true
 		}
 	}
-	return contains(was, "draft") && !contains(is, "draft")
+	return slices.Contains(was, "draft") && !slices.Contains(is, "draft")
 }
 
 // difference says what to tell the agent about one check. A PR names only the parts that moved.

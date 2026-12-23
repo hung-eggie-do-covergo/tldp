@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -90,11 +91,9 @@ func (c *Config) bindDefaults(prefix []string) {
 	}
 }
 
-func same(a, b []string) bool { return strings.Join(a, "\x00") == strings.Join(b, "\x00") }
-
 func (c *Config) bind(keys []string, action string, args map[string]any) {
 	for i := range c.Keys {
-		if same(c.Keys[i].Keys, keys) {
+		if slices.Equal(c.Keys[i].Keys, keys) {
 			c.Keys[i].Action, c.Keys[i].Args = action, args
 			return
 		}
@@ -104,7 +103,7 @@ func (c *Config) bind(keys []string, action string, args map[string]any) {
 
 func (c *Config) unbind(keys []string) {
 	for i := range c.Keys {
-		if same(c.Keys[i].Keys, keys) {
+		if slices.Equal(c.Keys[i].Keys, keys) {
 			c.Keys = append(c.Keys[:i], c.Keys[i+1:]...)
 			return
 		}
@@ -113,7 +112,7 @@ func (c *Config) unbind(keys []string) {
 
 func (c *Config) binding(keys []string) *Binding {
 	for i := range c.Keys {
-		if same(c.Keys[i].Keys, keys) {
+		if slices.Equal(c.Keys[i].Keys, keys) {
 			return &c.Keys[i]
 		}
 	}
@@ -338,7 +337,7 @@ func (c *Config) apply() error {
 		name, value string
 		allowed     []string
 	}{{"appearance", c.Set.Appearance, []string{"auto", "light", "dark"}}, {"review", c.Set.Review, []string{"builtin", "editor", "tuicr"}}} {
-		if !contains(x.allowed, x.value) {
+		if !slices.Contains(x.allowed, x.value) {
 			return fmt.Errorf("%s must be one of %s", x.name, strings.Join(x.allowed, ", "))
 		}
 	}

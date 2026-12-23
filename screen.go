@@ -6,6 +6,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,7 +44,7 @@ type Screen struct {
 
 func (s *Screen) setUp(c *Config) {
 	look := strings.Split(os.Getenv("COLORFGBG"), ";")
-	s.dark = !contains([]string{"7", "15"}, look[len(look)-1])
+	s.dark = !slices.Contains([]string{"7", "15"}, look[len(look)-1])
 	s.config, s.theme = c, c.Set.Theme
 	s.recolour()
 }
