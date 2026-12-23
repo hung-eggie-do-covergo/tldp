@@ -184,3 +184,52 @@ func TestNoClickAnywhereBreaksAScreen(t *testing.T) {
 	}
 
 }
+
+func TestHoverShowsWhatAClickWouldHit(t *testing.T) {
+	p := tabPane(t)
+	tinted := func(text string) string { // what is tinted once the mouse is over text
+		x, y := p.at(t, p.draw(tabbed, 60, 30, 0), text)
+		p.input(fmt.Sprintf("\x1b[<35;%d;%dM", x, y))
+		lines := p.draw(tabbed, 60, 30, 0)
+		plain := stripAll(lines)
+		p.zones = findZones(lines)
+		before := strings.Join(lines, "\n")
+		p.hover(lines)
+		equal(t, strip(strings.ReplaceAll(stripAll(lines), zoneMark, "")), strip(plain))
+		if strings.Join(lines, "\n") == before {
+			return ""
+		}
+		var out strings.Builder
+		on := false
+		for _, l := range lines {
+			for _, part := range parts.FindAllString(l, -1) {
+				switch {
+				case part == "\033["+inkOf["hover"]+"m":
+					on = true
+				case part == "\033[0m":
+					on = false
+				case part[0] != '\033' && on:
+					out.WriteString(part)
+				}
+			}
+		}
+		return out.String()
+	}
+	p.near = true
+	equal(t, strings.TrimSpace(tinted("Waiting on")), "Waiting on")
+	equal(t, p.view.Tab, "All") // hovering does nothing else
+	equal(t, tinted("n note"), "n note")
+	equal(t, tinted("say yes"), "")
+	tinted("n note")
+	p.input("\x1b[O") // focus left
+	equal(t, p.pointer.X, 0)
+	p.input("n")
+	equal(t, tinted("Waiting on"), "") // tabs do nothing while a note is written
+	equal(t, tinted("esc cancel"), "esc cancel")
+}
+
+func TestTintKeepsTheStyleAround(t *testing.T) {
+	swap(t, &inkOf, map[string]string{"hover": "44"})
+	equal(t, tint("a\033[1mbcd\033[0me", 2, 3), "a\033[1mb\033[44mc\033[0m\033[1md\033[0me")
+	equal(t, tint("\033[1mb\033[0mc", 0, 2), "\033[1m\033[44mb\033[0m\033[44mc\033[0m")
+}

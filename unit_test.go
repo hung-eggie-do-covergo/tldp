@@ -245,7 +245,11 @@ func TestBuiltInColoursAreReadable(t *testing.T) {
 	for name, paper := range map[string][2]string{"tokyo-night": {"#e1e2e7", "#1a1b26"}, "catppuccin": {"#eff1f5", "#1e1e2e"}, "gruvbox": {"#fbf1c7", "#282828"}} {
 		for i, look := range []map[string]string{themes.ByID[name].Light, themes.ByID[name].Dark} {
 			for role, spec := range look {
-				a, b := light(spec[strings.Index(spec, "#"):]), light(paper[i])
+				behind := paper[i]
+				if role == "hover" { // a background: text must stay readable on it
+					behind, role, spec = spec, "text on hover", look["text"]
+				}
+				a, b := light(spec[strings.Index(spec, "#"):]), light(behind)
 				least := 4.0
 				if role == "dim" {
 					least = 3
@@ -421,6 +425,7 @@ func TestMain(m *testing.M) {
 		os.Unsetenv(k)
 	}
 	os.Setenv("TLDP_CONFIG", "/none")
+	zoom = func(*Place) bool { return true }                                     // never the real terminal
 	browse = func(url string) error { opened = append(opened, url); return nil } // never the real browser
 	os.Exit(m.Run())
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -23,13 +24,18 @@ type Screen struct {
 		typed(keys []Key)
 		lines(width, height, tick int) []string
 		pointed(e Mouse)
+		clickable(does string) bool
 	}
 	mu      sync.Mutex // held while drawing, handling keys, and by background work that changes what is shown
 	over    bool
 	held    string // the start of an answer from the terminal
 	focused bool
+	near    bool // focused, or clicked in a terminal that doesn't report focus
 	alerts  []string
 	zones   []Zone // what can be clicked in the last frame
+	pointer Pointer
+	lent    []string          // a command to give the terminal to
+	back    func(said string) // gets its result
 	config  *Config
 	theme   string
 	dark    bool
@@ -71,7 +77,10 @@ func (s *Screen) input(text string) {
 	}
 	text = background.ReplaceAllString(text, "")
 	for _, m := range focus.FindAllStringSubmatch(text, -1) {
-		s.focused = m[1] == "I"
+		if s.focused = m[1] == "I"; !s.focused {
+			s.pointer = Pointer{}
+		}
+		s.near = s.focused
 	}
 	text = focus.ReplaceAllString(text, "")
 	events := mouseEvent.FindAllStringSubmatch(text, -1)
@@ -88,6 +97,9 @@ func (s *Screen) input(text string) {
 		text, s.held = text[:cut[0]], text[cut[0]:]
 	} else if cut := strings.Index(text, "\x1b]"); cut >= 0 {
 		text, s.held = text[:cut], first(text[cut:], 64)
+	}
+	if text != "" {
+		s.pointer = Pointer{}
 	}
 	s.page.typed(readKeys(text))
 }
@@ -118,26 +130,47 @@ func guard(do func()) {
 	do()
 }
 
+// lend gives the terminal to a command until it ends, and returns its result.
+func lend(cmd []string) string {
+	tmp, err := os.MkdirTemp("", "tldp")
+	if err != nil {
+		return err.Error()
+	}
+	defer os.RemoveAll(tmp)
+	f := filepath.Join(tmp, "result")
+	os.Stdout.WriteString("\033[2J\033[H")
+	c := attached(cmd[0], cmd[1:]...)
+	c.Env = append(os.Environ(), "TLDP_RESULT="+f)
+	err = c.Run()
+	if said := read(f); said != "" || err == nil {
+		return said
+	}
+	return cmd[len(cmd)-2] + " stopped: " + err.Error()
+}
+
 func (s *Screen) loop() {
 	stdin := int(os.Stdin.Fd())
 	before, _ := unix.IoctlGetTermios(stdin, getTermios)
-	if before != nil {
-		raw := *before
-		raw.Lflag &^= unix.ECHO | unix.ICANON
-		raw.Cc[unix.VMIN], raw.Cc[unix.VTIME] = 1, 0
-		unix.IoctlSetTermios(stdin, setTermios, &raw)
+	takeOver := func() {
+		if before != nil {
+			raw := *before
+			raw.Lflag &^= unix.ECHO | unix.ICANON
+			raw.Cc[unix.VMIN], raw.Cc[unix.VTIME] = 1, 0
+			unix.IoctlSetTermios(stdin, setTermios, &raw)
+		}
+		// Alternate screen, no cursor, no wrap; only changed lines are redrawn so animation doesn't flicker.
+		os.Stdout.WriteString("\033[?1049h\033[?25l\033[?7l\033[?1004h")
+		var once sync.Once
+		restore = func() {
+			once.Do(func() {
+				os.Stdout.WriteString("\033[0m\033[?1003l\033[?1006l\033[?1004l\033[?7h\033[?25h\033[?1049l")
+				if before != nil {
+					unix.IoctlSetTermios(stdin, setTermios, before)
+				}
+			})
+		}
 	}
-	// Alternate screen, no cursor, no wrap; only changed lines are redrawn so animation doesn't flicker.
-	os.Stdout.WriteString("\033[?1049h\033[?25l\033[?7l\033[?1004h")
-	var once sync.Once
-	restore = func() {
-		once.Do(func() {
-			os.Stdout.WriteString("\033[0m\033[?1002l\033[?1006l\033[?1004l\033[?7h\033[?25h\033[?1049l")
-			if before != nil {
-				unix.IoctlSetTermios(stdin, setTermios, before)
-			}
-		})
-	}
+	takeOver()
 	defer func() { restore() }()
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
@@ -174,16 +207,36 @@ func (s *Screen) loop() {
 			s.mu.Unlock()
 			break
 		}
+		if cmd := s.lent; cmd != nil {
+			s.lent, s.pointer = nil, Pointer{}
+			s.mu.Unlock()
+			restore()
+			said := lend(cmd)
+			select {
+			case sig := <-quit:
+				if sig != syscall.SIGINT { // ctrl+c was meant for the command
+					quit <- sig
+				}
+			default:
+			}
+			takeOver()
+			mouse, oldW = false, 0
+			s.mu.Lock()
+			s.back(said)
+			s.mu.Unlock()
+			continue
+		}
 		lines := s.page.lines(max(w, 20), h, tick) // narrower than 20, the terminal cuts it off
 		lines = lines[:min(len(lines), h)]
 		s.zones = findZones(lines)
+		s.hover(lines)
 		base := "\033[0;" + baseColour + "m"
 		alerts := strings.Join(s.alerts, "")
 		s.alerts = nil
 		s.mu.Unlock()
 		if on := s.config.Set.Mouse; on != mouse {
 			mouse = on
-			out.WriteString(map[bool]string{true: "\033[?1002h\033[?1006h", false: "\033[?1002l\033[?1006l"}[on])
+			out.WriteString(map[bool]string{true: "\033[?1003h\033[?1006h", false: "\033[?1003l\033[?1006l"}[on])
 		}
 		for i := range lines {
 			lines[i] = base + strings.ReplaceAll(lines[i], "\033[0m", base)

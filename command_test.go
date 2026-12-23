@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -467,6 +468,43 @@ func TestTmuxKeepsMovingWhenTheTerminalTellsItsColour(t *testing.T) {
 	})
 }
 
+func TestTmuxReviewOpensInThePane(t *testing.T) {
+	x := newTmux(t)
+	repo := filepath.Join(x.tmp, "repo")
+	os.Mkdir(repo, 0o755)
+	gitDo(t, repo, "init", "-q", "-b", "main")
+	write(filepath.Join(repo, "f.py"), "a\n")
+	gitDo(t, repo, "add", ".")
+	gitDo(t, repo, "commit", "-qm", "x")
+	write(filepath.Join(repo, "f.py"), "b\n")
+	agent := x.tmux("new-window", "-dP", "-F", "#{pane_id}", "sleep 99")
+	write(filepath.Join(x.d, "STATUS.md"), "# T\n[ ] a step\n")
+	place, _ := json.Marshal(Place{Mux: "tmux", Pane: agent, Server: x.sock, Cwd: repo})
+	write(filepath.Join(x.d, ".agent.json"), string(place))
+	pane := x.tmux("split-window", "-dhP", "-t", agent, "-F", "#{pane_id}", "env", "PATH="+x.tmp+":"+os.Getenv("PATH"), "TLDP_HOME="+filepath.Join(x.tmp, "root"), "TLDP_CONFIG=/none", filepath.Join(x.tmp, "tldp"), "render", "p")
+	x.shows(pane, "r review")
+	windows := x.tmux("list-panes", "-a")
+	x.tmux("send-keys", "-t", pane, "r")
+	x.shows(pane, "0/1 files reviewed")
+	zoomed := func() string { return x.tmux("display", "-p", "-t", pane, "#{window_zoomed_flag}") }
+	x.tmux("send-keys", "-t", pane, "z")
+	x.until("zoomed", func() bool { return zoomed() == "1" })
+	x.tmux("send-keys", "-t", pane, "C-c") // ends the review, not the pane
+	x.shows(pane, "a step")
+	x.tmux("send-keys", "-t", pane, "r")
+	x.shows(pane, "0/1 files reviewed")
+	x.tmux("send-keys", "-t", pane, "a")
+	x.shows(pane, "the whole change")
+	x.tmux("send-keys", "-t", pane, "-l", "good")
+	x.tmux("send-keys", "-t", pane, "Enter")
+	x.shows(pane, "1 comment")
+	x.tmux("send-keys", "-t", pane, "s")
+	x.shows(pane, "sent 1, but the agent isn't listening")
+	has(t, read(filepath.Join(x.d, "INBOX.md")), "good")
+	equal(t, len(strings.Split(x.tmux("list-panes", "-a"), "\n")), len(strings.Split(windows, "\n")))
+	x.until("the mouse back on", func() bool { return x.tmux("display", "-p", "-t", pane, "#{mouse_all_flag}") == "1" })
+}
+
 func TestTmuxPassesTheMouseOn(t *testing.T) {
 	x := newTmux(t)
 	x.tmux("set", "-g", "mouse", "on")
@@ -474,7 +512,7 @@ func TestTmuxPassesTheMouseOn(t *testing.T) {
 	pane := x.tmux("new-window", "-dP", "-F", "#{pane_id}", "env", "TLDP_HOME="+filepath.Join(x.tmp, "root"), filepath.Join(x.tmp, "tldp"), "render", "p")
 	x.shows(pane, "a step")
 	x.until("mouse reports switched on", func() bool {
-		return x.tmux("display", "-p", "-t", pane, "#{mouse_button_flag}#{mouse_sgr_flag}") == "11"
+		return x.tmux("display", "-p", "-t", pane, "#{mouse_all_flag}#{mouse_sgr_flag}") == "11"
 	})
 	for y, l := range strings.Split(x.tmux("capture-pane", "-p", "-t", pane), "\n") {
 		if at := strings.Index(l, "n note"); at >= 0 {

@@ -51,7 +51,7 @@ var (
 	reviewKeys = []Hint{{"j k ↑ ↓", "move"}, {"ctrl+d ctrl+u", "half a page"}, {"g G", "top, bottom"}, {"[ ]", "previous, next change"}, {"{ }", "previous, next file"},
 		{"c", "comment on the line, file or selection; on a comment, edit it"}, {"v", "select lines, then c"}, {"a", "comment on the whole change"}, {"x", "delete the comment"},
 		{"r", "mark the file reviewed; it comes back if the agent changes it"}, {"space", "fold or unfold the file"}, {"/ n N", "search, next, previous"},
-		{"t", "side by side, or one column"}, {"← →", "side by side: which side c comments on"}, {"w", "choose another worktree"}, {"R", "read the changes again"}, {"s", "send the comments and close"}, {"q", "close; asks what to do with unsent comments"}}
+		{"t", "side by side, or one column"}, {"← →", "side by side: which side c comments on"}, {"z", "use the whole window, or go back to the pane"}, {"w", "choose another worktree"}, {"R", "read the changes again"}, {"s", "send the comments and close"}, {"q", "close; asks what to do with unsent comments"}}
 )
 
 // Picker asks which worktree to review, when the agent has changed several.
@@ -155,6 +155,7 @@ type Reviewer struct {
 	page, width      int
 	from             int // where the mouse button went down, or -1
 	split, onLeft    bool
+	zoomed           bool
 	said             string
 }
 
@@ -564,6 +565,10 @@ func (r *Reviewer) press(key string) {
 		if r.split {
 			r.onLeft = key == "h" || key == "left"
 		}
+	case "z":
+		if r.zoomed = !r.zoomed; !zoom(here()) {
+			r.zoomed, r.said = false, "This terminal can't zoom."
+		}
 	case "w":
 		if r.many {
 			r.over, r.leave = true, true
@@ -814,11 +819,13 @@ func (r *Reviewer) footer(n int) []string {
 		if r.split {
 			view = "one column"
 		}
-		keys = []Hint{{"c", "comment"}, {"v", "select"}, {"r", "reviewed"}, {"t", view}, {"}", "next file"}}
-		if count > 0 {
+		keys = []Hint{{"c", "comment"}, {"v", "select"}}
+		if count > 0 { // before the rest: a narrow pane drops the last ones
 			keys = append(keys, Hint{"s", fmt.Sprintf("send %d", count)})
 		}
+		keys = append(keys, Hint{"r", "reviewed"}, Hint{"t", view}, Hint{"}", "next file"})
 	}
+	right = append(right, Hint{"z", "zoom"})
 	if r.many {
 		right = append(right, Hint{"w", "worktrees"})
 	}
@@ -832,7 +839,7 @@ func (r *Reviewer) footer(n int) []string {
 func (r *Reviewer) lines(n, height, tick int) []string {
 	if r.split && n < 80 {
 		r.layOut(false)
-		r.said = "Side by side needs a window at least 80 columns wide."
+		r.said = "Too narrow for side by side: press z, then t."
 	}
 	seen := 0
 	for _, f := range r.names {
@@ -1023,6 +1030,9 @@ func review(name string, args []string) {
 			needTerminal()
 			r := newReviewer(d, top, args, len(trees) > 1)
 			r.loop()
+			if r.zoomed {
+				zoom(here())
+			}
 			if r.leave {
 				continue
 			}
@@ -1031,6 +1041,7 @@ func review(name string, args []string) {
 		break
 	}
 	if len(found) == 0 {
+		report("")
 		fmt.Println("no comments, nothing sent")
 		return
 	}
@@ -1049,5 +1060,6 @@ func review(name string, args []string) {
 	if !listening(d) {
 		said += ", but the agent isn't listening; it reads them at its next tldp wait"
 	}
+	report(said)
 	fmt.Println(said)
 }

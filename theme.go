@@ -28,23 +28,23 @@ func (t *Themes) add(name string, theme Theme) {
 	t.ByID[name] = theme
 }
 
-func palette(text, dim, good, warn, bad, accent string) map[string]string {
-	return map[string]string{"text": text, "title": "bold " + text, "dim": dim, "good": good, "warn": warn, "bad": bad, "alarm": "bold " + bad, "accent": accent, "link": accent}
+func palette(text, dim, good, warn, bad, accent, hover string) map[string]string {
+	return map[string]string{"text": text, "title": "bold " + text, "dim": dim, "good": good, "warn": warn, "bad": bad, "alarm": "bold " + bad, "accent": accent, "link": accent, "hover": hover}
 }
 
-var roles = []string{"text", "title", "dim", "good", "warn", "bad", "alarm", "accent", "link", "bg"}
+var roles = []string{"text", "title", "dim", "good", "warn", "bad", "alarm", "accent", "link", "bg", "hover"}
 
 var ansi = map[string]string{"text": "none", "title": "bold", "dim": "dim", "good": "green", "warn": "yellow", "bad": "red", "alarm": "bold red", "accent": "yellow", "link": "none", "bg": "none"}
 
 func builtinThemes() *Themes {
 	t := &Themes{ByID: map[string]Theme{}}
-	t.add("terminal", Theme{})
-	t.add("tokyo-night", Theme{Light: palette("#3760bf", "#6172b0", "#4c6a2e", "#7d5f34", "#b3323a", "#2563c4"),
-		Dark: palette("#c0caf5", "#737aa2", "#9ece6a", "#e0af68", "#f7768e", "#7aa2f7")})
-	t.add("catppuccin", Theme{Light: palette("#4c4f69", "#6c6f85", "#2f7a1f", "#945c0c", "#d20f39", "#1e66f5"),
-		Dark: palette("#cdd6f4", "#7f849c", "#a6e3a1", "#f9e2af", "#f38ba8", "#89b4fa")})
-	t.add("gruvbox", Theme{Light: palette("#3c3836", "#7c6f64", "#6a660c", "#8f5902", "#9d0006", "#076678"),
-		Dark: palette("#ebdbb2", "#a89984", "#b8bb26", "#fabd2f", "#fb4934", "#83a598")})
+	t.add("terminal", Theme{Light: map[string]string{"hover": "#dadada"}, Dark: map[string]string{"hover": "#3a3a3a"}})
+	t.add("tokyo-night", Theme{Light: palette("#3760bf", "#6172b0", "#4c6a2e", "#7d5f34", "#b3323a", "#2563c4", "#d3d7e6"),
+		Dark: palette("#c0caf5", "#737aa2", "#9ece6a", "#e0af68", "#f7768e", "#7aa2f7", "#292e42")})
+	t.add("catppuccin", Theme{Light: palette("#4c4f69", "#6c6f85", "#2f7a1f", "#945c0c", "#d20f39", "#1e66f5", "#ccd0da"),
+		Dark: palette("#cdd6f4", "#7f849c", "#a6e3a1", "#f9e2af", "#f38ba8", "#89b4fa", "#313244")})
+	t.add("gruvbox", Theme{Light: palette("#3c3836", "#7c6f64", "#6a660c", "#8f5902", "#9d0006", "#076678", "#ebdbb2"),
+		Dark: palette("#ebdbb2", "#a89984", "#b8bb26", "#fabd2f", "#fb4934", "#83a598", "#3c3836")})
 	t.add("mono", Theme{Both: map[string]string{"good": "none", "warn": "bold", "bad": "bold", "alarm": "reverse bold", "accent": "bold"}})
 	return t
 }
@@ -160,7 +160,7 @@ func (t *Themes) use(name string, dark bool) error {
 	}
 	codes := map[string]string{}
 	for role, spec := range look {
-		if codes[role], err = sgr(spec, role == "bg"); err != nil {
+		if codes[role], err = sgr(spec, role == "bg" || role == "hover"); err != nil {
 			return err
 		}
 	}

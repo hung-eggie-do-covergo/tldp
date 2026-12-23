@@ -420,7 +420,7 @@ func TestSideBySideEdges(t *testing.T) {
 		r.input(keys)
 		r.see(t, 80, 12)
 	}
-	has(t, r.see(t, 60, 12), "at least 80 columns")
+	has(t, r.see(t, 60, 12), "Too narrow")
 	equal(t, r.split, false)
 	diff = "diff --git a/w b/w\n--- a/w\n+++ b/w\n@@ -1,2 +1,1 @@\n-" + strings.Repeat("漢字", 160) + "\n-gone\n+" + strings.Repeat("y", 900) + "\n"
 	r = open()
@@ -540,7 +540,7 @@ func TestNoKeyAtAnySizeBreaksAScreen(t *testing.T) {
 	swap(t, &poke, func(*Place, string, string) string { return "" })
 	swap(t, &goTo, func(*Place) string { return "" })
 	write(filepath.Join(r.d, ".agent.json"), `{"mux":"tmux","pane":"%1"}`)
-	keys := append(strings.Split("jkhlgGnNcvxartRsqw/?{}[] :pdmy12", ""), "\r", "\x1b", "\x7f", "\x15", "\x17", "\x04", "\t", "\x1b[A", "\x1b[C", "\x1b[Z", "\x1b[6~", "\x1b[I", "漢", "word", "\x1b]")
+	keys := append(strings.Split("zjkhlgGnNcvxartRsqw/?{}[] :pdmy12", ""), "\r", "\x1b", "\x7f", "\x15", "\x17", "\x04", "\t", "\x1b[A", "\x1b[C", "\x1b[Z", "\x1b[6~", "\x1b[I", "漢", "word", "\x1b]")
 	rnd := rand.New(rand.NewSource(1))
 	for n := 0; n < 400; n++ {
 		p := newPane("p")

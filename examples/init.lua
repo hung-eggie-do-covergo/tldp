@@ -35,7 +35,7 @@ tldp.bind("prefix+b", function(ctx)
   p:close()
 end)
 
--- A theme names only what it changes. Roles: text title dim good warn bad alarm accent link bg.
+-- A theme names only what it changes. Roles: text title dim good warn bad alarm accent link bg hover.
 tldp.theme("mine", {
   extends = "catppuccin",
   title = "bold magenta",

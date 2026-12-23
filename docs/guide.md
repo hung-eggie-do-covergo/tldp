@@ -30,18 +30,19 @@ An agent restarted in a new terminal links itself the next time it runs either c
 
 ## Mouse
 
-Tabs, PRs, links, menu rows and the keys at the bottom can be clicked, and the wheel scrolls. In a review, click a line to go to it and again to comment, drag to select lines, and click a file name to fold it.
+What you can click lights up under the pointer. Tabs, PRs, links, menu rows and the keys at the bottom can be clicked, and the wheel scrolls. In a review, click a line to go to it and again to comment, drag to select lines, and click a file name to fold it.
 
 To select text to copy, hold Shift while dragging (Option in some Mac terminals), or set `mouse = false`.
 
 ## Review
 
-Press `r` in the pane. You see everything changed since the branch left main, new and uncommitted files included.
+Press `r` in the pane. The review opens in its place, and `z` gives it the whole window. You see everything changed since the branch left main, new and uncommitted files included.
 
 | Key | |
 | --- | --- |
 | `c` | comment on a line; `v` first to select several |
 | `t` | side by side |
+| `z` | whole window, or back to the pane |
 | `r` | mark the file reviewed |
 | `s` | send the comments |
 | `?` | every key |

@@ -256,9 +256,7 @@ func (p *Pane) do(action string, args map[string]any) {
 		}
 		p.say(poke(at, state, p.name), 6)
 	case action == "review":
-		if _, err := show(at, ownCommand("review", p.name), "review", true, 0, true); err != nil {
-			p.say(err.Error(), 6)
-		}
+		p.lent, p.back = ownCommand("review", p.name), func(said string) { p.say(said, 6) }
 	}
 }
 

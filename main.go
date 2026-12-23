@@ -44,8 +44,16 @@ Set TLDP_HOME to keep the folders somewhere else.
 Press space in the pane for the menu: every action and its key. Keys, actions and themes: ~/.config/tldp/init.lua`
 
 func fail(say string, args ...any) {
+	report(fmt.Sprintf(say, args...))
 	fmt.Fprintf(os.Stderr, say+"\n", args...)
 	os.Exit(1)
+}
+
+// report hands the last words of a command run inside the pane to the pane, which covers the terminal again.
+func report(said string) {
+	if f := os.Getenv("TLDP_RESULT"); f != "" {
+		write(f, said)
+	}
 }
 
 func check(err error) {

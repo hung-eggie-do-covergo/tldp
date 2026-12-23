@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -78,6 +79,7 @@ var (
 
 // mouse handles one report: keys and links here, the rest by the page.
 func (s *Screen) mouse(button, x, y int, down bool) {
+	s.pointer = Pointer{x, y, time.Now()}
 	e := Mouse{X: x - 1}
 	for _, z := range s.zones {
 		if z.Row == y-1 && z.From <= e.X && e.X < z.To {
@@ -90,7 +92,7 @@ func (s *Screen) mouse(button, x, y int, down bool) {
 	case button == 32:
 		e.Kind = "drag"
 	case button == 0 && down:
-		e.Kind = "click"
+		e.Kind, s.near = "click", true
 	case button == 0:
 		e.Kind = "release"
 	default: // other buttons, and clicks with a key held, which are the terminal's
@@ -116,6 +118,78 @@ func (s *Screen) mouse(button, x, y int, down bool) {
 	}
 	s.page.pointed(e)
 }
+
+// Pointer is where the mouse was last seen, counted from 1; X is 0 when it is not over the screen.
+type Pointer struct {
+	X, Y int
+	Seen time.Time
+}
+
+// hover tints what a click would hit.
+func (s *Screen) hover(lines []string) {
+	// Nothing reports the mouse leaving, so without focus the tint fades by itself.
+	if s.pointer.X == 0 || !s.near && time.Since(s.pointer.Seen) > 2*time.Second {
+		return
+	}
+	for _, z := range s.zones {
+		if z.Row != s.pointer.Y-1 || s.pointer.X <= z.From || s.pointer.X > z.To || !s.page.clickable(z.Does) {
+			continue
+		}
+		for _, same := range s.zones { // a row can take several lines
+			if same == z || same.Does == z.Does && strings.HasPrefix(z.Does, "row:") {
+				lines[same.Row] = tint(lines[same.Row], same.From, same.To)
+			}
+		}
+		return
+	}
+}
+
+var parts = regexp.MustCompile(`\x1b\]8;;[^\x1b]*\x1b\\|\x1b\[[\d;]*m|[\s\S]`)
+
+// tint puts the hover colour behind columns from (included) to (not included).
+func tint(line string, from, to int) string {
+	var out strings.Builder
+	at, on, style, code := 0, false, "", "\033["+inkOf["hover"]+"m"
+	for _, p := range parts.FindAllString(line, -1) {
+		if p[0] != '\033' {
+			if in := from <= at && at < to; in != on {
+				if on = in; on {
+					out.WriteString(code)
+				} else {
+					out.WriteString("\033[0m" + style)
+				}
+			}
+			ch, _ := utf8.DecodeRuneInString(p)
+			at += columns(ch)
+		} else if p[1] == '[' {
+			if style += p; p == "\033[0m" {
+				style = ""
+			}
+			if on {
+				p += code
+			}
+		}
+		out.WriteString(p)
+	}
+	if on {
+		out.WriteString("\033[0m")
+	}
+	return out.String()
+}
+
+// always says whether a zone works in every mode: keys and links do.
+func always(does string) bool {
+	return strings.HasPrefix(does, "key:") || strings.HasPrefix(does, "open:")
+}
+
+func (p *Pane) clickable(does string) bool {
+	menu := p.mode == "panel" || p.mode == "theme"
+	return always(does) || p.mode == "" || menu && strings.HasPrefix(does, "row:")
+}
+
+func (p *Picker) clickable(string) bool { return true }
+
+func (r *Reviewer) clickable(does string) bool { return always(does) || r.mode == "" }
 
 // number gives the i of a zone such as "row:i", or -1.
 func (e Mouse) number(kind string) int {

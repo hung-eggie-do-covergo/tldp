@@ -195,6 +195,22 @@ func (p *Place) close() (string, bool) {
 	return p.tell("pane", "close", p.Pane)
 }
 
+// zoom makes a pane fill its window, or puts it back.
+var zoom = func(p *Place) bool {
+	if p == nil {
+		return false
+	}
+	args := []string{"pane", "zoom", p.Pane}
+	switch p.Mux {
+	case "tmux":
+		args = []string{"resize-pane", "-Z", "-t", p.Pane}
+	case "rex":
+		args = []string{"block", "zoom", "-s", p.Pane, p.Pane}
+	}
+	_, ok := p.tell(args...)
+	return ok
+}
+
 func (p *Place) isOpen() bool {
 	if p == nil {
 		return false
