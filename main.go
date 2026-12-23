@@ -93,7 +93,7 @@ func create(name, title string) string {
 	d := folder(name, false)
 	check(os.MkdirAll(d, 0o755))
 	if status := filepath.Join(d, "STATUS.md"); !exists(status) {
-		check(write(status, fmt.Sprintf("# %s\n\n## Steps\n[ ] ...\n\n## Waiting on\n- ...\n", or(title, name))))
+		check(write(status, fmt.Sprintf("# %s\n\n%s\n", or(title, name), noSteps)))
 	}
 	f, err := openLock(filepath.Join(d, "INBOX.md"))
 	check(err)

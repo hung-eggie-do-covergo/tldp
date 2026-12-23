@@ -470,3 +470,13 @@ func TestMergedIsNotAskedAgain(t *testing.T) {
 	got := runChecks(d)[0]
 	equal(t, []string{got.Val, got.Extra}, []string{"merged", "A title"})
 }
+
+func TestANoteThatWokeTheAgentSaysSo(t *testing.T) {
+	d := t.TempDir()
+	lock, _ := hold(filepath.Join(d, ".wait.lock"))
+	heard, err := deliver(d, "a", "hi")
+	equal(t, []any{heard, err}, []any{true, nil})
+	lock.Close() // it woke, and listens no more
+	heard, _ = deliver(d, "a", "hi")
+	equal(t, heard, false)
+}

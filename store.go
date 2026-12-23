@@ -216,6 +216,12 @@ func held(p string) bool {
 	return flock(f, syscall.LOCK_EX|syscall.LOCK_NB) != nil
 }
 
+// deliver adds a note and says whether it wakes the agent. Asked first, because a woken agent no longer listens.
+func deliver(d, who, text string) (heard bool, err error) {
+	heard = listening(d)
+	return heard, addNote(d, who, text)
+}
+
 func addNote(d, who, text string) error {
 	lines := splitLines(strings.TrimSpace(text))
 	for i, l := range lines {

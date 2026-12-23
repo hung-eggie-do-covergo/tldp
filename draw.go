@@ -368,6 +368,9 @@ func stepsAge(d string) float64 {
 
 // agentLine says which agent this belongs to, what it is doing, and whether a note would wake it.
 func agentLine(who *Who, heard, blind bool, n int, spin, rest string) string {
+	if who.New {
+		return paint("○", "warn") + paint(first(" no agent yet; start one in the terminal you ran tldp in", n-1), "warn")
+	}
 	if who.State == "gone" {
 		return paint("✗", "bad") + paint(first(" agent gone; run tldp link in its new terminal", n-1), "bad")
 	}

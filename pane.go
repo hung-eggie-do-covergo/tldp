@@ -152,7 +152,9 @@ func (p *Pane) watch() {
 		p.mu.Unlock()
 		if at := agentAt(p.d); at != nil {
 			if at.Mux != "" {
-				if who = at.agent(old); who.State == "blocked" {
+				who = at.agent(old)
+				who.New = who.State == "gone" && at.Session == "" && (old == nil || old.New)
+				if who.State == "blocked" {
 					asked = asks(at)
 				}
 			}
@@ -312,11 +314,12 @@ func (p *Pane) callLua(config *Config, number int, about, args map[string]any) {
 }
 
 func (p *Pane) send(text string) {
-	if err := addNote(p.d, userName("human"), text); err != nil {
+	heard, err := deliver(p.d, userName("human"), text)
+	if err != nil {
 		p.say("the note was not saved: "+err.Error(), 15)
 		return
 	}
-	p.heard = listening(p.d)
+	p.heard = heard
 	said := "saved, but the agent isn't listening"
 	if p.heard {
 		said = "sent, the agent is waking up"

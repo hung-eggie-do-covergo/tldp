@@ -1051,12 +1051,13 @@ func review(name string, args []string) {
 		}
 		text += "\n" + s.Text
 	}
-	check(addNote(d, userName("human"), text))
+	heard, err := deliver(d, userName("human"), text)
+	check(err)
 	if draft, ok := drafts(d)[top]; ok && how == "builtin" { // only now that they are in the inbox
 		check(saveDraft(d, top, Draft{Seen: draft.Seen}))
 	}
 	said := fmt.Sprintf("sent %d", len(found))
-	if !listening(d) {
+	if !heard {
 		said += ", but the agent isn't listening; it reads them at its next tldp wait"
 	}
 	report(said)

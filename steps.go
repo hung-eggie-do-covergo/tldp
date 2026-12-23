@@ -165,7 +165,10 @@ func (s *Step) answer(what, text string) string {
 	return strings.Join(lines, "\n")
 }
 
-// unmarked says whether steps are left and none is marked as the one being worked on.
+// noSteps is what a new STATUS.md says.
+const noSteps = "No steps yet. The agent writes them here."
+
+// unmarked says whether steps are left, or not written yet, and none is marked as the one being worked on.
 func unmarked(status []string) bool {
 	open := false
 	for _, l := range status {
@@ -175,6 +178,7 @@ func unmarked(status []string) bool {
 			}
 			open = open || m[1] == " "
 		}
+		open = open || l == noSteps
 	}
 	return open
 }

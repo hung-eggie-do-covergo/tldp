@@ -418,6 +418,17 @@ func TestTmuxTabPokeAndAgentGone(t *testing.T) {
 	x.shows(view, "agent gone")
 }
 
+func TestTmuxAPaneOpenedBeforeItsAgent(t *testing.T) {
+	x := newTmux(t)
+	x.tmux("respawn-pane", "-k", "-t", x.agent, "sh")
+	x.run("open", "p")
+	view := x.view("p")
+	x.shows(view, "no agent yet")
+	x.shows(view, "No steps yet")
+	x.tmux("respawn-pane", "-k", "-t", x.agent, "cat")
+	x.shows(view, "cat · ")
+}
+
 func TestTmuxApprovingAStep(t *testing.T) {
 	x := newTmux(t)
 	x.run("open", "p")

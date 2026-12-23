@@ -23,6 +23,7 @@ type Place struct {
 // Who is the agent in a terminal. State is working, idle, blocked, running (can't tell which) or gone.
 type Who struct {
 	State, Name, Msg string
+	New              bool    // gone, but never seen either: nobody started it yet
 	screen           *string // tmux: what was on it last time
 }
 

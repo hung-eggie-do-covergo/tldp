@@ -292,7 +292,7 @@ func (c *Config) set(key string, v lua.LValue) error {
 		}
 		*at = bool(b)
 	} else {
-		return fmt.Errorf("unknown setting %s; there are prefix, theme, appearance, review, side_by_side, notify", key)
+		return fmt.Errorf("unknown setting %s; there are prefix, theme, appearance, review, side_by_side, notify, mouse", key)
 	}
 	return nil
 }
