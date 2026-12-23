@@ -1,0 +1,742 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/width"
+)
+
+const (
+	spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+	fresh   = 15 // seconds for which a change stands out
+)
+
+var (
+	icons   = map[string]string{"bad": "✗", "warn": "●", "good": "✓", "dim": "·"}
+	stepRow = regexp.MustCompile(`^\s*(?:[-*] )?\[([ x~])\]`)
+	waiting = regexp.MustCompile(`(?i)running|queued|progress|pending`)
+	links   = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)>\]]+)|(?:([\p{L}\p{N}_.-]+)/)?([\p{L}\p{N}_.-]+)#(\d+)`)
+	repos   = regexp.MustCompile(`(?:-R |--repo |repos/|pr-state )([\w.-]+)/([\w.-]+)`)
+)
+
+// --- text, counted in characters
+
+func size(s string) int { return len([]rune(s)) }
+
+// first gives the first n characters.
+func first(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	for i := range s {
+		if n == 0 {
+			return s[:i]
+		}
+		n--
+	}
+	return s
+}
+
+func last(s string, n int) string {
+	r := []rune(s)
+	return string(r[max(0, len(r)-max(0, n)):])
+}
+
+// short cuts to n characters, the last one a … if something was lost.
+func short(s string, n int) string {
+	if size(s) <= n {
+		return s
+	}
+	return first(s, n-1) + "…"
+}
+
+func spaces(n int) string { return strings.Repeat(" ", max(0, n)) }
+
+func padded(s string, n int) string { return s + spaces(n-size(s)) }
+
+func rule(n int) string { return paint(strings.Repeat("─", max(0, n)), "dim") }
+
+// fold breaks plain text at spaces into rows of n characters.
+func fold(s string, n int) (rows []string) {
+	row := ""
+	for _, word := range strings.Fields(s) {
+		if row != "" && size(row)+1+size(word) <= n {
+			row += " " + word
+			continue
+		}
+		if room := n - size(row) - 1; row != "" && size(word) > n && room > 0 { // too long for any row, so start it here
+			row, word = row+" "+first(word, room), string([]rune(word)[room:])
+		}
+		if row != "" {
+			rows = append(rows, row)
+		}
+		for ; size(word) > n; word = string([]rune(word)[n:]) {
+			rows = append(rows, first(word, n))
+		}
+		row = word
+	}
+	if row != "" {
+		rows = append(rows, row)
+	}
+	return
+}
+
+// chunks cuts text into pieces of n characters; a full last piece is followed by an empty one, for the cursor.
+func chunks(s string, n int) (rows []string) {
+	r := []rune(s)
+	for ; len(r) >= n; r = r[n:] {
+		rows = append(rows, string(r[:n]))
+	}
+	return append(rows, string(r))
+}
+
+// columns says how wide a character is on screen: accents take none, East Asian ones two.
+func columns(ch rune) int {
+	if ch < 0x300 {
+		return 1
+	}
+	if unicode.In(ch, unicode.Mn, unicode.Me) {
+		return 0
+	}
+	if k := width.LookupRune(ch).Kind(); k == width.EastAsianWide || k == width.EastAsianFullwidth {
+		return 2
+	}
+	return 1
+}
+
+// --- links
+
+// owners maps a repo to its owner, learned from the checks; "" holds the most common one.
+func owners(d string) map[string]string {
+	known, count, best := map[string]string{}, map[string]int{}, 0
+	for _, c := range checks(d) {
+		for _, m := range repos.FindAllStringSubmatch(c.Cmd, -1) {
+			known[m[2]] = m[1]
+			count[m[1]]++
+		}
+	}
+	for _, c := range checks(d) { // in order, so a draw goes to the first
+		for _, m := range repos.FindAllStringSubmatch(c.Cmd, -1) {
+			if count[m[1]] > best {
+				best, known[""] = count[m[1]], m[1]
+			}
+		}
+	}
+	return known
+}
+
+type Segment struct{ Text, URL string }
+
+// inWord says whether s ends in the middle of a word or a path.
+func inWord(s string) bool {
+	ch, n := utf8.DecodeLastRuneInString(s)
+	return n > 0 && (unicode.IsLetter(ch) || unicode.IsNumber(ch) || strings.ContainsRune("_/.-", ch))
+}
+
+// segments splits text at its links: markdown links, bare URLs and repo#123.
+func segments(text string, known map[string]string) (found []Segment) {
+	if !strings.Contains(text, "#") && !strings.Contains(text, "http") {
+		return []Segment{{text, ""}}
+	}
+	done := 0
+	for at := 0; at < len(text); {
+		m := links.FindStringSubmatchIndex(text[at:])
+		if m == nil {
+			break
+		}
+		part := func(i int) string {
+			if m[2*i] < 0 {
+				return ""
+			}
+			return text[at+m[2*i] : at+m[2*i+1]]
+		}
+		from, to := at+m[0], at+m[1]
+		label, url := part(0), part(2)+part(3)
+		if part(1) != "" {
+			label = part(1)
+		}
+		if repo := part(5); repo != "" {
+			if inWord(text[:from]) {
+				at = from + len(first(text[from:], 1))
+				continue
+			}
+			owner := part(4)
+			if owner == "" {
+				owner = known[repo]
+			}
+			if owner == "" {
+				owner = known[""]
+			}
+			if owner != "" {
+				url = fmt.Sprintf("https://github.com/%s/%s/pull/%s", owner, repo, part(6))
+			}
+		}
+		found = append(found, Segment{text[done:from], ""}, Segment{label, url})
+		at, done = to, to
+	}
+	return append(found, Segment{text[done:], ""})
+}
+
+// Cell is a character and the link it belongs to.
+type Cell struct {
+	ch  rune
+	url string
+}
+
+func cells(text string, known map[string]string) (row []Cell) {
+	for _, s := range segments(text, known) {
+		for _, ch := range s.Text {
+			row = append(row, Cell{ch, s.URL})
+		}
+	}
+	return
+}
+
+// ink draws cells: coloured, with clickable links (OSC 8).
+func ink(row []Cell, style string) string {
+	var out strings.Builder
+	for i := 0; i < len(row); {
+		j, url := i, row[i].url
+		var s strings.Builder
+		for ; j < len(row) && row[j].url == url; j++ {
+			s.WriteRune(row[j].ch)
+		}
+		text := s.String()
+		if style != "" {
+			text = paint(text, style)
+		} else if url != "" {
+			text = paint(text, "link")
+		}
+		if url != "" {
+			text = "\033]8;;" + url + "\033\\\033[4m" + text + "\033[24m\033]8;;\033\\"
+		}
+		out.WriteString(text)
+		i = j
+	}
+	return out.String()
+}
+
+// fit cuts to n visible characters.
+func fit(text string, n int, known map[string]string, style string) string {
+	row := cells(text, known)
+	if len(row) > n {
+		row = append(row[:max(0, n-1)], Cell{'…', ""})
+	}
+	return ink(row, style)
+}
+
+// wrap breaks at spaces into rows of n; rows after the first are indented by hang.
+func wrap(text string, n int, known map[string]string, style string, hang int) (rows []string) {
+	row, indent := cells(text, known), 0
+	for {
+		room := max(1, n-indent)
+		at := min(room, len(row))
+		if len(row) > room {
+			for i := room; i > room/2; i-- {
+				if row[i].ch == ' ' {
+					at = i
+					break
+				}
+			}
+		}
+		rows = append(rows, spaces(indent)+ink(row[:at], style))
+		for row = row[at:]; len(row) > 0 && row[0].ch == ' '; row = row[1:] {
+		}
+		if len(row) == 0 {
+			return
+		}
+		indent = hang
+	}
+}
+
+// --- the pane's parts
+
+func ago(secs float64) string {
+	switch n := int(math.Max(0, secs)); {
+	case n < 60:
+		return fmt.Sprintf("%ds", n)
+	case n < 3600:
+		return fmt.Sprintf("%dm", n/60)
+	default:
+		return fmt.Sprintf("%dh", n/3600)
+	}
+}
+
+// prCard is two lines: linked number and title, then the facts (wrapped between facts when the pane is narrow).
+func prCard(e *Entry, ref string, n int, now float64, spin string) []string {
+	m := prRef.FindStringSubmatch(ref)
+	said := e.val()
+	if said == "" {
+		said = e.Error
+	}
+	if said == "" {
+		said = "loading"
+	}
+	parts, styles := strings.Split(said, sep), []string{}
+	for _, p := range parts {
+		style := partStyle(p)
+		if e.val() == "" || e.Code != 0 {
+			style = "dim"
+			if e.Error != "" || e.Code != 0 {
+				style = "alarm"
+			}
+		}
+		styles = append(styles, style)
+	}
+	c, icon := "dim", icons["dim"]
+	for _, x := range [][2]string{{"alarm", "bad"}, {"warn", "warn"}, {"good", "good"}} {
+		if contains(styles, x[0]) {
+			c, icon = x[0], icons[x[1]]
+			break
+		}
+	}
+	line := fmt.Sprintf("%s \033]8;;https://github.com/%s/%s/pull/%s\033\\\033[4m%s\033[24m\033]8;;\033\\", paint(icon, c), m[1], m[2], m[3], paint(first(e.Label, n-2), "link"))
+	if left := n - size(e.Label) - 3; left > 1 {
+		title := short(e.Extra, left)
+		if len(parts) == 1 && parts[0] == "merged" {
+			title = paint(title, "dim")
+		}
+		line += " " + title
+	}
+	lines, row, used := []string{line}, " ", 1
+	add := func(drawn string, wide int) {
+		wide = min(wide, n-2)
+		if used > 1 && used+3+wide > n {
+			lines, row, used = append(lines, row), " ", 1
+		}
+		if used > 1 {
+			row, used = row+paint(sep, "dim")+drawn, used+wide+3
+		} else {
+			row, used = row+" "+drawn, used+wide+1
+		}
+	}
+	for i, p := range parts {
+		drawn, wide := p, size(p)
+		if p == "checks running" {
+			drawn, wide = spin+" "+p, wide+2
+		}
+		drawn = paint(drawn, styles[i])
+		if e.Since > 0 && now-e.Since < fresh && e.Moved[p] {
+			drawn = "\033[7m" + drawn + "\033[0m"
+		}
+		add(drawn, wide)
+	}
+	if e.Since > 0 {
+		t := ago(now-e.Since) + " ago"
+		add(paint(t, "dim"), size(t))
+	}
+	if e.Fails > 0 && e.val() != "" {
+		add(paint("can't refresh", "dim"), 13)
+	}
+	return append(lines, row)
+}
+
+// agentLine says which agent this belongs to, what it is doing, and whether a note would wake it.
+func agentLine(who *Who, heard bool, n int, spin string) string {
+	if who.State == "gone" {
+		return paint("✗", "bad") + paint(first(" agent gone; run tldp link in its new terminal", n-1), "bad")
+	}
+	icon, c, word := "·", "dim", "running"
+	switch who.State {
+	case "working":
+		icon, c, word = spin, "warn", "working"
+	case "blocked":
+		icon, c, word = "!", "alarm", "needs you"
+	case "idle":
+		icon, word = "○", "idle"
+	}
+	ear, tone := "not listening", "warn"
+	if heard {
+		ear, tone = "listening", "dim"
+	}
+	room := n - 2 - size(word) - size(ear) - 2*size(sep)
+	if room < 3 {
+		return paint(icon, c) + " " + paint(short(word+sep+ear, max(1, n-2)), c)
+	}
+	name := who.Name
+	if size(name) > room {
+		name = first(name, room-1) + "…"
+	}
+	room -= size(name) + size(sep)
+	line := paint(icon, c) + " " + name + paint(sep, "dim") + paint(word, c) + paint(sep, "dim") + paint(ear, tone)
+	if who.Msg != "" && who.State != "idle" && room > 8 {
+		line += paint(sep+short(who.Msg, room), "dim")
+	}
+	return line
+}
+
+type Section struct {
+	Name  string
+	Lines []string
+}
+
+func marks(lines []string) (done, all int) {
+	for _, l := range lines {
+		if m := stepRow.FindStringSubmatch(l); m != nil {
+			all++
+			if m[1] == "x" {
+				done++
+			}
+		}
+	}
+	return
+}
+
+// sections splits STATUS.md at its headings. The part above the first one counts only if it has steps.
+func sections(status []string) (kept []Section) {
+	found := []Section{{Name: "Steps"}}
+	for _, l := range status {
+		if strings.HasPrefix(l, "## ") {
+			found = append(found, Section{Name: strings.TrimSpace(l[3:])})
+		} else if !strings.HasPrefix(l, "# ") {
+			s := &found[len(found)-1]
+			s.Lines = append(s.Lines, l)
+		}
+	}
+	used := map[string]bool{"All": true, "Live": true}
+	for i, s := range found {
+		if _, steps := marks(s.Lines); i == 0 && steps == 0 || strings.TrimSpace(strings.Join(s.Lines, "")) == "" {
+			continue
+		}
+		s.Name = or(s.Name, "Untitled")
+		name := s.Name
+		for n := 2; used[name]; n++ { // each tab is found by its name
+			name = fmt.Sprintf("%s %d", s.Name, n)
+		}
+		used[name] = true
+		kept = append(kept, Section{name, s.Lines})
+	}
+	return
+}
+
+type Tab struct{ Name, Count, Style string }
+
+// tabBar draws the tabs on at most two lines.
+func tabBar(tabs []Tab, chosen, n int) []string {
+	rows, used := []string{""}, 0
+	for i, t := range tabs {
+		name := t.Name
+		if at := strings.IndexAny(name, ":("); at >= 0 && strings.TrimSpace(name[:at]) != "" {
+			name = strings.TrimSpace(name[:at]) // "Batch 1: the long story" -> "Batch 1"
+		}
+		name, count := short(name, min(14, n-size(t.Count)-4)), ""
+		if t.Count != "" {
+			count = " " + t.Count
+		}
+		wide, room := size(name+count)+2, n
+		if len(rows) == 2 {
+			room-- // for the …
+		}
+		if used > 0 && used+wide > room {
+			if len(rows) == 2 {
+				rows[1] += paint("…", "dim")
+				break
+			}
+			rows, used = append(rows, ""), 0
+		}
+		used += wide
+		row := &rows[len(rows)-1]
+		if i == chosen {
+			*row += "\033[7m" + paint(" "+name+count+" ", or(t.Style, "title")) + "\033[0m"
+			continue
+		}
+		*row += " " + paint(name, or(t.Style, "text"))
+		if count != "" {
+			*row += paint(count, "dim")
+		}
+		*row += " "
+	}
+	return rows
+}
+
+func or(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// steps draws STATUS.md below its title; done=false leaves finished steps out.
+func steps(status []string, n int, known map[string]string, spin string, done bool) (body []string) {
+	for _, l := range status {
+		at := stepRow.FindStringSubmatchIndex(l)
+		if strings.HasPrefix(l, "# ") || at != nil && l[at[2]] == 'x' && !done {
+			continue
+		}
+		if at != nil {
+			icon, style := paint("○", "dim"), ""
+			switch l[at[2]] {
+			case 'x':
+				icon, style = paint("✓", "good"), "dim"
+			case '~':
+				icon, style = paint(spin, "warn"), "title"
+			}
+			for i, row := range wrap(strings.TrimLeft(l[at[1]:], " "), n-2, known, style, 0) {
+				if i > 0 {
+					icon = " "
+				}
+				body = append(body, icon+" "+row)
+			}
+		} else if strings.HasPrefix(l, "#") {
+			body = append(body, fit(strings.TrimLeft(l, "# "), n, known, "title"))
+		} else {
+			hang := len(l) - len(strings.TrimLeft(l, " "))
+			if strings.HasPrefix(l, "- ") {
+				hang = 2
+			}
+			body = append(body, wrap(l, n, known, "", hang)...)
+		}
+	}
+	for len(body) > 0 && body[0] == "" {
+		body = body[1:]
+	}
+	return
+}
+
+// checkLine draws a check that isn't a PR.
+func checkLine(e *Entry, pad, n int, known map[string]string, now float64, spin string) string {
+	val, code := e.val(), e.Code
+	if e.Val == nil {
+		val, code = e.Error, 1
+	}
+	c := colour(val, code)
+	icon, room, stale := icons[c], max(8, n-pad-10), e.Fails > 0 && e.Val != nil
+	if c == "warn" && waiting.MatchString(val) {
+		icon = spin
+	}
+	if stale {
+		room = max(8, room-15)
+	}
+	line := paint(icon, c) + " " + fit(e.Label, n-2, known, "") + spaces(pad-size(e.Label)+2)
+	if e.Since > 0 && now-e.Since < fresh {
+		line += "\033[7m"
+	}
+	line += paint(short(val, room), c) + "\033[0m"
+	if e.Since > 0 {
+		line += paint("  "+ago(now-e.Since), "dim")
+	}
+	if stale {
+		line += paint("  can't refresh", "dim")
+	}
+	return line
+}
+
+// View is what the human chose to see; Most and Tabs come out of drawing.
+type View struct {
+	Tabs         []string
+	Tab          string
+	Scroll, Most int
+	All          bool // show finished steps
+}
+
+type Frame struct {
+	Name, Dir     string
+	Status        []string
+	Live          []*Entry
+	Busy          bool
+	Width, Height int
+	Now           float64
+	Tick          int
+	Who           *Who
+	Heard         bool
+	Footer        []string
+	View          *View
+	Jobs          []Job
+}
+
+// draw gives one screen as a list of lines.
+func (f Frame) draw() []string {
+	n, spins := f.Width, []rune(spinner)
+	known, spin, view := owners(f.Dir), string(spins[f.Tick%len(spins)]), f.View
+	if view == nil {
+		view = &View{}
+	}
+	title := f.Name
+	for _, l := range f.Status {
+		if strings.HasPrefix(l, "# ") {
+			title = strings.TrimLeft(l, "# ")
+			break
+		}
+	}
+	head := []string{fit(title, n, known, "title")}
+	if f.Who != nil {
+		head = append(head, agentLine(f.Who, f.Heard, n, spin))
+	}
+	done, all := marks(f.Status)
+	if all > 0 {
+		long := max(5, min(24, n-12))
+		full := long * done / all
+		head = append(head, paint(strings.Repeat("━", full), "good")+paint(strings.Repeat("━", long-full), "dim")+fmt.Sprintf(" %d/%d", done, all))
+	}
+
+	body, red := []string{}, false
+	if len(f.Live) > 0 || f.Busy {
+		line := paint("Live", "title")
+		if f.Busy {
+			line += paint(" "+spin, "warn")
+		}
+		body = append(body, "", line)
+		pad, others := 0, []*Entry{}
+		for _, e := range f.Live {
+			red = red || e.bad()
+			if ref := prOf(e.Cmd); ref != "" {
+				body = append(body, prCard(e, ref, n, f.Now, spin)...)
+			} else {
+				others, pad = append(others, e), max(pad, size(e.Label))
+			}
+		}
+		if len(others) > 0 && len(others) < len(f.Live) {
+			body = append(body, "")
+		}
+		for _, e := range others {
+			body = append(body, checkLine(e, pad, n, known, f.Now, spin))
+		}
+	}
+
+	gone := f.Who != nil && f.Who.State == "gone"
+	planned := []string{}
+	if len(f.Jobs) > 0 {
+		planned = append([]string{"", paint("Scheduled", "title")}, jobLines(f.Jobs, gone, n, time.UnixMilli(int64(f.Now*1000)))...)
+	}
+
+	foot := []string{""}
+	if size, seen := unread(f.Dir); size > seen {
+		foot = append(foot, paint("● unread note in the inbox", "warn"))
+	}
+	foot = append(foot, f.Footer...)
+
+	parts, tabs := sections(f.Status), []Tab{{Name: "All"}}
+	if len(f.Live) > 0 {
+		style := ""
+		if red {
+			style = "bad"
+		}
+		tabs = append(tabs, Tab{"Live", "", style})
+	}
+	if len(f.Jobs) > 0 {
+		style := ""
+		if gone {
+			style = "bad"
+		}
+		tabs = append(tabs, Tab{"Scheduled", strconv.Itoa(len(f.Jobs)), style})
+	}
+	for _, s := range parts {
+		t := Tab{Name: s.Name}
+		if done, all := marks(s.Lines); all > 0 {
+			t.Count = fmt.Sprintf("%d/%d", done, all)
+		}
+		if strings.Contains(strings.Join(s.Lines, "\n"), "(you)") {
+			t.Style = "warn"
+		}
+		tabs = append(tabs, t)
+	}
+	view.Tabs = nil
+	if len(tabs) >= 3 && f.Height >= 14 { // otherwise nothing to separate, or no room to spare
+		for _, t := range tabs {
+			view.Tabs = append(view.Tabs, t.Name)
+		}
+	}
+	if !contains(view.Tabs, view.Tab) {
+		view.Tab = "All"
+	}
+	if view.Tabs != nil {
+		head = append(head, tabBar(tabs, index(view.Tabs, view.Tab), n)...)
+	}
+	status := f.Status
+	if view.Tab == "Live" {
+		status, done = nil, 0
+	} else if view.Tab == "Scheduled" && len(f.Jobs) > 0 {
+		status, body, done = nil, planned, 0
+	} else if view.Tab == "All" {
+		body = append(body, planned...)
+	} else {
+		for _, s := range parts {
+			if s.Name == view.Tab {
+				status, body = append([]string{"## " + s.Name}, s.Lines...), nil
+				done, _ = marks(s.Lines)
+			}
+		}
+	}
+
+	head = head[:min(len(head), max(1, f.Height-len(foot)))] // the keys, a note being typed and the menu always show
+	room := max(0, f.Height-len(head)-len(foot))
+	top := append(body, "")
+	body = append(top[:len(top):len(top)], steps(status, n, known, spin, true)...)
+	if len(body) > room && done > 0 && !view.All {
+		body = append(top[:len(top):len(top)], paint(icons["good"], "good")+" "+paint(fmt.Sprintf("%d done", done), "dim"))
+		body = append(body, steps(status, n, known, spin, false)...)
+	}
+	view.Most = 0
+	if len(body) > room && room > 1 {
+		view.Most = len(body) - room + 1
+		at := max(0, min(view.Scroll, view.Most))
+		view.Scroll = at
+		more := []string{}
+		if at > 0 {
+			more = append(more, fmt.Sprintf("↑ %d above", at))
+		}
+		if below := len(body) - at - room + 1; below > 0 {
+			more = append(more, fmt.Sprintf("↓ %d more", below))
+		}
+		body = append(body[at:at+room-1:at+room-1], paint(strings.Join(more, "  "), "dim"))
+	}
+	body = body[:min(len(body), room)]
+	lines := append(head, body...)
+	for len(lines) < len(head)+room {
+		lines = append(lines, "")
+	}
+	lines = append(lines, foot...)
+	return lines[max(0, len(lines)-f.Height):] // the footer keeps to the bottom
+}
+
+// Hint is a key and what it does, for the bar at the bottom.
+type Hint struct{ Key, Does string }
+
+// bar draws key hints on one line; what doesn't fit is left out, the right side last.
+func bar(left, right []Hint, n int) string {
+	wide := func(items []Hint) (n int) {
+		for _, x := range items {
+			n += size(x.Key) + size(x.Does) + 1
+		}
+		return n + 3*max(0, len(items)-1)
+	}
+	draw := func(items []Hint) string {
+		out := []string{}
+		for _, x := range items {
+			out = append(out, paint(x.Key, "title")+" "+paint(x.Does, "dim"))
+		}
+		return strings.Join(out, "   ")
+	}
+	gap := 0
+	if len(right) > 0 {
+		gap = 3
+	}
+	for len(left) > 0 && wide(left)+wide(right)+gap > n {
+		left = left[:len(left)-1]
+	}
+	return draw(left) + spaces(n-wide(left)-wide(right)) + draw(right)
+}
+
+// inputBox shows text being typed, under a title.
+func inputBox(title, text string, n, rows int) []string {
+	title = first(" "+title+" ", n-4)
+	lines := chunks(text, max(1, n-3))
+	lines = lines[max(0, len(lines)-rows):]
+	box := []string{paint("──", "accent") + paint(title, "title") + paint(strings.Repeat("─", max(0, n-2-size(title))), "accent")}
+	for i, l := range lines {
+		mark := " "
+		if i == 0 {
+			mark = paint("›", "accent")
+		}
+		box = append(box, mark+" "+l)
+	}
+	box[len(box)-1] += paint("▏", "accent")
+	return box
+}

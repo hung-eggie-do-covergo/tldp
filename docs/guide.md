@@ -1,0 +1,100 @@
+# tl;dp guide
+
+[How waking works](#how-waking-works) · [Tabs](#tabs) · [Review](#review) · [Configuration](#configuration) ·
+[Terminals](#terminals) · [Safety](#safety) · [Tests](#tests)
+
+`tldp --help` lists every command.
+
+## How waking works
+
+The agent runs two commands in the background. Each one ends when something happens, and that wakes an agent that is told
+when its background commands end, such as Claude Code.
+
+- `tldp wait NAME` ends when a note arrives.
+- `tldp changed NAME` ends when a check changes.
+
+Checks run every minute, and the first line of output is the value. A single failed run, such as a network error, is ignored.
+
+If the agent isn't listening, `p` pokes it: that types a line into its terminal. It never does so while the agent is asking
+you something or has exited.
+
+An agent restarted in a new terminal links itself the next time it runs either command.
+
+## Tabs
+
+- Each `## heading` in `STATUS.md` gets a tab. The first tab shows everything.
+- Switch with left and right, `Tab`, or `1` to `9`.
+- Red means a check fails. Yellow means a line is marked `(you)`.
+- **Scheduled** comes from Claude Code's own record, so the agent does nothing for it. It warns you if the session has
+  exited, because then the task won't run.
+
+## Review
+
+Press `r` in the pane. You see everything changed since the branch left main, new and uncommitted files included.
+
+| Key | |
+| --- | --- |
+| `c` | comment on a line; `v` first to select several |
+| `t` | side by side |
+| `r` | mark the file reviewed |
+| `s` | send the comments |
+| `?` | every key |
+
+- Unsent comments are kept if you close it.
+- A reviewed file comes back only if the agent changes it again.
+- Lock files and other generated files start folded.
+- `tldp review NAME main..HEAD` reviews something else. It takes what `git diff` takes.
+
+**Worktrees.** tl;dp lists every worktree that Claude Code named and that changed since the session began. With several,
+you choose, and `w` goes back to the list. If someone else changed a repository the agent only looked at, that one is listed
+too. Other agents can declare theirs with `tldp trees NAME DIR...`.
+
+**Other review tools.** `tldp.set{ review = "tuicr" }` opens [tuicr](https://github.com/agavra/tuicr). `"editor"` opens the
+diff in your `$EDITOR`: type under any line, starting with `>>`, then save and quit.
+
+## Configuration
+
+`~/.config/tldp/init.lua`, in Lua 5.1 (built in). `tldp config` checks it.
+
+```lua
+tldp.set{ prefix = "ctrl+a", theme = "tokyo-night" }
+tldp.bind("prefix+enter", "note")
+tldp.theme("mine", { extends = "gruvbox", dark = { bg = "#101014" } })
+```
+
+| Setting | |
+| --- | --- |
+| `theme` | `terminal` (your terminal's own colours, the default), `tokyo-night`, `catppuccin`, `gruvbox`, `mono` |
+| `appearance` | light or dark, if your terminal doesn't report its background |
+| `side_by_side = true` | start reviews side by side |
+| `notify = false` | no notifications |
+
+`TLDP_HOME` moves the task folders (default `~/.agent_scratchpad`), and `TLDP_CONFIG` the config file.
+
+## Terminals
+
+| | Opens beside the agent | Agent state | Poke |
+| --- | --- | --- | --- |
+| Rex | yes | from the agent | yes |
+| herdr | yes | from herdr | yes |
+| tmux | yes | guessed: a screen that keeps changing is "working" | types the text, you press Enter |
+| anything else | run `tldp render NAME` yourself | no | no |
+
+**Notifications.** Rex, iTerm2, Ghostty, WezTerm and kitty show them on the desktop, and herdr shows its own. tmux shows a
+message and rings the bell; with `allow-passthrough on` it also passes them to your terminal. None appear while you are
+looking at the pane.
+
+## Safety
+
+- **Checks are shell commands**, run every minute as you. Only add ones you would run yourself.
+- **Notes are not authenticated.** Any process running as you can write one. Agents should treat a note as information, not
+  as your approval for something risky. The bundled skill says so.
+- **`init.lua` is a program** and runs with your permissions.
+
+## Tests
+
+```bash
+go test ./...
+```
+
+The tmux tests use a private server and are skipped without tmux. Rex and herdr are checked by hand.

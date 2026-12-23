@@ -1,0 +1,76 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.svg">
+  <img src="docs/banner-light.svg" alt="tl;dp: too long; didn't poke. The humane agent interface" width="100%">
+</picture>
+
+# tl;dp
+
+**Too long; didn't poke. Your agent writes a wall of text, and tl;dp pokes you with the one line that matters.**
+
+It is a status pane for Claude Code and other coding agents, in tmux, herdr or Rex. It also wakes the agent when CI
+finishes, a PR gets reviewed or you leave a note.
+
+![CI fails and tl;dp wakes the agent to fix the test. A typed note wakes it, then a message from another agent. Tabs show the checks, the schedule and the steps. The PR is approved and you get a notification.](docs/demo.gif)
+
+## Why
+
+Coding agents write faster than people can read. The one line that needs you is buried in a wall of text, so you
+[stop reading](https://arxiv.org/abs/2603.14225), and [longer answers only feel more
+convincing](https://arxiv.org/abs/2401.13835).
+
+tl;dp shows what is done, what is running and what needs you. The rest stays out of your way.
+
+## What you get
+
+- **An agent that wakes itself** when CI, a PR or any command you watch changes.
+- **A poke for you** when it needs an answer, or your PR has news.
+- **Everything at a glance:** steps, PRs, checks and scheduled tasks.
+- **Notes** to the agent, from you or from another agent.
+- **Code review** in the terminal. Your comments go straight to the agent.
+
+![Choosing a worktree, commenting on a line and on a selection, viewing side by side, marking files reviewed and sending. The agent wakes, fixes both, and the second review opens only the file that changed.](docs/review.gif)
+
+## Install
+
+On macOS or Linux, with [Go](https://go.dev/dl/) 1.21 or newer:
+
+```bash
+git clone https://github.com/hung-eggie-do-covergo/tldp && cd tldp
+make install
+```
+
+This puts `tldp` in `~/.local/bin`, and teaches Claude Code to use it, if you have that.
+
+PR cards also need GitHub's [`gh`](https://cli.github.com).
+
+## Use
+
+In Claude Code, type `! tldp`, or ask the agent to open a pane. Then, in the pane:
+
+| Key | |
+| --- | --- |
+| `n` | write the agent a note |
+| `r` | review its changes |
+| `g` | go to the agent |
+| `←` `→` | switch tabs |
+| `space` | menu with everything else |
+
+To watch something, tell the agent, or do it yourself:
+
+```bash
+tldp pr NAME owner/repo#123                  # a pull request
+tldp check NAME deploy 'any shell command'   # anything else
+tldp ls                                      # every pane and its agent
+```
+
+## Make it yours
+
+Keys, themes and your own actions, in a small Lua file. See the [example](examples/init.lua).
+
+![Listing every pane, running your own action from the menu, and trying themes](docs/yours.gif)
+
+## More
+
+**[The guide](docs/guide.md)** covers review, tabs, configuration, what works in which terminal, and safety.
+
+<sub>The GIFs show the real tool with a scripted agent and faster checks. MIT licence.</sub>
