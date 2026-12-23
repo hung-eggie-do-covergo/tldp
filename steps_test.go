@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const plan = "# T\n\n## Build\n- [x] make it\n  - [x] small part\n  more about it\n- [~] try it\n- [ ] ship it\n\n## Docs\n- [ ] ship it\n\n## Waiting on\n- release: approve the push (you)\n"
@@ -80,6 +81,10 @@ func TestApprovingIsTypedIntoTheAgentsTerminal(t *testing.T) {
 	hasNot(t, typed, "\n")
 	equal(t, inbox(), "") // a note is no approval
 	equal(t, file(), strings.Replace(plan, "(you)", "(approved)", 1))
+	p.keys("\x1b", "1")
+	see()
+	p.keys("j", "j", "j", "j", "y", "\r")
+	has(t, file(), "- [~] ship it\n\n## Docs") // approved, so it is being worked on
 	hasNot(t, see(), "for you")
 }
 
@@ -147,4 +152,18 @@ func TestTheChosenStepStaysInView(t *testing.T) {
 			has(t, page, strings.SplitN(p.step.Text, " with", 2)[0]+" with")
 		}
 	}
+}
+
+func TestABusyAgentThatMarkedNoStep(t *testing.T) {
+	p, status := testPane(t), []string{"# T", "[x] a", "[ ] b"}
+	p.who = &Who{State: "working", Name: "x", Msg: "Pushing it"}
+	hasNot(t, p.see(t, 60, 20, status...), "not in the list") // a short turn needs no line
+	p.busySince = time.Now().Add(-time.Minute)
+	page := p.see(t, 60, 20, status...)
+	has(t, page, "Pushing it  not in the list\n\n✓ a")
+	equal(t, strings.Count(page, "Pushing it"), 1)
+	hasNot(t, p.see(t, 60, 20, "# T", "[~] b"), "not in the list")
+	p.who.State = "idle"
+	hasNot(t, p.see(t, 60, 20, status...), "not in the list")
+	equal(t, []bool{unmarked(status), unmarked([]string{"[~] a", "[ ] b"}), unmarked([]string{"[x] a"})}, []bool{true, false, false})
 }

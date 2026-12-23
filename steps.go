@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Step is a line of STATUS.md the human can answer: a checklist item, or anything marked "(you)".
@@ -164,6 +165,36 @@ func (s *Step) answer(what, text string) string {
 	return strings.Join(lines, "\n")
 }
 
+// unmarked says whether steps are left and none is marked as the one being worked on.
+func unmarked(status []string) bool {
+	open := false
+	for _, l := range status {
+		if m := stepRow.FindStringSubmatch(l); m != nil {
+			if m[1] == "~" {
+				return false
+			}
+			open = open || m[1] == " "
+		}
+	}
+	return open
+}
+
+const markIt = "(No step in STATUS.md is marked [~]: mark the one you start on, or add it.)\n"
+
+// unlisted is what a busy agent does while it has marked no step, or "".
+func (p *Pane) unlisted() string {
+	if p.who == nil || p.who.State != "working" || p.busySince.IsZero() || time.Since(p.busySince) < 10*time.Second {
+		return ""
+	}
+	steps, _ := cutLogs(p.status)
+	for _, l := range steps {
+		if m := stepRow.FindStringSubmatch(l); m != nil && m[1] == "~" {
+			return ""
+		}
+	}
+	return or(p.who.Msg, "Working on something")
+}
+
 var indented = func(l string) int { return len(l) - len(strings.TrimLeft(l, " \t")) }
 
 // change makes the edit in STATUS.md. It works on the file as it is now, since the agent writes it too.
@@ -189,6 +220,9 @@ func (s *Step) change(d, what, text string) error {
 			lines[i] = l[:indented(l)] + "- [" + mark + "] " + strings.TrimPrefix(strings.TrimLeft(l, " \t"), "- ")
 		}
 	case "approve":
+		if at != nil {
+			l = l[:at[2]] + "~" + l[at[3]:]
+		}
 		lines[i] = strings.Replace(l, "(you)", "(approved)", 1)
 	case "after", "before":
 		head := l[:indented(l)] + "- ["

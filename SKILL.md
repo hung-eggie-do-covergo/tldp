@@ -55,6 +55,8 @@ result, don't argue from memory. An approval is typed into your terminal, never 
 ## Rules
 
 - Each `## heading` in STATUS.md becomes a tab, so give each part of the task one, with a short name.
+- Mark a step [~] before you start on it, and [x] when it is done. If the user asks for something new, add it as a step first.
+  The user looks there to see what you are doing.
 - Never write a log or history: ticked steps already say what was done. A "## Log" section is hidden from the overview.
 - Keep STATUS.md short: one line per step, no commit ids or background. Put what the user must do under "Waiting on",
   marked "(you)". When you need a yes, name the exact action and target: the user can approve that line as it stands.

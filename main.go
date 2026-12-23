@@ -344,6 +344,8 @@ func changed(d string) {
 		base = new
 		if age := stepsAge(d); diff != "" && age >= stale {
 			diff += "(STATUS.md was last edited " + ago(age) + " ago: bring its steps up to date)\n"
+		} else if diff != "" && unmarked(splitLines(read(filepath.Join(d, "STATUS.md")))) {
+			diff += markIt
 		}
 		if _, err := os.Stdout.WriteString(diff); err != nil { // before the mark: better twice than never
 			os.Exit(1)

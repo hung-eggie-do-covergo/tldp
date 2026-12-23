@@ -124,7 +124,7 @@ func TestChangedWakesAndRemembersBetweenRuns(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	equal(t, []bool{p.alive(), watching(x.d)}, []bool{true, true})
 	x.value("failed")
-	equal(t, x.end(p), "ci: running -> failed\n")
+	equal(t, x.end(p), "ci: running -> failed\n"+markIt)
 	equal(t, watching(x.d), false)
 	old := time.Now().Add(-2 * time.Hour)
 	write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] build\n")
@@ -152,6 +152,7 @@ func TestPRReportsOnlyThePartThatMoved(t *testing.T) {
 	equal(t, read(filepath.Join(x.d, "checks.tsv")), "api#7\ttldp pr-state acme/api#7\n")
 	equal(t, x.run("pr-state", "acme/api#7"), "needs review · checks running · no open threads\nAdd export\n")
 	equal(t, read(filepath.Join(x.tmp, "calls")), "x\n")
+	write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] a\n")
 	p := x.start("changed", "p")
 	x.settled()
 	x.value(reply(pull("", [4]string{"unit", "FAILURE", "1", "COMPLETED"})))
@@ -431,7 +432,7 @@ func TestTmuxApprovingAStep(t *testing.T) {
 	x.tmux("send-keys", "-t", view, "Enter")
 	x.shows(view, "press Enter there")
 	has(t, x.tmux("capture-pane", "-p", "-J", "-t", x.agent), `I approve "ship it"`)
-	equal(t, read(filepath.Join(x.d, "STATUS.md")), "# T\n- [ ] ship it (approved)\n")
+	equal(t, read(filepath.Join(x.d, "STATUS.md")), "# T\n- [~] ship it (approved)\n")
 }
 
 func TestTmuxPlainCommand(t *testing.T) {

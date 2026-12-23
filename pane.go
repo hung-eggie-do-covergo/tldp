@@ -650,7 +650,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		p.say("the agent just changed that step, look again", 6)
 	}
 	foot := p.footer(n, height)
-	lines := Frame{p.name, p.d, numbered(status), p.live, p.busy, n, height, now(), tick, p.who, p.heard, p.blind, foot, &p.view, p.jobs}.draw()
+	lines := Frame{p.name, p.d, numbered(status), p.live, p.busy, n, height, now(), tick, p.who, p.heard, p.blind, foot, &p.view, p.jobs, p.unlisted()}.draw()
 	if p.mode == "panel" || p.mode == "theme" {
 		space := height - len(foot)
 		box, wide := p.menu(n, space)

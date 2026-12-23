@@ -245,6 +245,9 @@ func takeNotes(d string) (found bool, err error) {
 		if _, err := os.Stdout.WriteString(strings.ToValidUTF8(string(b[seen:]), "\uFFFD")); err != nil { // before the mark: better twice than never
 			return err
 		}
+		if unmarked(splitLines(read(filepath.Join(d, "STATUS.md")))) {
+			os.Stdout.WriteString(markIt)
+		}
 		found = true
 		return write(filepath.Join(d, ".inbox_read"), strconv.Itoa(len(b)))
 	})

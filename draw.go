@@ -727,6 +727,7 @@ type Frame struct {
 	Footer        []string
 	View          *View
 	Jobs          []Job
+	Doing         string // what the agent works on without having marked a step
 }
 
 // draw gives one screen as a list of lines.
@@ -747,7 +748,11 @@ func (f Frame) draw() []string {
 	}
 	head := []string{fit(title, n, known, "title")}
 	if f.Who != nil {
-		head = append(head, zone("do:go", agentLine(f.Who, f.Heard, f.Blind, n, spin, string(pulse[f.Tick/2%len(pulse)]))))
+		who := *f.Who
+		if f.Doing != "" {
+			who.Msg = "" // it has its own line
+		}
+		head = append(head, zone("do:go", agentLine(&who, f.Heard, f.Blind, n, spin, string(pulse[f.Tick/2%len(pulse)]))))
 	}
 	done, all := marks(f.Status)
 	if all > 0 {
@@ -812,6 +817,11 @@ func (f Frame) draw() []string {
 	foot = append(foot, f.Footer...)
 
 	parts, tabs, enough := sections(f.Status), []Tab{{Name: "All"}}, 3 // with fewer there is nothing to separate
+	doing := []string{}
+	if f.Doing != "" {
+		doing = append(hung(paint(spin, "warn"), short(f.Doing, max(8, n-20)), n, nil, "title"), "")
+		doing[0] += paint("  not in the list", "dim")
+	}
 	nowBody := nowLines(append(parts[:len(parts):len(parts)], Section{"", own}), f.Live, n, known, spin)
 	if len(nowBody) > 0 {
 		tabs, enough = append(tabs, Tab{Name: "Now"}), enough+1
@@ -863,13 +873,15 @@ func (f Frame) draw() []string {
 	}
 	status := f.Status
 	if view.Tab == "Now" {
-		status, body, done = nil, nowBody, 0
+		status, body, done = nil, append(doing, nowBody...), 0
 	} else if view.Tab == "Live" {
 		status, done = nil, 0
 	} else if view.Tab == "Scheduled" && len(f.Jobs) > 0 {
 		status, body, done = nil, planned, 0
 	} else if view.Tab == "All" {
-		body = append(body, planned...)
+		if body = append(body, planned...); len(doing) > 0 {
+			body = append(append(body, ""), doing[:len(doing)-1]...)
+		}
 	} else {
 		for _, s := range parts {
 			if s.Name == view.Tab {
