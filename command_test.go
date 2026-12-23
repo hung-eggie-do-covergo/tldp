@@ -467,6 +467,23 @@ func TestTmuxKeepsMovingWhenTheTerminalTellsItsColour(t *testing.T) {
 	})
 }
 
+func TestTmuxPassesTheMouseOn(t *testing.T) {
+	x := newTmux(t)
+	x.tmux("set", "-g", "mouse", "on")
+	write(filepath.Join(x.d, "STATUS.md"), "# T\n[ ] a step\n")
+	pane := x.tmux("new-window", "-dP", "-F", "#{pane_id}", "env", "TLDP_HOME="+filepath.Join(x.tmp, "root"), filepath.Join(x.tmp, "tldp"), "render", "p")
+	x.shows(pane, "a step")
+	x.until("mouse reports switched on", func() bool {
+		return x.tmux("display", "-p", "-t", pane, "#{mouse_button_flag}#{mouse_sgr_flag}") == "11"
+	})
+	for y, l := range strings.Split(x.tmux("capture-pane", "-p", "-t", pane), "\n") {
+		if at := strings.Index(l, "n note"); at >= 0 {
+			x.tmux("send-keys", "-t", pane, "-l", fmt.Sprintf("\x1b[<0;%d;%dM", at+1, y+1))
+		}
+	}
+	x.shows(pane, "esc cancel")
+}
+
 func TestTmuxNotificationTextIsNeverRun(t *testing.T) {
 	x := newTmux(t)
 	mark := filepath.Join(x.tmp, "ran")

@@ -6,6 +6,7 @@ tldp.set{
   theme = "gruvbox",        -- terminal, tokyo-night, catppuccin, gruvbox, mono, or your own
   appearance = "auto",      -- auto follows the terminal's background; or light, dark
   notify = true,            -- tell you when the agent needs you or a PR has news
+  mouse = true,             -- click and scroll; false leaves the mouse to the terminal
   review = "builtin",       -- or editor (type in your $EDITOR), or tuicr
   side_by_side = false,     -- true opens reviews side by side
 }

@@ -498,7 +498,7 @@ func (p *Pane) footer(n, height int) (lines []string) {
 		}
 		for i, h := range after {
 			if i < max(1, height-5) {
-				lines = append(lines, "  "+paint(spaces(wide-size(h.Key))+h.Key, "title")+"  "+fit(h.Does, max(1, n-wide-4), nil, ""))
+				lines = append(lines, zone("key:"+h.Key, "  "+paint(spaces(wide-size(h.Key))+h.Key, "title")+"  "+fit(h.Does, max(1, n-wide-4), nil, "")))
 			}
 		}
 		return append(lines, bar([]Hint{{strings.Join(p.seq, " "), "…"}}, []Hint{{"esc", "cancel"}}, n))
@@ -549,6 +549,7 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 		listed = append(listed, line("", 0))
 	}
 	for i, x := range rows {
+		was := len(listed)
 		if p.mode == "panel" && (i == 0 || rows[i-1].Group != x.Group) {
 			listed = append(listed, line("", 0), line(paint(x.Group, "accent"), size(x.Group)))
 		}
@@ -579,6 +580,9 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 			listed = append(listed, line(paint(" "+title+gap+x.Key+" ", "dim"), inner))
 		default:
 			listed = append(listed, line(" "+title+gap+paint(x.Key, "dim")+" ", inner))
+		}
+		if len(listed) > was {
+			listed[len(listed)-1] = zone(fmt.Sprint("row:", i), listed[len(listed)-1])
 		}
 	}
 	if len(rows) == 0 {
@@ -626,6 +630,9 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		}
 		top = max(0, top)
 		for i, l := range box {
+			if !strings.Contains(l, zoneMark) {
+				l = zone("none", l) // a click between the rows must not close the box
+			}
 			l = spaces((n-wide)/2) + l
 			if top+i < len(lines) {
 				lines[top+i] = l

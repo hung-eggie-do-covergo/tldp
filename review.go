@@ -107,8 +107,12 @@ func (p *Picker) lines(n, height, tick int) []string {
 		if i == p.at {
 			edge = paint("▌", "accent")
 		}
-		body = append(body, edge+paint(first(fmt.Sprintf("%d  %s · %s", i+1, t.Name, t.Branch), max(1, n-2)), "title"),
-			edge+"   "+paint(first(facts, max(1, n-5)), style), "    "+paint(last(shortHome(t.Path), max(1, n-5)), "dim"), "")
+		row := []string{edge + paint(first(fmt.Sprintf("%d  %s · %s", i+1, t.Name, t.Branch), max(1, n-2)), "title"),
+			edge + "   " + paint(first(facts, max(1, n-5)), style), "    " + paint(last(shortHome(t.Path), max(1, n-5)), "dim")}
+		for _, l := range row {
+			body = append(body, zone(fmt.Sprint("row:", i), l))
+		}
+		body = append(body, "")
 	}
 	head := []string{paint(first("Which changes do you want to review?", n), "title"), rule(n), ""}
 	foot := []string{rule(n), bar([]Hint{{"↑↓", "choose"}, {"enter", "review"}}, []Hint{{"q", "close"}}, n)}
@@ -148,7 +152,8 @@ type Reviewer struct {
 	mode, text, find string // mode: "", write, find, help or leave
 	editing          *Comment
 	at, top, mark    int // mark: where the selection began, or -1
-	page             int
+	page, width      int
+	from             int // where the mouse button went down, or -1
 	split, onLeft    bool
 	said             string
 }
@@ -156,7 +161,7 @@ type Reviewer struct {
 func newReviewer(d, cwd string, args []string, many bool) *Reviewer {
 	repo, branch := treeName(cwd)
 	kept := drafts(d)[cwd]
-	r := &Reviewer{title: repo + sep + branch, d: d, cwd: cwd, args: args, many: many, comments: kept.Comments, seen: kept.Seen, mark: -1, page: 10}
+	r := &Reviewer{title: repo + sep + branch, d: d, cwd: cwd, args: args, many: many, comments: kept.Comments, seen: kept.Seen, mark: -1, from: -1, page: 10}
 	if r.seen == nil {
 		r.seen = map[string]string{}
 	}
@@ -809,7 +814,7 @@ func (r *Reviewer) footer(n int) []string {
 		if r.split {
 			view = "one column"
 		}
-		keys = []Hint{{"c", "comment"}, {"v", "select"}, {"r", "reviewed"}, {"t", view}, {"} ]", "next file, change"}}
+		keys = []Hint{{"c", "comment"}, {"v", "select"}, {"r", "reviewed"}, {"t", view}, {"}", "next file"}}
 		if count > 0 {
 			keys = append(keys, Hint{"s", fmt.Sprintf("send %d", count)})
 		}
@@ -840,7 +845,7 @@ func (r *Reviewer) lines(n, height, tick int) []string {
 	head := []string{paint(title, "title") + spaces(max(1, n-size(title)-size(facts))) + paint(facts, "dim"), paint(last(clean(r.file()), n), "accent"), rule(n)}
 	foot := r.footer(n)
 	room := max(1, height-len(head)-len(foot))
-	r.page = max(1, room-2)
+	r.page, r.width = max(1, room-2), n
 	body := []string{}
 	switch {
 	case r.mode == "help":
@@ -867,7 +872,12 @@ func (r *Reviewer) lines(n, height, tick int) []string {
 		}
 		r.top = from
 		for i := from; i < len(r.rows) && len(body) < room; i++ {
-			body = append(body, show(i)...)
+			for _, l := range show(i) {
+				if l != "" {
+					l = zone(fmt.Sprint("row:", i), l)
+				}
+				body = append(body, l)
+			}
 		}
 	}
 	return page(head, body, foot, height)

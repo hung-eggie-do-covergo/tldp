@@ -445,14 +445,14 @@ func tabBar(tabs []Tab, chosen, n int) []string {
 		used += wide
 		row := &rows[len(rows)-1]
 		if i == chosen {
-			*row += "\033[7m" + paint(" "+name+count+" ", or(t.Style, "title")) + "\033[0m"
+			*row += zone(fmt.Sprint("tab:", i), "\033[7m"+paint(" "+name+count+" ", or(t.Style, "title"))+"\033[0m")
 			continue
 		}
-		*row += " " + paint(name, or(t.Style, "text"))
+		text := " " + paint(name, or(t.Style, "text"))
 		if count != "" {
-			*row += paint(count, "dim")
+			text += paint(count, "dim")
 		}
-		*row += " "
+		*row += zone(fmt.Sprint("tab:", i), text+" ")
 	}
 	return rows
 }
@@ -568,7 +568,7 @@ func (f Frame) draw() []string {
 	}
 	head := []string{fit(title, n, known, "title")}
 	if f.Who != nil {
-		head = append(head, agentLine(f.Who, f.Heard, n, spin, string(pulse[f.Tick/2%len(pulse)])))
+		head = append(head, zone("do:go", agentLine(f.Who, f.Heard, n, spin, string(pulse[f.Tick/2%len(pulse)]))))
 	}
 	done, all := marks(f.Status)
 	if all > 0 {
@@ -671,7 +671,7 @@ func (f Frame) draw() []string {
 	top := append(body, "")
 	body = append(top[:len(top):len(top)], steps(status, n, known, spin, true)...)
 	if len(body) > room && done > 0 && !view.All {
-		body = append(top[:len(top):len(top)], paint(icons["good"], "good")+" "+paint(fmt.Sprintf("%d done", done), "dim"))
+		body = append(top[:len(top):len(top)], zone("do:done", paint(icons["good"], "good")+" "+paint(fmt.Sprintf("%d done", done), "dim")))
 		body = append(body, steps(status, n, known, spin, false)...)
 	}
 	view.Most = 0
@@ -681,12 +681,12 @@ func (f Frame) draw() []string {
 		view.Scroll = at
 		more := []string{}
 		if at > 0 {
-			more = append(more, fmt.Sprintf("↑ %d above", at))
+			more = append(more, zone("do:page_up", paint(fmt.Sprintf("↑ %d above", at), "dim")))
 		}
 		if below := len(body) - at - room + 1; below > 0 {
-			more = append(more, fmt.Sprintf("↓ %d more", below))
+			more = append(more, zone("do:page_down", paint(fmt.Sprintf("↓ %d more", below), "dim")))
 		}
-		body = append(body[at:at+room-1:at+room-1], paint(strings.Join(more, "  "), "dim"))
+		body = append(body[at:at+room-1:at+room-1], strings.Join(more, "  "))
 	}
 	body = body[:min(len(body), room)]
 	lines := append(head, body...)
@@ -711,7 +711,11 @@ func bar(left, right []Hint, n int) string {
 	draw := func(items []Hint) string {
 		out := []string{}
 		for _, x := range items {
-			out = append(out, paint(x.Key, "title")+" "+paint(x.Does, "dim"))
+			text := paint(x.Key, "title") + " " + paint(x.Does, "dim")
+			if canPress(x.Key) {
+				text = zone("key:"+x.Key, text)
+			}
+			out = append(out, text)
 		}
 		return strings.Join(out, "   ")
 	}

@@ -28,6 +28,12 @@ An agent restarted in a new terminal links itself the next time it runs either c
 - **Scheduled** comes from Claude Code's own record, so the agent does nothing for it. It warns you if the session has
   exited, because then the task won't run.
 
+## Mouse
+
+Tabs, PRs, links, menu rows and the keys at the bottom can be clicked, and the wheel scrolls. In a review, click a line to go to it and again to comment, drag to select lines, and click a file name to fold it.
+
+To select text to copy, hold Shift while dragging (Option in some Mac terminals), or set `mouse = false`.
+
 ## Review
 
 Press `r` in the pane. You see everything changed since the branch left main, new and uncommitted files included.
@@ -68,6 +74,7 @@ tldp.theme("mine", { extends = "gruvbox", dark = { bg = "#101014" } })
 | `appearance` | light or dark, if your terminal doesn't report its background |
 | `side_by_side = true` | start reviews side by side |
 | `notify = false` | no notifications |
+| `mouse = false` | leave the mouse to the terminal |
 
 `TLDP_HOME` moves the task folders (default `~/.agent_scratchpad`), and `TLDP_CONFIG` the config file.
 

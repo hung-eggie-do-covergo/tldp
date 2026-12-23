@@ -18,7 +18,7 @@ import (
 
 type Settings struct {
 	Prefix, Theme, Appearance, Review string
-	SideBySide, Notify                bool
+	SideBySide, Notify, Mouse         bool
 }
 
 // Binding is a key sequence and what it does. A Lua function's action is "lua:" and its number.
@@ -78,7 +78,7 @@ func newConfig(path string) *Config {
 }
 
 func (c *Config) defaults() {
-	c.Set = Settings{Theme: "terminal", Appearance: "auto", Review: "builtin", Notify: true}
+	c.Set = Settings{Theme: "terminal", Appearance: "auto", Review: "builtin", Notify: true, Mouse: true}
 	c.Themes, c.Actions, c.Keys = builtinThemes(), append([]Action{}, actions...), nil
 	c.calls, c.runs, c.funcs = nil, map[string]int{}, nil
 }
@@ -278,7 +278,7 @@ func text(L *lua.LState, n int, what string) string {
 
 func (c *Config) set(key string, v lua.LValue) error {
 	texts := map[string]*string{"prefix": &c.Set.Prefix, "theme": &c.Set.Theme, "appearance": &c.Set.Appearance, "review": &c.Set.Review}
-	flags := map[string]*bool{"side_by_side": &c.Set.SideBySide, "notify": &c.Set.Notify}
+	flags := map[string]*bool{"side_by_side": &c.Set.SideBySide, "notify": &c.Set.Notify, "mouse": &c.Set.Mouse}
 	if at, ok := texts[key]; ok {
 		s, ok := v.(lua.LString)
 		if !ok {

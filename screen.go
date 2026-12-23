@@ -22,12 +22,14 @@ type Screen struct {
 	page interface {
 		typed(keys []Key)
 		lines(width, height, tick int) []string
+		pointed(e Mouse)
 	}
 	mu      sync.Mutex // held while drawing, handling keys, and by background work that changes what is shown
 	over    bool
 	held    string // the start of an answer from the terminal
 	focused bool
 	alerts  []string
+	zones   []Zone // what can be clicked in the last frame
 	config  *Config
 	theme   string
 	dark    bool
@@ -72,7 +74,19 @@ func (s *Screen) input(text string) {
 		s.focused = m[1] == "I"
 	}
 	text = focus.ReplaceAllString(text, "")
-	if cut := strings.Index(text, "\x1b]"); cut >= 0 {
+	events := mouseEvent.FindAllStringSubmatch(text, -1)
+	text = mouseEvent.ReplaceAllString(text, "")
+	for _, m := range events {
+		button, _ := strconv.Atoi(m[1])
+		x, _ := strconv.Atoi(m[2])
+		y, _ := strconv.Atoi(m[3])
+		if s.mouse(button, x, y, m[4] == "M"); s.over {
+			return
+		}
+	}
+	if cut := mouseStart.FindStringIndex(text); cut != nil {
+		text, s.held = text[:cut[0]], text[cut[0]:]
+	} else if cut := strings.Index(text, "\x1b]"); cut >= 0 {
 		text, s.held = text[:cut], first(text[cut:], 64)
 	}
 	s.page.typed(readKeys(text))
@@ -118,7 +132,7 @@ func (s *Screen) loop() {
 	var once sync.Once
 	restore = func() {
 		once.Do(func() {
-			os.Stdout.WriteString("\033[0m\033[?1004l\033[?7h\033[?25h\033[?1049l")
+			os.Stdout.WriteString("\033[0m\033[?1002l\033[?1006l\033[?1004l\033[?7h\033[?25h\033[?1049l")
 			if before != nil {
 				unix.IoctlSetTermios(stdin, setTermios, before)
 			}
@@ -131,7 +145,7 @@ func (s *Screen) loop() {
 
 	var prev []string
 	var pending []byte
-	oldW, oldH, listen := 0, 0, before != nil
+	oldW, oldH, listen, mouse := 0, 0, before != nil, false
 	tick, asked, next := 0, -1, time.Now().Add(frameTime)
 	for {
 		// Time alone moves the animation: input must neither stop it nor speed it up.
@@ -161,11 +175,16 @@ func (s *Screen) loop() {
 			break
 		}
 		lines := s.page.lines(max(w, 20), h, tick) // narrower than 20, the terminal cuts it off
+		lines = lines[:min(len(lines), h)]
+		s.zones = findZones(lines)
 		base := "\033[0;" + baseColour + "m"
 		alerts := strings.Join(s.alerts, "")
 		s.alerts = nil
 		s.mu.Unlock()
-		lines = lines[:min(len(lines), h)]
+		if on := s.config.Set.Mouse; on != mouse {
+			mouse = on
+			out.WriteString(map[bool]string{true: "\033[?1002h\033[?1006h", false: "\033[?1002l\033[?1006l"}[on])
+		}
 		for i := range lines {
 			lines[i] = base + strings.ReplaceAll(lines[i], "\033[0m", base)
 			if i >= len(prev) || prev[i] != lines[i] {
