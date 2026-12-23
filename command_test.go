@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -27,12 +29,19 @@ type running struct {
 	done chan bool
 }
 
+// script writes a program. No other test may start one meanwhile: it would hold the file open, and Linux then refuses to run it.
+func script(at, text string) {
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+	write(at, text)
+	os.Chmod(at, 0o755)
+}
+
 func newTool(t *testing.T) *tool {
 	t.Parallel()
 	x := &tool{T: t, tmp: t.TempDir()}
 	self, _ := os.Executable()
-	write(filepath.Join(x.tmp, "tldp"), "#!/bin/sh\nTLDP_RUN=1 exec "+quote(self)+` "$@"`+"\n")
-	os.Chmod(filepath.Join(x.tmp, "tldp"), 0o755)
+	script(filepath.Join(x.tmp, "tldp"), "#!/bin/sh\nTLDP_RUN=1 exec "+quote(self)+` "$@"`+"\n")
 	x.set("PATH", x.tmp+":"+os.Getenv("PATH"))
 	x.set("TLDP_HOME", filepath.Join(x.tmp, "root"))
 	x.run("init", "p", "Title")
@@ -129,8 +138,7 @@ func TestReplacingACheckIsNotAChange(t *testing.T) {
 
 func TestPRReportsOnlyThePartThatMoved(t *testing.T) {
 	x := newTool(t)
-	write(filepath.Join(x.tmp, "gh"), fmt.Sprintf("#!/bin/sh\n[ \"$PWD\" = / ] || exit 1\necho x >> %s/calls\ncat %s/value\n", x.tmp, x.tmp))
-	os.Chmod(filepath.Join(x.tmp, "gh"), 0o755)
+	script(filepath.Join(x.tmp, "gh"), fmt.Sprintf("#!/bin/sh\n[ \"$PWD\" = / ] || exit 1\necho x >> %s/calls\ncat %s/value\n", x.tmp, x.tmp))
 	reply := func(pr string) string { return `{"data":{"repository":{"pullRequest":` + pr + `}}}` }
 	x.value(reply(pull("", [4]string{"unit", "", "1", "IN_PROGRESS"})))
 	x.run("pr", "p", "https://github.com/acme/api/pull/7/files")
@@ -300,8 +308,7 @@ func TestEditorCommentsWakeTheAgent(t *testing.T) {
 	gitDo(t, repo, "commit", "-qam", "y")
 	write(filepath.Join(repo, "new.py"), "hello\n")
 	editor := filepath.Join(x.tmp, "my editor")
-	write(editor, "#!/bin/sh\nawk '{print} /^[+]c$/{print \">> name it\"} /^[+]hello$/{print \">> why?\"}' \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"\n")
-	os.Chmod(editor, 0o755)
+	script(editor, "#!/bin/sh\nawk '{print} /^[+]c$/{print \">> name it\"} /^[+]hello$/{print \">> why?\"}' \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"\n")
 	write(filepath.Join(x.tmp, "init.lua"), "tldp.set{ review = 'editor' }")
 	x.set("VISUAL", quote(editor))
 	x.set("TLDP_CONFIG", filepath.Join(x.tmp, "init.lua"))
@@ -326,7 +333,17 @@ func newTmux(t *testing.T) *tmuxTest {
 	x := &tmuxTest{tool: newTool(t)}
 	dir, _ := os.MkdirTemp("/tmp", "pp") // a socket's path must be short
 	x.sock = filepath.Join(dir, "s")
-	t.Cleanup(func() { x.tmux("kill-server"); os.RemoveAll(dir) })
+	t.Cleanup(func() {
+		pids := strings.Fields(x.tmux("list-panes", "-a", "-F", "#{pane_pid}"))
+		x.tmux("kill-server")
+		for _, p := range pids { // still running, they would write into the folder being removed
+			pid, _ := strconv.Atoi(p)
+			for end := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil && time.Now().Before(end); {
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
+		os.RemoveAll(dir)
+	})
 	x.tmux("-f", "/dev/null", "new-session", "-d", "-x", "160", "-y", "30", "cat")
 	x.agent = x.tmux("display-message", "-p", "#{pane_id}")
 	x.set("TMUX", x.sock+",1,0")
@@ -424,10 +441,14 @@ func TestTmuxReviewWakesTheAgent(t *testing.T) {
 	x.until("listening", func() bool { return listening(x.d) })
 	pane := x.tmux("new-window", "-dP", "-F", "#{pane_id}", "env", "TLDP_HOME="+filepath.Join(x.tmp, "root"), "TLDP_CONFIG=/none", filepath.Join(x.tmp, "tldp"), "review", "p")
 	x.shows(pane, "0/2 files reviewed")
-	x.tmux("send-keys", "-t", pane, "/", "+", "c", "Enter")
+	x.tmux("send-keys", "-t", pane, "/", "+", "c") // each step on its own: keys that arrive together are a paste
+	x.shows(pane, "enter find")
+	x.tmux("send-keys", "-t", pane, "Enter")
+	x.shows(pane, "v select")
 	x.tmux("send-keys", "-t", pane, "-l", "c")
 	x.shows(pane, "comment on f é.py:2")
 	x.tmux("send-keys", "-t", pane, "-l", "name it")
+	x.shows(pane, "name it")
 	x.tmux("send-keys", "-t", pane, "Enter")
 	x.shows(pane, "1 comment")
 	x.tmux("send-keys", "-t", pane, "s")
@@ -442,7 +463,8 @@ func TestTmuxReviewWakesTheAgent(t *testing.T) {
 
 func TestTmuxThePaneLeavesTheTerminalAsItWas(t *testing.T) {
 	x := newTmux(t)
-	pane := x.tmux("new-window", "-dP", "-F", "#{pane_id}", "env", "TLDP_HOME="+filepath.Join(x.tmp, "root"), "sh")
+	pane := x.tmux("new-window", "-dP", "-F", "#{pane_id}", "env", "TLDP_HOME="+filepath.Join(x.tmp, "root"), "PS1=ready> ", "sh")
+	x.shows(pane, "ready>")
 	line := func(s string) { x.tmux("send-keys", "-t", pane, s, "Enter") }
 	for _, end := range []string{"q", "C-c"} {
 		line("echo before-" + end[:1] + "; stty -a | grep -o '[-]*icanon'; " + quote(filepath.Join(x.tmp, "tldp")) + " render p; stty -a | grep -o '[-]*icanon'; echo after-" + end[:1])
@@ -496,6 +518,7 @@ func TestTmuxReviewOpensInThePane(t *testing.T) {
 	x.tmux("send-keys", "-t", pane, "a")
 	x.shows(pane, "the whole change")
 	x.tmux("send-keys", "-t", pane, "-l", "good")
+	x.shows(pane, "good")
 	x.tmux("send-keys", "-t", pane, "Enter")
 	x.shows(pane, "1 comment")
 	x.tmux("send-keys", "-t", pane, "s")
