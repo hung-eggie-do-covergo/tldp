@@ -333,20 +333,27 @@ func (p *Place) agent(last *Who) *Who {
 
 // poke types into the agent's terminal, for an agent that isn't running wait. Returns what to tell the human.
 var poke = func(p *Place, state, name string) string {
-	text := fmt.Sprintf("New note for you: run `tldp wait %s` to read it.", name)
+	said, ok := typeIn(p, state, fmt.Sprintf("New note for you: run `tldp wait %s` to read it.", name))
+	if ok && said == "" {
+		return "poked"
+	}
+	return said
+}
+
+// typeIn enters text in the agent's terminal as if the human typed it. said is what they should know, if anything.
+var typeIn = func(p *Place, state, text string) (said string, ok bool) {
 	// Enter could approve an open question, and a shell would run the text as a command.
 	if state == "gone" {
-		return "the agent is gone, the note stays in the inbox"
+		return "the agent is gone", false
 	}
 	if state == "blocked" {
-		return "the agent is asking you something, answer that first (g)"
+		return "the agent is asking you something, answer that first (g)", false
 	}
 	var out string
-	var ok bool
 	switch p.Mux {
 	case "tmux": // can't see an open question here, so the human presses Enter
 		if out, ok = p.tell("send-keys", "-t", p.Pane, "-l", text); ok {
-			return "typed into the agent's terminal, press Enter there (g)"
+			return "typed into the agent's terminal, press Enter there (g)", true
 		}
 	case "herdr":
 		out, ok = p.tell("agent", "prompt", p.Pane, text)
@@ -356,9 +363,9 @@ var poke = func(p *Place, state, name string) string {
 		}
 	}
 	if ok {
-		return "poked"
+		return "", true
 	}
-	return out
+	return out, false
 }
 
 var threadCount = regexp.MustCompile(`(\d+) open thread`)

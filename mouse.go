@@ -136,7 +136,7 @@ func (s *Screen) hover(lines []string) {
 			continue
 		}
 		for _, same := range s.zones { // a row can take several lines
-			if same == z || same.Does == z.Does && strings.HasPrefix(z.Does, "row:") {
+			if same == z || same.Does == z.Does && (strings.HasPrefix(z.Does, "row:") || strings.HasPrefix(z.Does, "step:")) {
 				lines[same.Row] = tint(lines[same.Row], same.From, same.To)
 			}
 		}
@@ -212,7 +212,7 @@ func canPress(key string) bool {
 }
 
 func (p *Pane) pointed(e Mouse) {
-	row, tab := e.number("row"), e.number("tab")
+	row, tab, step := e.number("row"), e.number("tab"), e.number("step")
 	action, does := strings.CutPrefix(e.Does, "do:")
 	switch {
 	case p.mode == "panel" || p.mode == "theme":
@@ -237,9 +237,16 @@ func (p *Pane) pointed(e Mouse) {
 		p.view.Scroll = max(0, min(p.view.Scroll+e.By, p.view.Most))
 	case e.Kind != "click" || p.mode != "":
 	case tab >= 0 && tab < len(p.view.Tabs):
-		p.view.Tab, p.view.Scroll = p.view.Tabs[tab], 0
+		p.view.Tab, p.view.Scroll, p.step = p.view.Tabs[tab], 0, nil
 	case does:
 		p.do(action, nil)
+	case step >= 0:
+		again := p.step != nil && p.step.At == step
+		if p.step = stepAt(p.status, step); again || e.X < 2 { // the box itself, or a second click
+			p.ask("tick")
+		}
+	default:
+		p.step = nil
 	}
 }
 

@@ -31,10 +31,13 @@ Hence the name: too long; didn't poke.
 - **An agent that wakes itself** when CI, a PR or any command you watch changes.
 - **A poke for you** when it needs an answer, or your PR has news.
 - **Everything at a glance:** steps, PRs, checks and scheduled tasks.
+- **A checklist you can answer:** untick a step to have it checked again, add one, or approve one.
 - **Notes** to the agent, from you or from another agent.
 - **Code review** in the terminal. Your comments go straight to the agent.
 
 ![Choosing a worktree, commenting on a line and on a selection, viewing side by side, marking files reviewed and sending. The agent wakes, fixes both, and the second review opens only the file that changed.](docs/review.gif)
+
+![Unticking a step with a reason, and the agent finds the bug. Adding a step after another. Approving the step that waits for you, which types your yes into the agent's terminal.](docs/steps.gif)
 
 ## Install
 
@@ -69,6 +72,7 @@ In Claude Code, type `! tldp`, or ask the agent to open a pane. Then, in the pan
 | `n` | write the agent a note |
 | `r` | review its changes |
 | `g` | go to the agent |
+| `↑` `↓` | choose a step, then tick, untick, approve, comment or add one |
 | `←` `→` | switch tabs |
 | `space` | menu with everything else |
 

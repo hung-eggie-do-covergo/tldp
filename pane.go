@@ -26,7 +26,8 @@ type Pane struct {
 	heard     bool
 	blind     bool // checks can change without the agent hearing of it
 	status    []string
-	mode      string // "", note, panel or theme
+	step      *Step  // the one the human is on
+	mode      string // "", note, panel, theme, or what is said about the step
 	text      string
 	pick      int
 	seq       []string // keys of a half-typed sequence
@@ -179,23 +180,30 @@ func (p *Pane) do(action string, args map[string]any) {
 	}
 	move, isTab := tabKeys[action]
 	scroll, isScroll := scrolls[action]
+	about, isStep := stepKeys[action]
 	switch {
 	case number > 0:
-		about := map[string]any{"name": p.name, "dir": p.d, "cwd": "", "agent": "", "state": "", "listening": p.heard}
+		facts := map[string]any{"name": p.name, "dir": p.d, "cwd": "", "agent": "", "state": "", "listening": p.heard}
 		if at != nil {
-			about["cwd"] = at.Cwd
+			facts["cwd"] = at.Cwd
 		}
 		if p.who != nil {
-			about["agent"], about["state"] = p.who.Name, p.who.State
+			facts["agent"], facts["state"] = p.who.Name, p.who.State
 		}
 		config := p.config
-		go guard(func() { p.callLua(config, number, about, args) })
+		go guard(func() { p.callLua(config, number, facts, args) })
 	case action == "note":
 		if text := arg(args, "text"); text != "" {
 			p.send(text)
 		} else {
 			p.enter("note")
 		}
+	case isStep:
+		p.ask(about)
+	case action == "next_step":
+		p.choose(1)
+	case action == "previous_step":
+		p.choose(-1)
 	case action == "panel":
 		p.enter("panel")
 	case action == "refresh":
@@ -211,7 +219,7 @@ func (p *Pane) do(action string, args map[string]any) {
 			move = (index(p.view.Tabs, p.view.Tab) + move + len(p.view.Tabs)) % len(p.view.Tabs)
 		}
 		if move < len(p.view.Tabs) {
-			p.view.Tab, p.view.Scroll = p.view.Tabs[move], 0
+			p.view.Tab, p.view.Scroll, p.step = p.view.Tabs[move], 0, nil
 		}
 	case isScroll:
 		p.view.Scroll = max(0, min(p.view.Scroll+scroll, p.view.Most))
@@ -337,6 +345,10 @@ func (p *Pane) press(key string) {
 		p.seq = nil
 		return
 	}
+	if key == "esc" && p.step != nil {
+		p.step = nil
+		return
+	}
 	seq := append(append([]string{}, p.seq...), key)
 	p.seq = nil
 	if b := p.config.binding(seq); b != nil {
@@ -353,7 +365,7 @@ func (p *Pane) press(key string) {
 
 func (p *Pane) write(k Key, pasted bool) {
 	var found []Row
-	if p.mode != "note" {
+	if !p.typing() {
 		found = p.choices()
 	}
 	at := min(p.pick, len(found)-1)
@@ -371,7 +383,8 @@ func (p *Pane) write(k Key, pasted bool) {
 		p.text += " " // a line break inside a paste must not send
 	case k.Name == "enter":
 		mode, text := p.mode, p.text
-		if mode != "note" && len(found) == 0 {
+		typing := p.typing()
+		if !typing && len(found) == 0 {
 			return
 		}
 		p.enter("")
@@ -379,6 +392,8 @@ func (p *Pane) write(k Key, pasted bool) {
 			if strings.TrimSpace(text) != "" {
 				p.send(text)
 			}
+		} else if typing {
+			p.tell(mode, text)
 		} else if row := found[at]; row.Off != "" {
 			p.say(row.Off, 6)
 		} else {
@@ -438,7 +453,7 @@ func (p *Pane) choices() (found []Row) {
 		}
 	} else {
 		for _, a := range p.config.Actions {
-			if a.Name != "panel" {
+			if a.Name != "panel" && (a.Group != "Step" || p.step != nil) {
 				rows = append(rows, Row{a.Group, a.Title, p.config.keyOf(a.Name), a.Name, nil, a.Detail, p.unavailable(a.Name)})
 			}
 		}
@@ -449,7 +464,7 @@ func (p *Pane) choices() (found []Row) {
 				rows = append(rows, Row{Group: "Pull requests", Title: "Open " + e.Label, Action: "open", Args: map[string]any{"url": url}, Detail: e.Extra})
 			}
 		}
-		groups := []string{"Agent", "Pull requests", "Yours", "Pane"}
+		groups := []string{"Step", "Agent", "Pull requests", "Yours", "Pane"}
 		sort.SliceStable(rows, func(i, j int) bool { return index(groups, rows[i].Group) < index(groups, rows[j].Group) })
 	}
 	words := strings.Fields(strings.ToLower(p.text))
@@ -480,6 +495,9 @@ func (p *Pane) footer(n, height int) (lines []string) {
 		}
 		return append(inputBox("note to "+to, p.text, n, min(5, max(1, height-4))), bar([]Hint{{"enter", "send"}, {"esc", "cancel"}}, nil, n))
 	}
+	if p.typing() {
+		return p.stepBox(n, min(5, max(1, height-4)))
+	}
 	if p.mode != "" {
 		does := "run"
 		if p.mode == "theme" {
@@ -509,14 +527,20 @@ func (p *Pane) footer(n, height int) (lines []string) {
 			shown = append(shown, Hint{key, x[1]})
 		}
 	}
+	if len(p.view.Steps) > 0 {
+		shown = append(shown, Hint{"↑↓", "steps"})
+	}
 	if len(p.view.Tabs) > 0 {
 		shown = append(shown, Hint{"←→", "tabs"})
 	}
-	if p.view.Most > 0 {
+	if p.view.Most > 0 && len(p.view.Steps) == 0 {
 		shown = append(shown, Hint{"↑↓", "scroll"})
 	}
 	if key := p.config.keyOf("panel"); key != "" {
 		menu = append(menu, Hint{key, "menu"})
+	}
+	if s := p.step; s != nil {
+		shown, menu = p.stepHints(s), []Hint{{"esc", "back"}}
 	}
 	said := []string{}
 	for i, l := range fold(p.said, max(10, n)) {
@@ -618,8 +642,15 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 
 // draw gives everything on screen, as exactly height lines.
 func (p *Pane) draw(status []string, n, height, tick int) []string {
+	p.status, p.view.Step = status, -1
+	if s := p.chosen(); s != nil {
+		p.view.Step = s.At
+	} else if p.typing() && p.mode != "note" {
+		p.enter("")
+		p.say("the agent just changed that step, look again", 6)
+	}
 	foot := p.footer(n, height)
-	lines := Frame{p.name, p.d, status, p.live, p.busy, n, height, now(), tick, p.who, p.heard, p.blind, foot, &p.view, p.jobs}.draw()
+	lines := Frame{p.name, p.d, numbered(status), p.live, p.busy, n, height, now(), tick, p.who, p.heard, p.blind, foot, &p.view, p.jobs}.draw()
 	if p.mode == "panel" || p.mode == "theme" {
 		space := height - len(foot)
 		box, wide := p.menu(n, space)
@@ -641,15 +672,21 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	return lines
 }
 
+func (p *Pane) reread() {
+	if text := read(filepath.Join(p.d, "STATUS.md")); text != "" {
+		p.status = splitLines(text)
+		for i, l := range p.status {
+			p.status[i] = clean(l)
+		}
+	}
+}
+
 func (p *Pane) lines(n, height, tick int) []string {
 	if tick%5 == 0 {
 		if !exists(p.d) {
 			p.say("This pane's folder was removed. Press "+or(p.config.keyOf("quit"), "ctrl+c")+" to close it.", 5)
-		} else if text := read(filepath.Join(p.d, "STATUS.md")); text != "" {
-			p.status = splitLines(text)
-			for i, l := range p.status {
-				p.status[i] = clean(l)
-			}
+		} else {
+			p.reread()
 		}
 		p.heard, p.blind = listening(p.d), false
 		for _, e := range p.live {

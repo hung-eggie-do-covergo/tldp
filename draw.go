@@ -477,7 +477,7 @@ func forYou(status []string) (n int) {
 
 // nowLines answers three questions: what waits on the human, what is broken, and what is being done or comes next.
 func nowLines(parts []Section, live []*Entry, n int, known map[string]string, spin string) (body []string) {
-	groups := [4][]string{}
+	groups, touch := [4][]string{}, func(rows []string) []string { return rows }
 	add := func(group int, icon, text, where, style string) {
 		if size(text)+size(where)+5 <= n && where != "" {
 			text += "  "
@@ -486,11 +486,12 @@ func nowLines(parts []Section, live []*Entry, n int, known map[string]string, sp
 		}
 		rows := hung(icon, text, n-size(where), known, style)
 		rows[0] += paint(where, "dim")
-		groups[group] = append(groups[group], rows...)
+		groups[group] = append(groups[group], touch(rows)...)
 	}
 	for _, s := range parts {
 		next := false
 		for _, l := range s.Lines {
+			l, touch = touchable(l)
 			at := stepRow.FindStringSubmatchIndex(l)
 			mark, text := byte(0), strings.TrimPrefix(strings.TrimSpace(l), "- ")
 			if at != nil {
@@ -597,6 +598,7 @@ func or(a, b string) string {
 func steps(status []string, n int, known map[string]string, spin string, done bool) (body []string) {
 	background := true // prose above the first heading, and sections that hold no steps
 	for i, l := range status {
+		l, touch := touchable(l)
 		at := stepRow.FindStringSubmatchIndex(l)
 		if strings.HasPrefix(l, "# ") || at != nil && l[at[2]] == 'x' && !done {
 			continue
@@ -614,7 +616,7 @@ func steps(status []string, n int, known map[string]string, spin string, done bo
 			if yours && l[at[2]] != 'x' {
 				icon, style = paint("●", "warn"), "warn"
 			}
-			body = append(body, hung(icon, strings.TrimLeft(l[at[1]:], " "), n, known, style)...)
+			body = append(body, touch(hung(icon, strings.TrimLeft(l[at[1]:], " "), n, known, style))...)
 		case strings.HasPrefix(l, "#"):
 			name, rest := strings.TrimLeft(l, "# "), status[i+1:]
 			for k, x := range rest {
@@ -627,7 +629,7 @@ func steps(status []string, n int, known map[string]string, spin string, done bo
 			background = all == 0 && !strings.HasPrefix(strings.ToLower(name), "wait")
 			body = append(body, heading(name, ticked, all, n, known))
 		case yours:
-			body = append(body, hung(paint("●", "warn"), strings.TrimPrefix(strings.TrimLeft(l, " "), "- "), n, known, "warn")...)
+			body = append(body, touch(hung(paint("●", "warn"), strings.TrimPrefix(strings.TrimLeft(l, " "), "- "), n, known, "warn"))...)
 		default:
 			style, hang := "", len(l)-len(strings.TrimLeft(l, " "))
 			if background {
@@ -706,7 +708,10 @@ type View struct {
 	Tabs         []string
 	Tab          string
 	Scroll, Most int
-	All          bool // show finished steps
+	All          bool  // show finished steps
+	Step         int   // the chosen line of STATUS.md, or -1
+	Follow       bool  // scroll to it
+	Steps, Rows  []int // what can be chosen, and the row each starts on
 }
 
 type Frame struct {
@@ -882,6 +887,25 @@ func (f Frame) draw() []string {
 		body = append(top[:len(top):len(top)], zone("do:done", paint(icons["good"], "good")+" "+paint(fmt.Sprintf("%d done", done), "dim")))
 		body = append(body, steps(status, n, known, spin, false)...)
 	}
+	view.Steps, view.Rows = nil, nil
+	end := 0
+	for i, l := range body {
+		k := stepOf(l)
+		if k < 0 {
+			continue
+		}
+		if len(view.Steps) == 0 || view.Steps[len(view.Steps)-1] != k {
+			view.Steps, view.Rows = append(view.Steps, k), append(view.Rows, i)
+		}
+		if k == view.Step {
+			end = i
+			body[i] = tint(l+spaces(n-size(clean(l))), 0, n)
+		}
+	}
+	if start := indexInt(view.Steps, view.Step); view.Follow && start >= 0 {
+		view.Scroll = max(min(view.Scroll, view.Rows[start]), end-room+2)
+	}
+	view.Follow = false
 	view.Most = 0
 	if len(body) > room && room > 1 {
 		view.Most = len(body) - room + 1
@@ -952,4 +976,13 @@ func inputBox(title, text string, n, rows int) []string {
 	}
 	box[len(box)-1] += paint("▏", "accent")
 	return box
+}
+
+func indexInt(list []int, x int) int {
+	for i, y := range list {
+		if x == y {
+			return i
+		}
+	}
+	return -1
 }

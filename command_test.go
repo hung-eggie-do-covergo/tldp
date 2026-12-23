@@ -417,6 +417,23 @@ func TestTmuxTabPokeAndAgentGone(t *testing.T) {
 	x.shows(view, "agent gone")
 }
 
+func TestTmuxApprovingAStep(t *testing.T) {
+	x := newTmux(t)
+	x.run("open", "p")
+	view := x.view("p")
+	write(filepath.Join(x.d, "STATUS.md"), "# T\n- [ ] ship it (you)\n")
+	x.shows(view, "cat · ")
+	x.shows(view, "1 for you")
+	x.tmux("send-keys", "-t", view, "Down")
+	x.shows(view, "y approve")
+	x.tmux("send-keys", "-t", view, "y")
+	x.shows(view, `approve "ship it"`)
+	x.tmux("send-keys", "-t", view, "Enter")
+	x.shows(view, "press Enter there")
+	has(t, x.tmux("capture-pane", "-p", "-J", "-t", x.agent), `I approve "ship it"`)
+	equal(t, read(filepath.Join(x.d, "STATUS.md")), "# T\n- [ ] ship it (approved)\n")
+}
+
 func TestTmuxPlainCommand(t *testing.T) {
 	x := newTmux(t)
 	project := filepath.Join(x.tmp, "my project")

@@ -135,6 +135,11 @@ func parseKeys(spec string, prefix []string) ([]string, error) {
 type Action struct{ Name, Group, Title, Detail string }
 
 var actions = []Action{
+	{"step_tick", "Step", "Tick or untick", "Tick: it's done already. Untick: the agent checks it again."},
+	{"step_approve", "Step", "Approve", "Tells the agent, in its own terminal, to go ahead with this."},
+	{"step_after", "Step", "Add a step after", "Goes into the list, and the agent hears there is more to do."},
+	{"step_before", "Step", "Add a step before", "Goes into the list, and the agent hears what has to come first."},
+	{"step_comment", "Step", "Comment", "A note to the agent about this step."},
 	{"note", "Agent", "Write a note", "Goes to the agent's inbox and wakes it if it is listening."},
 	{"review", "Agent", "Review the changes", "Comment on the agent's diff, line by line. Sending your comments wakes it."},
 	{"go", "Agent", "Go to the agent", "Switches to the terminal the agent runs in."},
@@ -148,7 +153,8 @@ var actions = []Action{
 }
 
 var defaultKeys = [][2]string{{"n", "note"}, {"g", "go"}, {"p", "poke"}, {"r", "review"}, {"space", "panel"}, {":", "panel"}, {"?", "panel"}, {"t", "theme"}, {"R", "reload"}, {"q", "quit"}, {"d", "done"},
-	{"down", "down"}, {"up", "up"}, {"j", "down"}, {"k", "up"}, {"pagedown", "page_down"}, {"pageup", "page_up"}, {"home", "top"}, {"end", "bottom"},
+	{"x", "step_tick"}, {"enter", "step_tick"}, {"y", "step_approve"}, {"a", "step_after"}, {"b", "step_before"}, {"c", "step_comment"},
+	{"down", "next_step"}, {"up", "previous_step"}, {"j", "next_step"}, {"k", "previous_step"}, {"pagedown", "page_down"}, {"pageup", "page_up"}, {"home", "top"}, {"end", "bottom"},
 	{"right", "next_tab"}, {"left", "previous_tab"}, {"tab", "next_tab"}, {"shift+tab", "previous_tab"},
 	{"1", "tab_1"}, {"2", "tab_2"}, {"3", "tab_3"}, {"4", "tab_4"}, {"5", "tab_5"}, {"6", "tab_6"}, {"7", "tab_7"}, {"8", "tab_8"}, {"9", "tab_9"}}
 
@@ -156,7 +162,7 @@ var defaultKeys = [][2]string{{"n", "note"}, {"g", "go"}, {"p", "poke"}, {"r", "
 var (
 	scrolls = map[string]int{"down": 1, "up": -1, "page_down": 10, "page_up": -10, "top": -9999, "bottom": 9999}
 	tabKeys = map[string]int{"next_tab": 1, "previous_tab": -1, "tab_1": 0, "tab_2": 1, "tab_3": 2, "tab_4": 3, "tab_5": 4, "tab_6": 5, "tab_7": 6, "tab_8": 7, "tab_9": 8}
-	moves   = []string{"down", "up", "page_down", "page_up", "top", "bottom", "next_tab", "previous_tab", "tab_1", "tab_2", "tab_3", "tab_4", "tab_5", "tab_6", "tab_7", "tab_8", "tab_9"}
+	moves   = []string{"next_step", "previous_step", "down", "up", "page_down", "page_up", "top", "bottom", "next_tab", "previous_tab", "tab_1", "tab_2", "tab_3", "tab_4", "tab_5", "tab_6", "tab_7", "tab_8", "tab_9"}
 )
 
 // moveTitle describes a move, or gives "".
@@ -165,7 +171,7 @@ func moveTitle(name string) string {
 	if _, ok := scrolls[name]; ok {
 		return "Scroll: " + words
 	}
-	if _, ok := tabKeys[name]; ok {
+	if _, ok := tabKeys[name]; ok || strings.HasSuffix(name, "_step") {
 		return strings.ToUpper(words[:1]) + words[1:]
 	}
 	return ""

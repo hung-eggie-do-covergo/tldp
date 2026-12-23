@@ -219,7 +219,7 @@ func TestHoverShowsWhatAClickWouldHit(t *testing.T) {
 	equal(t, strings.TrimSpace(tinted("Waiting on")), "Waiting on")
 	equal(t, p.view.Tab, "All") // hovering does nothing else
 	equal(t, tinted("n note"), "n note")
-	equal(t, tinted("say yes"), "")
+	equal(t, strings.TrimSpace(tinted("say yes")), "● you: say yes (you)")
 	tinted("n note")
 	p.input("\x1b[O") // focus left
 	equal(t, p.pointer.X, 0)

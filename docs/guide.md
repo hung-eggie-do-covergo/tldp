@@ -1,6 +1,6 @@
 # tl;dp guide
 
-[How waking works](#how-waking-works) · [Tabs](#tabs) · [Review](#review) · [Configuration](#configuration) ·
+[How waking works](#how-waking-works) · [Tabs](#tabs) · [Steps](#steps) · [Review](#review) · [Configuration](#configuration) ·
 [Terminals](#terminals) · [Safety](#safety) · [Tests](#tests)
 
 `tldp --help` lists every command.
@@ -30,9 +30,26 @@ An agent restarted in a new terminal links itself the next time it runs either c
 - **Scheduled** comes from Claude Code's own record, so the agent does nothing for it. It warns you if the session has
   exited, because then the task won't run.
 
+## Steps
+
+Choose a step with up and down, or click it. Each key opens a line where you can say more, `Enter` sends, `Esc` cancels.
+
+| Key | | The agent is told |
+| --- | --- | --- |
+| `x` | untick | you doubt it: check the real result again, fix it, and say what it found |
+| `x` | tick | it's done already, by you or elsewhere: don't redo it |
+| `x` | done, on a step marked `(you)` | you did your part: carry on |
+| `y` | approve | go ahead with this and nothing more |
+| `a` `b` | add a step after or before | there is more to do, and where it belongs |
+| `c` | comment | what you typed, and which step it is about |
+
+`STATUS.md` changes at once, and the agent gets a note. An approval is different: it is typed into the agent's own terminal,
+because any program can write a note, so agents don't take one as a yes. In tmux you press Enter there yourself. It isn't sent
+while the agent is asking you something else.
+
 ## Mouse
 
-What you can click lights up under the pointer. Tabs, PRs, links, menu rows and the keys at the bottom can be clicked, and the wheel scrolls. In a review, click a line to go to it and again to comment, drag to select lines, and click a file name to fold it.
+What you can click lights up under the pointer. Steps, tabs, PRs, links, menu rows and the keys at the bottom can be clicked, and the wheel scrolls. In a review, click a line to go to it and again to comment, drag to select lines, and click a file name to fold it.
 
 To select text to copy, hold Shift while dragging (Option in some Mac terminals), or set `mouse = false`.
 

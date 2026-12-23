@@ -71,7 +71,7 @@ func TestALongStatusScrolls(t *testing.T) {
 		status = append(status, fmt.Sprintf("[ ] step %d", i))
 	}
 	draw := func() string { p.see(t, 40, 16, status...); return p.see(t, 40, 16, status...) } // the hint appears one frame later
-	has(t, draw(), "1 done", "↑↓ scroll")
+	has(t, draw(), "1 done", "↑↓ steps")
 	matches(t, draw(), `↓ \d+ more`)
 	seen := draw()
 	for i := 0; i < 60; i++ {
@@ -79,12 +79,12 @@ func TestALongStatusScrolls(t *testing.T) {
 		seen += draw()
 	}
 	for i := 0; i < 40; i++ {
-		has(t, seen, fmt.Sprintf("step %d\n", i))
+		matches(t, seen, fmt.Sprintf("step %d *\n", i))
 	}
 	hasNot(t, draw(), "more")
 	matches(t, draw(), `↑ \d+ above`)
-	p.input("k")
-	has(t, draw(), "↓ 1 more")
+	p.input("\x1b[5~")
+	has(t, draw(), "↓ 10 more")
 	p.keys("\x1b[H", "d")
 	has(t, draw(), "✓ first")
 }

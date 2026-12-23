@@ -425,7 +425,8 @@ func TestMain(m *testing.M) {
 		os.Unsetenv(k)
 	}
 	os.Setenv("TLDP_CONFIG", "/none")
-	zoom = func(*Place) bool { return true }                                     // never the real terminal
+	zoom = func(*Place) bool { return true } // never the real terminal
+	typeIn = func(*Place, string, string) (string, bool) { return "", true }
 	browse = func(url string) error { opened = append(opened, url); return nil } // never the real browser
 	os.Exit(m.Run())
 }
