@@ -14,11 +14,17 @@ finishes, a PR gets reviewed or you leave a note.
 
 ## Why
 
-Coding agents write faster than people can read. The one line that needs you is buried in a wall of text, so you
-[stop reading](https://arxiv.org/abs/2603.14225), and [longer answers only feel more
-convincing](https://arxiv.org/abs/2401.13835).
+Ever had your agent come at you with a wall of text, and all you could think was "tl;dr"?
 
-tl;dp shows what is done, what is running and what needs you. The rest stays out of your way.
+You asked for one small change. You got a plan, a play-by-play, a summary and a summary of the summary. Somewhere in there
+was a question for you. You scrolled past it, and the agent sat waiting while you got a coffee.
+
+It's not just you. People working with coding agents [tune out as the task goes on](https://arxiv.org/abs/2603.14225), and
+[longer answers only feel more convincing](https://arxiv.org/abs/2401.13835).
+
+So tl;dp shows what is done, what is running and what needs you, and gives you a poke when it's your turn.
+
+Hence the name: too long; didn't poke.
 
 ## What you get
 
