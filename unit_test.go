@@ -416,6 +416,9 @@ func TestPathsInACommand(t *testing.T) {
 var opened []string
 
 func TestMain(m *testing.M) {
+	if os.Getenv("TLDP_PROMPT") != "" {
+		fakePrompt()
+	}
 	if os.Getenv("TLDP_RUN") != "" { // the command tests run this same file as the tool, with fast polling
 		every, tick = 50*time.Millisecond, 50*time.Millisecond
 		main()
@@ -426,6 +429,8 @@ func TestMain(m *testing.M) {
 	}
 	os.Setenv("TLDP_CONFIG", "/none")
 	zoom = func(*Place) bool { return true } // never the real terminal
+	asks = func(*Place) *Ask { return nil }
+	press = func(*Place, string) bool { return false }
 	typeIn = func(*Place, string, string) (string, bool) { return "", true }
 	browse = func(url string) error { opened = append(opened, url); return nil } // never the real browser
 	os.Exit(m.Run())

@@ -727,7 +727,8 @@ type Frame struct {
 	Footer        []string
 	View          *View
 	Jobs          []Job
-	Doing         string // what the agent works on without having marked a step
+	Doing         string   // what the agent works on without having marked a step
+	Asked         []string // the question the agent waits on
 }
 
 // draw gives one screen as a list of lines.
@@ -870,6 +871,9 @@ func (f Frame) draw() []string {
 	}
 	if view.Tabs != nil {
 		head = append(head, tabBar(tabs, index(view.Tabs, view.Tab), n)...)
+	}
+	if len(f.Asked) > 0 {
+		head = append(append(head, ""), f.Asked...)
 	}
 	status := f.Status
 	if view.Tab == "Now" {

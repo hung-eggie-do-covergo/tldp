@@ -136,7 +136,7 @@ type Action struct{ Name, Group, Title, Detail string }
 
 var actions = []Action{
 	{"step_tick", "Step", "Tick or untick", "Tick: it's done already. Untick: the agent checks it again."},
-	{"step_approve", "Step", "Approve", "Tells the agent, in its own terminal, to go ahead with this."},
+	{"step_approve", "Step", "Approve", "Tells the agent, in its own terminal, to go ahead with this. While it asks you something: answer that."},
 	{"step_after", "Step", "Add a step after", "Goes into the list, and the agent hears there is more to do."},
 	{"step_before", "Step", "Add a step before", "Goes into the list, and the agent hears what has to come first."},
 	{"step_comment", "Step", "Comment", "A note to the agent about this step."},

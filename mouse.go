@@ -184,7 +184,7 @@ func always(does string) bool {
 
 func (p *Pane) clickable(does string) bool {
 	menu := p.mode == "panel" || p.mode == "theme"
-	return always(does) || p.mode == "" || menu && strings.HasPrefix(does, "row:")
+	return always(does) || p.mode == "" || p.mode == "ask" && strings.HasPrefix(does, "ask:") || menu && strings.HasPrefix(does, "row:")
 }
 
 func (p *Picker) clickable(string) bool { return true }
@@ -213,6 +213,7 @@ func canPress(key string) bool {
 
 func (p *Pane) pointed(e Mouse) {
 	row, tab, step := e.number("row"), e.number("tab"), e.number("step")
+	answer := e.number("ask")
 	action, does := strings.CutPrefix(e.Does, "do:")
 	switch {
 	case p.mode == "panel" || p.mode == "theme":
@@ -232,6 +233,14 @@ func (p *Pane) pointed(e Mouse) {
 		default:
 			p.pick = row
 			p.write(Key{Name: "enter"}, false)
+		}
+	case e.Kind == "click" && answer >= 0 && p.asked != nil && !p.typing():
+		again := p.mode == "ask" && p.pick == answer
+		if p.enter("ask"); again {
+			p.pick = answer
+			p.answer()
+		} else {
+			p.pick = answer
 		}
 	case e.Kind == "wheel":
 		p.view.Scroll = max(0, min(p.view.Scroll+e.By, p.view.Most))

@@ -268,6 +268,9 @@ func (p *Place) agent(last *Who) *Who {
 				who.State = "idle"
 			}
 		}
+		if who.State != "working" && parseAsk(screen) != nil {
+			who.State = "blocked"
+		}
 		host, _ := os.Hostname()
 		if parts[3] == "" || parts[3] == host || parts[3] == strings.Split(host, ".")[0] { // an unset title is the host name
 			who.Name = parts[2]

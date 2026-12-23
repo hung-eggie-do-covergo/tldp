@@ -31,6 +31,7 @@ Hence the name: too long; didn't poke.
 - **An agent that wakes itself** when CI, a PR or any command you watch changes.
 - **A poke for you** when it needs an answer, or your PR has news.
 - **Everything at a glance:** steps, PRs, checks and scheduled tasks.
+- **Answer its questions** and permission prompts from the pane.
 - **A checklist you can answer:** untick a step to have it checked again, add one, or approve one.
 - **Notes** to the agent, from you or from another agent.
 - **Code review** in the terminal. Your comments go straight to the agent.

@@ -47,6 +47,11 @@ Choose a step with up and down, or click it. Each key opens a line where you can
 because any program can write a note, so agents don't take one as a yes. In tmux you press Enter there yourself. It isn't sent
 while the agent is asking you something else.
 
+**When the agent asks you something**, such as permission to run a command, the pane shows the question and what it is about.
+Press `y`, choose with the arrows or a number, and `Enter` answers it in the agent's terminal. tl;dp first checks that the
+same question is still there. Answers that need typing take you to the agent instead. In a long one, check the count of
+lines left out: `g` shows them all.
+
 ## Mouse
 
 What you can click lights up under the pointer. Steps, tabs, PRs, links, menu rows and the keys at the bottom can be clicked, and the wheel scrolls. In a review, click a line to go to it and again to comment, drag to select lines, and click a file name to fold it.

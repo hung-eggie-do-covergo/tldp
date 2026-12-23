@@ -38,6 +38,7 @@ type Pane struct {
 	lastAlert map[string]time.Time
 	busySince time.Time
 	jobs      []Job
+	asked     *Ask // what the agent waits for the human to answer
 }
 
 func newPane(name string) *Pane {
@@ -145,17 +146,23 @@ func (p *Pane) watch() {
 	for ; ; time.Sleep(tick) {
 		var who *Who
 		var jobs []Job
+		var asked *Ask
 		p.mu.Lock()
 		old := p.who
 		p.mu.Unlock()
 		if at := agentAt(p.d); at != nil {
 			if at.Mux != "" {
-				who = at.agent(old)
+				if who = at.agent(old); who.State == "blocked" {
+					asked = asks(at)
+				}
 			}
 			jobs = stillPlanned(plan.read(at.Session, time.Now()), who, time.Now())
 		}
 		p.mu.Lock()
-		p.who, p.jobs = who, jobs
+		p.who, p.jobs, p.asked = who, jobs, asked
+		if p.mode == "ask" && asked == nil {
+			p.enter("")
+		}
 		if who != nil {
 			p.agentChanged(old, who)
 		}
@@ -330,7 +337,9 @@ func (p *Pane) enter(mode string) {
 
 func (p *Pane) typed(keys []Key) {
 	for i, k := range keys {
-		if p.mode != "" {
+		if p.mode == "ask" && p.asked != nil {
+			p.askKey(k)
+		} else if p.mode != "" {
 			p.write(k, i < len(keys)-1)
 		} else {
 			p.press(k.Name)
@@ -498,6 +507,9 @@ func (p *Pane) footer(n, height int) (lines []string) {
 	if p.typing() {
 		return p.stepBox(n, min(5, max(1, height-4)))
 	}
+	if p.mode == "ask" {
+		return append(lines, bar([]Hint{{"↑↓", "choose"}, {"enter", "answer"}, {"esc", "back"}}, nil, n))
+	}
 	if p.mode != "" {
 		does := "run"
 		if p.mode == "theme" {
@@ -522,6 +534,9 @@ func (p *Pane) footer(n, height int) (lines []string) {
 	}
 	size, seen := unread(p.d)
 	shown, menu := []Hint{}, []Hint{}
+	if key := p.config.keyOf("step_approve"); key != "" && p.asked != nil {
+		shown = append(shown, Hint{key, "answer"})
+	}
 	for _, x := range [][2]string{{"note", "note"}, {"review", "review"}, {"go", "agent"}, {"poke", "poke"}} {
 		if key := p.config.keyOf(x[0]); key != "" && p.unavailable(x[0]) == "" && (x[0] != "poke" || size > seen) {
 			shown = append(shown, Hint{key, x[1]})
@@ -650,7 +665,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		p.say("the agent just changed that step, look again", 6)
 	}
 	foot := p.footer(n, height)
-	lines := Frame{p.name, p.d, numbered(status), p.live, p.busy, n, height, now(), tick, p.who, p.heard, p.blind, foot, &p.view, p.jobs, p.unlisted()}.draw()
+	lines := Frame{p.name, p.d, numbered(status), p.live, p.busy, n, height, now(), tick, p.who, p.heard, p.blind, foot, &p.view, p.jobs, p.unlisted(), p.askLines(n, height-len(foot)-5)}.draw()
 	if p.mode == "panel" || p.mode == "theme" {
 		space := height - len(foot)
 		box, wide := p.menu(n, space)

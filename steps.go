@@ -245,7 +245,9 @@ func (s *Step) change(d, what, text string) error {
 // stepKeys are the actions on the chosen step, and the mode each one types in.
 var stepKeys = map[string]string{"step_tick": "tick", "step_approve": "approve", "step_after": "after", "step_before": "before", "step_comment": "comment"}
 
-func (p *Pane) typing() bool { return p.mode != "" && p.mode != "panel" && p.mode != "theme" }
+func (p *Pane) typing() bool {
+	return p.mode != "" && p.mode != "panel" && p.mode != "theme" && p.mode != "ask"
+}
 
 // chosen is the step the human is on, as it is now.
 func (p *Pane) chosen() *Step {
@@ -281,6 +283,9 @@ func (p *Pane) choose(by int) {
 func (p *Pane) ask(what string) {
 	s := p.chosen()
 	switch {
+	case what == "approve" && p.asked != nil: // it can't go on before that
+		p.enter("ask")
+		p.pick = p.asked.On
 	case s == nil:
 		p.say("choose a step first, with ↑ ↓ or a click", 6)
 	case what == "approve" && s.done():
@@ -337,7 +342,7 @@ func (p *Pane) stepHints(s *Step) (hints []Hint) {
 	list := [][2]string{{"step_tick", tick}, {"step_after", "add after"}, {"step_before", "add before"}, {"step_comment", "comment"}}
 	if s.Yours && !s.done() {
 		list = append([][2]string{{"step_approve", "approve"}, {"step_tick", "done"}}, list[1:]...)
-	} else if !s.done() {
+	} else if !s.done() && !strings.Contains(s.Line, "(approved)") {
 		list = append(list, [2]string{"step_approve", "approve"})
 	}
 	for _, x := range list {
