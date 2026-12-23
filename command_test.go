@@ -454,6 +454,19 @@ func TestTmuxThePaneLeavesTheTerminalAsItWas(t *testing.T) {
 	}
 }
 
+func TestTmuxKeepsMovingWhenTheTerminalTellsItsColour(t *testing.T) {
+	x := newTmux(t)
+	x.tmux("set", "-g", "window-style", "bg=#1a1b26") // makes tmux answer at once
+	write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] in progress\n")
+	pane := x.tmux("new-window", "-dP", "-F", "#{pane_id}", "env", "TLDP_HOME="+filepath.Join(x.tmp, "root"), filepath.Join(x.tmp, "tldp"), "render", "p")
+	x.shows(pane, "in progress")
+	seen := map[string]bool{}
+	x.until("a moving spinner", func() bool {
+		seen[x.tmux("capture-pane", "-p", "-t", pane)] = true
+		return len(seen) >= 8
+	})
+}
+
 func TestTmuxNotificationTextIsNeverRun(t *testing.T) {
 	x := newTmux(t)
 	mark := filepath.Join(x.tmp, "ran")

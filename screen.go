@@ -132,7 +132,12 @@ func (s *Screen) loop() {
 	var prev []string
 	var pending []byte
 	oldW, oldH, listen := 0, 0, before != nil
-	for tick := 0; ; {
+	tick, asked, next := 0, -1, time.Now().Add(frameTime)
+	for {
+		// Time alone moves the animation: input must neither stop it nor speed it up.
+		if now := time.Now(); !now.Before(next) {
+			tick, next = tick+1, now.Add(frameTime)
+		}
 		select {
 		case <-quit:
 			s.config.stop()
@@ -140,7 +145,8 @@ func (s *Screen) loop() {
 			os.Exit(0)
 		default:
 		}
-		if tick%25 == 0 && before != nil {
+		if tick%25 == 0 && tick != asked && before != nil {
+			asked = tick
 			os.Stdout.WriteString("\033]11;?\033\\")
 		}
 		w, h := terminalSize()
@@ -173,15 +179,13 @@ func (s *Screen) loop() {
 		prev = lines
 
 		if !listen {
-			time.Sleep(frameTime)
-			tick++
+			time.Sleep(time.Until(next))
 			continue
 		}
 		var ready unix.FdSet
 		ready.Set(stdin)
-		wait := unix.NsecToTimeval(frameTime.Nanoseconds())
+		wait := unix.NsecToTimeval(max(0, time.Until(next)).Nanoseconds())
 		if n, err := unix.Select(stdin+1, &ready, nil, nil, &wait); err != nil || n == 0 {
-			tick++
 			continue
 		}
 		buf := make([]byte, 4096)
