@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-var version = "0.2.0"
+var version = "dev" // set by the build
 
 const help = `tl;dp: a status pane an agent keeps beside its terminal, plus an inbox that wakes it.
 

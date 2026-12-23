@@ -38,12 +38,14 @@ Hence the name: too long; didn't poke.
 
 ## Install
 
-On macOS or Linux, with [Go](https://go.dev/dl/) 1.21 or newer:
+On macOS or Linux:
 
 ```bash
-git clone https://github.com/hung-eggie-do-covergo/tldp && cd tldp
-make install
+curl -fsSL https://raw.githubusercontent.com/hung-eggie-do-covergo/tldp/main/install.sh | sh
 ```
+
+Or download it from the [releases](https://github.com/hung-eggie-do-covergo/tldp/releases), or build it with
+[Go](https://go.dev/dl/) 1.21 or newer: clone this repo and run `make install`.
 
 This puts `tldp` in `~/.local/bin`, and teaches Claude Code to use it, if you have that.
 
