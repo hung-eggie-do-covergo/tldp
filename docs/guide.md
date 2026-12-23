@@ -52,6 +52,9 @@ Press `y`, choose with the arrows or a number, and `Enter` answers it in the age
 same question is still there. Answers that need typing take you to the agent instead. In a long one, check the count of
 lines left out: `g` shows them all.
 
+When nobody has edited the steps for 10 minutes (`old_after` changes that), the progress line says how old they are. It turns yellow while the agent is
+working, because then they should have moved.
+
 ## Mouse
 
 What you can click lights up under the pointer. Steps, tabs, PRs, links, menu rows and the keys at the bottom can be clicked, and the wheel scrolls. In a review, click a line to go to it and again to comment, drag to select lines, and click a file name to fold it.
@@ -99,6 +102,7 @@ tldp.theme("mine", { extends = "gruvbox", dark = { bg = "#101014" } })
 | `appearance` | light or dark, if your terminal doesn't report its background |
 | `side_by_side = true` | start reviews side by side |
 | `notify = false` | no notifications |
+| `old_after = 20` | show how old the steps are after 20 minutes, not 10; `0` never does |
 | `mouse = false` | leave the mouse to the terminal |
 
 `TLDP_HOME` moves the task folders (default `~/.agent_scratchpad`), and `TLDP_CONFIG` the config file.

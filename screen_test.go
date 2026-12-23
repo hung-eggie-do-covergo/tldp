@@ -778,6 +778,19 @@ func TestStaleStepsAndMissedChecksShow(t *testing.T) {
 	old := time.Now().Add(-3 * time.Hour)
 	os.Chtimes(at, old, old)
 	has(t, draw(), "0/1 · updated 3h ago")
+	raw := func() string { return strings.Join(p.draw(splitLines(read(at)), 60, 30, 0), "\n") }
+	hasNot(t, raw(), paint("updated 3h ago", "warn"))
+	p.who = &Who{State: "working", Name: "a"}
+	has(t, raw(), paint("updated 3h ago", "warn"))
+	write(at, "# T\n[~] a\n[ ] b (you)\n")
+	recent := time.Now().Add(-12 * time.Minute)
+	os.Chtimes(at, recent, recent)
+	has(t, stripAll(p.draw(splitLines(read(at)), 50, 30, 0)), "0/2 · 1 for you · 12m old") // no room for more
+	for minutes, shown := range map[float64]bool{0: false, 5: true, 20: false} {
+		p.config.Set.OldAfter = minutes
+		equal(t, strings.Contains(draw(), "updated 12m ago"), shown)
+	}
+	p.config.Set.OldAfter = 10
 	write(at, "# T\n[x] a\n")
 	os.Chtimes(at, old, old)
 	hasNot(t, draw(), "updated")

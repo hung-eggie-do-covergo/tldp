@@ -117,6 +117,7 @@ type Frame struct {
 	Heard, Blind  bool // whether a note wakes the agent, and whether it misses changed checks
 	Footer        []string
 	View          *View
+	OldAfter      float64 // minutes after which the age of the steps is shown; 0 is never
 	Jobs          []Job
 	Doing         string   // what the agent works on without having marked a step
 	Asked         []string // the question the agent waits on
@@ -201,9 +202,17 @@ func (f Frame) progress(done, all, mine int) string {
 		line += paint(sep, "dim") + paint(fmt.Sprintf("%d for you", mine), "warn")
 		used += size(sep) + 9
 	}
-	if age := stepsAge(f.Dir); age >= stale {
-		if text := sep + "updated " + ago(age) + " ago"; used+size(text) <= f.Width {
-			line += paint(text, "dim")
+	age := stepsAge(f.Dir)
+	if f.OldAfter == 0 || age < f.OldAfter*60 {
+		return line
+	}
+	style := "dim"
+	if f.Who != nil && f.Who.State == "working" { // so they should have moved
+		style = "warn"
+	}
+	for _, text := range []string{"updated " + ago(age) + " ago", ago(age) + " old"} {
+		if used+size(sep+text) <= f.Width {
+			return line + paint(sep, "dim") + paint(text, style)
 		}
 	}
 	return line

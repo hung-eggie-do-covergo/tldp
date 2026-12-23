@@ -118,7 +118,7 @@ func forYou(status []string) (n int) {
 	return
 }
 
-const stale = 30 * 60 // seconds after which steps that nobody edited are worth a mention
+const stale = 30 * 60 // seconds after which the agent is told that its steps are old
 
 // stepsAge gives the seconds since STATUS.md was edited, or 0 if no step is open.
 func stepsAge(d string) float64 {

@@ -347,7 +347,7 @@ func TestEverythingInInitLua(t *testing.T) {
 
 func TestMistakesKeepTheDefaultsAndSayWhatIsWrong(t *testing.T) {
 	for text, why := range map[string]string{"x x": "init.lua:1", "tldp.bind('cmd+n', 'note')": "cmd and super", "tldp.bind('n', 'nope')": "no action 'nope'",
-		"tldp.set{ them = 'x' }": "unknown setting them", "tldp.set{ theme = 'x' }": "no theme 'x'", "tldp.set{ notify = 'x' }": "true or false",
+		"tldp.set{ them = 'x' }": "unknown setting them", "tldp.set{ theme = 'x' }": "no theme 'x'", "tldp.set{ notify = 'x' }": "true or false", "tldp.set{ old_after = 'x' }": "number of minutes", "tldp.set{ old_after = -1 }": "number of minutes",
 		"tldp.theme('a', { warn = 'purplish' })": "not a colour", "tldp.bind(1, 'note')": "must be a string", "tldp.theme('a', { warn = 1 })": "must be a string",
 		"os.exit()": "stopped", "tldp.set{ prefix = {} }": "init.lua", "tldp.set{ review = 'x' }": "must be one of", "tldp.action{}": "needs a name", "error('oh')": "init.lua:1: oh"} {
 		c := config(t, text)

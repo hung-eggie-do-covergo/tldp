@@ -9,6 +9,7 @@ tldp.set{
   mouse = true,             -- click and scroll; false leaves the mouse to the terminal
   review = "builtin",       -- or editor (type in your $EDITOR), or tuicr
   side_by_side = false,     -- true opens reviews side by side
+  old_after = 10,           -- show the age of the steps after this many minutes; 0 never does
 }
 
 -- Keys: "ctrl+t", "alt+left", "R", "f5", or a sequence such as "prefix+g>g".

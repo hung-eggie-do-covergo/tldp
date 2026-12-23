@@ -20,6 +20,7 @@ import (
 type Settings struct {
 	Prefix, Theme, Appearance, Review string
 	SideBySide, Notify, Mouse         bool
+	OldAfter                          float64 // minutes without an edit; 0 is never
 }
 
 // Binding is a key sequence and what it does. A Lua function's action is "lua:" and its number.
@@ -79,7 +80,7 @@ func newConfig(path string) *Config {
 }
 
 func (c *Config) defaults() {
-	c.Set = Settings{Theme: "terminal", Appearance: "auto", Review: "builtin", Notify: true, Mouse: true}
+	c.Set = Settings{Theme: "terminal", Appearance: "auto", Review: "builtin", Notify: true, Mouse: true, OldAfter: 10}
 	c.Themes, c.Actions, c.Keys = builtinThemes(), append([]Action{}, actions...), nil
 	c.calls, c.runs, c.funcs = nil, map[string]int{}, nil
 }
@@ -301,8 +302,14 @@ func (c *Config) set(key string, v lua.LValue) error {
 			return fmt.Errorf("%s must be true or false", key)
 		}
 		*at = bool(b)
+	} else if key == "old_after" {
+		n, ok := v.(lua.LNumber)
+		if !ok || !(n >= 0) {
+			return fmt.Errorf("old_after must be a number of minutes, or 0 for never")
+		}
+		c.Set.OldAfter = float64(n)
 	} else {
-		return fmt.Errorf("unknown setting %s; there are prefix, theme, appearance, review, side_by_side, notify, mouse", key)
+		return fmt.Errorf("unknown setting %s; there are prefix, theme, appearance, review, side_by_side, notify, mouse, old_after", key)
 	}
 	return nil
 }

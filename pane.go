@@ -499,7 +499,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	lines := Frame{
 		Name: p.name, Dir: p.d, Status: numbered(status), Live: p.live, Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Heard: p.heard, Blind: p.blind, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
-		Width: n, Height: height, Now: now(), Tick: tick, Footer: foot, View: &p.view,
+		Width: n, Height: height, Now: now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.config.Set.OldAfter,
 	}.draw()
 	if p.mode == "panel" || p.mode == "theme" {
 		p.coverWithMenu(lines, n, height-len(foot))
