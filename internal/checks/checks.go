@@ -144,7 +144,7 @@ func (e *Entry) Bad() bool {
 		return e.Error != ""
 	}
 	if MemberOf(e.Cmd) != "" {
-		return e.Code != 0 || strings.HasPrefix(*e.Val, "exited")
+		return e.Code != 0 || strings.HasPrefix(*e.Val, "exited with")
 	}
 	if !IsPR(e.Cmd) {
 		return Colour(*e.Val, e.Code) == "bad"

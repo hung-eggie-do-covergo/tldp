@@ -33,17 +33,10 @@ func create(name, title string) string {
 	return d
 }
 
-// makeFolder leaves the steps and notes that are there.
 func makeFolder(name, title string) string {
-	d := store.Folder(name, false)
-	cli.Check(os.MkdirAll(d, 0o755))
-	if doc := filepath.Join(d, "STATUS.md"); !store.Exists(doc) {
-		cli.Check(store.Write(doc, fmt.Sprintf("# %s\n\n%s\n", str.Or(title, name), status.NoSteps)))
-	}
-	f, err := store.OpenLock(filepath.Join(d, "INBOX.md"))
+	store.Folder(name, false) // refuses a bad name
+	d, err := team.Make(name, title)
 	cli.Check(err)
-	f.Close()
-	cli.Check(store.Write(filepath.Join(d, ".path"), os.Getenv("PATH")))
 	return d
 }
 

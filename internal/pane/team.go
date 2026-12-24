@@ -45,7 +45,9 @@ func (f Frame) teamLines() (body []string) {
 		case "waiting":
 			icon, text = "◎", str.Or(m.Doing, "waiting")
 		case "exited":
-			icon, tone, style = "✗", "bad", "bad"
+			if icon, tone = "✗", "dim"; m.All > 0 {
+				tone, style = "bad", "bad"
+			}
 		case "stopped":
 			icon, tone, style = "●", "warn", "warn"
 		}

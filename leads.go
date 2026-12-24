@@ -122,6 +122,6 @@ func step(name string, rest []string) {
 	heard, err := store.Deliver(d, from, text)
 	cli.Check(err)
 	if !heard {
-		fmt.Printf("done, but %s isn't listening; it reads the note at its next tldp wait\n", name)
+		fmt.Printf("done, but %s isn't listening; it reads the note at its next tldp wait. If it doesn't use tldp, tell it yourself\n", name)
 	}
 }

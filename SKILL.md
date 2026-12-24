@@ -44,15 +44,17 @@ later another way, write it in STATUS.md under "## Scheduled".
 
 ## If you delegate to other agents
 
-This works with any way of starting them: a script, another skill, or the terminal's own commands. Open your own pane first.
-Then, right after each agent has started, and for those already running, register it yourself without asking:
+Open your own pane first. If you are Claude Code in Rex or tmux, agents that your commands start then show up in it by
+themselves, whatever started them: `tldp team <you>` lists them. Register any that is missing yourself, without asking, and
+those that were already running:
 
 ```bash
 tldp team <you> add <worker> --pane <its terminal's id> --cwd <its folder> "<what it is for>"
 ```
 
 - The id is in the output of what started it: `block:...` in Rex, `%5` in tmux, `w1:p2` in herdr. If not, list the terminals.
-- The command prints a few lines for the worker. Put them in its first prompt, or send them the way you steer it.
+- That command prints a few lines for the worker. Put them in its first prompt, or send them the way you steer it, so that it
+  keeps steps and reads notes. For one that showed up by itself, run it too, with the name it has in the list.
 - A worker that never uses tldp still shows as working, idle, asking or gone. It just has no steps, and reads no notes.
 - Run `tldp changed <you>` in the background: it now also wakes you when a worker finishes, stops, exits, or needs the user. It stays quiet while they get on.
 - `tldp team <you>` shows every worker: its state, open steps and what it waits for. Read it when you wake, before you decide.

@@ -170,7 +170,7 @@ func (p *Pane) poll() {
 }
 
 func (p *Pane) watch() {
-	plan, of := &session.Schedule{}, ""
+	plan, find, of := &session.Schedule{}, &team.Finder{}, ""
 	for ; ; p.rest() {
 		var who *mux.Who
 		var jobs []session.Job
@@ -179,8 +179,9 @@ func (p *Pane) watch() {
 		old, d, home, homeWho, mates := p.who, p.D, p.home, p.homeWho, p.team
 		p.Mu.Unlock()
 		if d != of {
-			plan, of = &session.Schedule{}, d
+			plan, find, of = &session.Schedule{}, &team.Finder{}, d
 		}
+		find.Look(d, mates)
 		mates = team.All(d, mates)
 		if at := mux.AgentAt(folder(home)); home != "" && at != nil && at.Mux != "" {
 			homeWho = at.Agent(homeWho)

@@ -121,8 +121,14 @@ func All(d string, last []Member) []Member {
 // State says in a few words how it is doing. checks.MemberNews knows which of these the lead should hear of.
 func (m Member) State() string {
 	open := "with " + str.Plural(m.All-m.Done, "step") + " open"
-	if m.All == 0 {
-		open = "without any steps"
+	if m.All == 0 && m.Who != nil && len(m.Yours) == 0 && m.Who.State != "blocked" { // it keeps no list
+		switch m.Who.State {
+		case "gone":
+			return "exited"
+		case "idle":
+			return "idle"
+		}
+		return "working"
 	}
 	finished := m.All > 0 && m.Done == m.All
 	switch {
@@ -156,6 +162,7 @@ func StateOf(name string) string {
 
 // Brief tells the lead how all its agents are doing.
 func Brief(d string) (text string) {
+	(&Finder{}).Look(d, nil)
 	names := Names(d)
 	for i, state := range proc.Each(names, StateOf) {
 		w := dir(names[i])
