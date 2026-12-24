@@ -5,12 +5,11 @@
 
 # tl;dp
 
-**Too long; didn't poke. Your agent writes a wall of text, and tl;dp pokes you with the one line that matters.**
+**A side pane for your coding agent. It wakes the agent when CI or a review comes in, and pokes you when it's your turn.**
 
-It is a status pane for Claude Code and other coding agents, in tmux, herdr or Rex. It also wakes the agent when CI
-finishes, a PR gets reviewed or you leave a note.
+It sits beside Claude Code, or another coding agent, in tmux, herdr or Rex. You keep working with the agent as you do now.
 
-![A hotfix with four tickets and three PRs. CI fails and tl;dp wakes the agent, which fixes the test. A typed note wakes it too. PRs merge, staging updates, and the steps tick off. Then the mouse opens Now, which says what needs you and what comes next, the schedule and the tickets.](docs/demo.gif)
+![Claude Code on the left, tl;dp beside it on the right. Claude pushes a PR and stops. CI fails, tl;dp wakes Claude, and it finds the cause, fixes it and pushes. CI passes, and tl;dp shows the one thing left for you: merge it.](docs/demo.gif)
 
 ## Why
 
@@ -95,4 +94,5 @@ Keys, themes and your own actions, in a small Lua file. See the [example](exampl
 
 **[The guide](docs/guide.md)** covers review, tabs, configuration, what works in which terminal, and safety.
 
-<sub>The GIFs show the real tool with a scripted agent and faster checks. [Apache 2.0](LICENSE) licence.</sub>
+<sub>The first GIF is a real Claude Code session, sped up, on a made-up project with a stand-in for GitHub. The others show the
+real tool with a scripted agent. Checks run more often than they normally do. [Apache 2.0](LICENSE) licence.</sub>
