@@ -94,9 +94,9 @@ func TestClickingAnAnswerTakesTwoClicks(t *testing.T) {
 	p := askPane(t, &on, &pressed, func() *Ask { a := parseAsk(permission); a.Options[2] = "Type something"; return a })
 	went := 0
 	swap(t, &goTo, func(*Place) string { went++; return "" })
-	p.click(t, p.draw([]string{"# T"}, 60, 40, 0), "Type something")
+	click(t, &p.Screen, p.draw([]string{"# T"}, 60, 40, 0), "Type something")
 	equal(t, []any{p.mode, p.pick, went}, []any{"ask", 2, 0})
-	p.click(t, p.draw([]string{"# T"}, 60, 40, 0), "Type something")
+	click(t, &p.Screen, p.draw([]string{"# T"}, 60, 40, 0), "Type something")
 	equal(t, []any{p.mode, went, len(pressed)}, []any{"", 1, 0}) // that one needs typing
 }
 

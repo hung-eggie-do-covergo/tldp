@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"math/rand"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,10 +13,7 @@ import (
 )
 
 func testPane(t *testing.T) *Pane {
-	swap(t, &root, t.TempDir())
-	d := filepath.Join(root, "p")
-	os.Mkdir(d, 0o755)
-	write(filepath.Join(d, "STATUS.md"), "# T\n")
+	testFolder(t)
 	t.Cleanup(func() { builtinThemes().use("terminal", true) })
 	return newPane("p")
 }
@@ -356,9 +352,9 @@ const (
 )
 
 func testReview(t *testing.T, diff *string) (*Reviewer, func() *Reviewer) {
-	p := testPane(t)
+	d := testFolder(t)
 	swap(t, &agentDiff, func(string, []string) string { return *diff })
-	open := func() *Reviewer { return newReviewer(p.d, "/x/repo", nil, false) }
+	open := func() *Reviewer { return newReviewer(d, "/x/repo", nil, false) }
 	return open(), open
 }
 
@@ -565,40 +561,29 @@ func TestPasteDoesNotSaveEarly(t *testing.T) {
 	equal(t, []string{r.mode, r.text}, []string{"write", "two lines"})
 }
 
-func TestNoKeyAtAnySizeBreaksAScreen(t *testing.T) {
-	diff := one + two
-	r, open := testReview(t, &diff)
-	swap(t, &show, func(*Place, []string, string, bool, int, bool) (*Place, error) { return nil, nil })
+func TestNoKeyAtAnySizeBreaksThePane(t *testing.T) {
+	testPane(t)
+	write(filepath.Join(root, "p", ".agent.json"), `{"mux":"tmux","pane":"%1"}`)
 	swap(t, &poke, func(*Place, string, string) string { return "" })
 	swap(t, &goTo, func(*Place) string { return "" })
-	write(filepath.Join(r.d, ".agent.json"), `{"mux":"tmux","pane":"%1"}`)
-	keys := append(strings.Split("zjkhlgGnNcvxartRsqw/?{}[] :pdmy12", ""), "\r", "\x1b", "\x7f", "\x15", "\x17", "\x04", "\t", "\x1b[A", "\x1b[C", "\x1b[Z", "\x1b[6~", "\x1b[I", "漢", "word", "\x1b]")
-	rnd := rand.New(rand.NewSource(1))
-	for n := 0; n < 400; n++ {
+	swap(t, &show, func(*Place, []string, string, bool, int, bool) (*Place, error) { return nil, nil })
+	n := 0
+	typeAround(t, 200, func() (*Screen, func(w, h int) []string) {
 		p := newPane("p")
-		p.live = []*Entry{entry("c", "x", strings.Repeat("漢", n%200))}
-		s, lines := &p.Screen, func(w, h int) []string { return p.draw(tabbed, w, h, 0) }
-		if n%2 == 0 {
-			r := open()
-			s, lines = &r.Screen, func(w, h int) []string { return r.lines(w, h, 0) }
-		}
-		typed := ""
-		func() {
-			defer func() {
-				if x := recover(); x != nil {
-					t.Fatalf("after %s: %v", typed, x)
-				}
-			}()
-			for i := 0; i < 40 && !s.over; i++ {
-				key, w, h := keys[rnd.Intn(len(keys))], 20+rnd.Intn(130), 1+rnd.Intn(50)
-				typed += fmt.Sprintf(" %q", key)
-				s.input(key)
-				if !s.over && len(lines(w, h)) > h {
-					t.Fatalf("too tall for %dx%d after %s", w, h, typed)
-				}
-			}
-		}()
-	}
+		n++
+		p.live = []*Entry{entry("c", "x", strings.Repeat("漢", n))}
+		return &p.Screen, func(w, h int) []string { return p.draw(tabbed, w, h, 0) }
+	})
+}
+
+func TestNoKeyAtAnySizeBreaksTheReview(t *testing.T) {
+	diff := one + two
+	_, open := testReview(t, &diff)
+	swap(t, &show, func(*Place, []string, string, bool, int, bool) (*Place, error) { return nil, nil })
+	typeAround(t, 200, func() (*Screen, func(w, h int) []string) {
+		r := open()
+		return &r.Screen, func(w, h int) []string { return r.lines(w, h, 0) }
+	})
 }
 
 // --- worktrees
@@ -628,11 +613,11 @@ func makeRepo(t *testing.T, at string) string {
 }
 
 func newRepoTest(t *testing.T) *repoTest {
-	p := testPane(t)
+	d := testFolder(t)
 	tmp, _ := filepath.EvalSymlinks(root)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(tmp, "claude"))
-	x := &repoTest{t, p.d, tmp, makeRepo(t, filepath.Join(tmp, "shop")), filepath.Join(tmp, "wt"), time.Now().Add(-10 * time.Minute)}
-	save(filepath.Join(p.d, ".agent.json"), Place{Pane: "1", Cwd: tmp, Session: "s-1"})
+	x := &repoTest{t, d, tmp, makeRepo(t, filepath.Join(tmp, "shop")), filepath.Join(tmp, "wt"), time.Now().Add(-10 * time.Minute)}
+	save(filepath.Join(d, ".agent.json"), Place{Pane: "1", Cwd: tmp, Session: "s-1"})
 	gitDo(t, x.repo, "worktree", "add", "-q", "-b", "export", x.wt)
 	return x
 }

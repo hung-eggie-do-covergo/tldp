@@ -67,7 +67,7 @@ func TestApprovingIsTypedIntoTheAgentsTerminal(t *testing.T) {
 	p, see, file, inbox := stepsPane(t)
 	typed, state := "", ""
 	swap(t, &typeIn, func(_ *Place, s, text string) (string, bool) { typed, state = text, s; return "", s != "blocked" })
-	p.click(t, p.lines(90, 40, 0), "release: approve")
+	click(t, &p.Screen, p.lines(90, 40, 0), "release: approve")
 	has(t, see(), "y approve", "x done")
 	p.keys("y", "\r")
 	has(t, see(), "no agent linked")
@@ -90,8 +90,8 @@ func TestApprovingIsTypedIntoTheAgentsTerminal(t *testing.T) {
 
 func TestDoingMyPart(t *testing.T) {
 	p, see, file, inbox := stepsPane(t)
-	p.click(t, p.lines(90, 40, 0), "release: approve")
-	p.click(t, p.lines(90, 40, 0), "release: approve") // the second click opens the line
+	click(t, &p.Screen, p.lines(90, 40, 0), "release: approve")
+	click(t, &p.Screen, p.lines(90, 40, 0), "release: approve") // the second click opens the line
 	has(t, see(), `done "release`)
 	p.keys("\r")
 	has(t, file(), "- [x] release: approve the push (you)")
