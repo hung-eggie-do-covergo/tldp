@@ -133,6 +133,29 @@ func TestChangedWakesAndRemembersBetweenRuns(t *testing.T) {
 	equal(t, x.run("changed", "p"), "ci: failed -> success\n(STATUS.md was last edited 2h ago: bring its steps up to date)\n")
 }
 
+func TestAChangeBeforeAnyoneWatchesIsReported(t *testing.T) {
+	x := newTool(t)
+	write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] build\n")
+	x.value("running")
+	equal(t, x.run("check", "p", "ci", "cat "+x.tmp+"/value"), "ci now: running\n")
+	x.value("failed") // a fast CI
+	equal(t, x.run("changed", "p"), "ci: running -> failed\n")
+	x.value("passed")
+	equal(t, x.run("check", "p", "other", "cat "+x.tmp+"/value"), "other now: passed\n")
+	equal(t, x.run("changed", "p"), "ci: failed -> passed\n")
+}
+
+func TestACheckAddedWhileChangedRuns(t *testing.T) {
+	x := newTool(t)
+	write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] build\n")
+	p := x.start("changed", "p")
+	x.until("watching", func() bool { return watching(x.d) })
+	x.value("running")
+	x.run("check", "p", "ci", "cat "+x.tmp+"/value")
+	x.value("failed")
+	equal(t, x.end(p), "ci: running -> failed\n")
+}
+
 func TestReplacingACheckIsNotAChange(t *testing.T) {
 	x := newTool(t)
 	x.run("check", "p", "ci", "echo a")
@@ -149,6 +172,7 @@ func TestPRReportsOnlyThePartThatMoved(t *testing.T) {
 	reply := func(pr string) string { return `{"data":{"repository":{"pullRequest":` + pr + `}}}` }
 	x.value(reply(pull("", [4]string{"unit", "", "1", "IN_PROGRESS"})))
 	x.run("pr", "p", "https://github.com/acme/api/pull/7/files")
+	os.Remove(filepath.Join(x.tmp, "calls"))
 	equal(t, read(filepath.Join(x.d, "checks.tsv")), "api#7\ttldp pr-state acme/api#7\n")
 	equal(t, x.run("pr-state", "acme/api#7"), "needs review · checks running · no open threads\nAdd export\n")
 	equal(t, read(filepath.Join(x.tmp, "calls")), "x\n")

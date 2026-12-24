@@ -27,6 +27,7 @@ Run both of these as background commands. Each exits when something happens, and
 - `tldp wait <name>` prints new notes: from the user, from a review, or from another agent.
 - `tldp changed <name>` prints which check changed, also since the last run. It skips what needs nothing from you, such as
   checks that start after your push. No checks, or only merged PRs: you don't need it.
+  `tldp pr` and `tldp check` print the state at once. If that is already broken or done, act on it: it won't wake you.
 
 If your harness doesn't tell you when a background command ends, run `tldp inbox <name>` between steps instead: it prints new
 notes and returns at once.

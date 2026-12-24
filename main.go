@@ -323,22 +323,18 @@ func changed(d string) {
 	lock, err := hold(filepath.Join(d, ".changed.lock"))
 	check(err)
 	defer lock.Close()
-	// The last values are kept on disk, so a change between two runs is reported by the next one.
-	seen := filepath.Join(d, ".seen.json")
-	base := map[string]*Entry{}
-	load(seen, &base)
 	for ; ; time.Sleep(every) {
 		stillWanted(d, at)
-		new, diff := map[string]*Entry{}, ""
+		// Kept on disk, so a change between two runs is reported by the next one.
+		known, new, diff := told(d), map[string]*Entry{}, ""
 		for _, r := range runChecks(d) {
-			was := base[r.Label]
+			was := known[r.Label]
 			e := settle(was, r)
 			new[r.Label] = e
 			if was != nil && was.Cmd == r.Cmd && was.val() != e.val() && (was.Val != nil || e.Code != 0) && isNews(was, e) {
 				diff += r.Label + ": " + difference(was, e) + "\n"
 			}
 		}
-		base = new
 		if age := stepsAge(d); diff != "" && age >= stale {
 			diff += "(STATUS.md was last edited " + ago(age) + " ago: bring its steps up to date)\n"
 		} else if diff != "" && unmarked(readStatus(d)) {
@@ -347,7 +343,7 @@ func changed(d string) {
 		if _, err := os.Stdout.WriteString(diff); err != nil { // before the mark: better twice than never
 			os.Exit(1)
 		}
-		check(save(seen, base))
+		check(remember(d, new))
 		if diff != "" {
 			return
 		}
@@ -473,7 +469,7 @@ func addCheck(name string, rest []string) {
 	if len(rest) < 2 || strings.TrimSpace(rest[0]) == "" {
 		usage("check")
 	}
-	check(setCheck(folder(name, true), rest[0], strings.Join(rest[1:], " ")))
+	watch(name, rest[0], strings.Join(rest[1:], " "))
 }
 
 func addPR(name string, rest []string) {
@@ -481,7 +477,13 @@ func addPR(name string, rest []string) {
 	if m == nil {
 		usage("pr")
 	}
-	check(setCheck(folder(name, true), m[2]+"#"+m[3], fmt.Sprintf("tldp pr-state %s/%s#%s", m[1], m[2], m[3])))
+	watch(name, m[2]+"#"+m[3], fmt.Sprintf("tldp pr-state %s/%s#%s", m[1], m[2], m[3]))
+}
+
+func watch(name, label, cmd string) {
+	e, err := startCheck(folder(name, true), label, cmd)
+	check(err)
+	fmt.Printf("%s now: %s\n", label, or(or(e.val(), e.Error), "no output"))
 }
 
 func dropCheck(name string, rest []string) {

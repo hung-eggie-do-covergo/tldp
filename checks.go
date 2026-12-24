@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -115,27 +116,60 @@ func each[T, R any](items []T, do func(T) R) []R {
 var merged sync.Map // PR -> title; merged is final, so GitHub is not asked again
 
 func runChecks(d string) []Result {
-	// Panes start with a login shell's env, not ours; init and check save the agent's PATH so gh etc. resolve.
+	env := checkEnv(d)
+	return each(checks(d), func(c Check) Result { return runCheck(c, env) })
+}
+
+// checkEnv has the agent's PATH, saved by init: panes start with a login shell's, where gh may be missing.
+func checkEnv(d string) []string {
 	env := os.Environ()
 	if path := strings.TrimSpace(read(filepath.Join(d, ".path"))); path != "" {
 		env = append(env, "PATH="+path)
 	}
-	return each(checks(d), func(c Check) Result {
-		var lines []string
-		var code int
-		if ref := prOf(c.Cmd); ref != "" {
-			if old, ok := merged.Load(ref); ok {
-				return Result{c, "merged", old.(string), 0}
-			}
-			lines, code = prState(ref, env)
-		} else {
-			lines, code = run([]string{"/bin/sh", "-c", c.Cmd}, env, 45*time.Second)
+	return env
+}
+
+func runCheck(c Check, env []string) Result {
+	var lines []string
+	var code int
+	ref := prOf(c.Cmd)
+	if ref != "" {
+		if title, ok := merged.Load(ref); ok {
+			return Result{c, "merged", title.(string), 0}
 		}
-		lines = append(lines, "", "")
-		if isPR(c.Cmd) && code == 0 && lines[0] == "merged" {
-			merged.Store(prOf(c.Cmd), lines[1])
-		}
-		return Result{c, lines[0], lines[1], code}
+		lines, code = prState(ref, env)
+	} else {
+		lines, code = run([]string{"/bin/sh", "-c", c.Cmd}, env, 45*time.Second)
+	}
+	lines = append(lines, "", "")
+	if ref != "" && code == 0 && lines[0] == "merged" {
+		merged.Store(ref, lines[1])
+	}
+	return Result{c, lines[0], lines[1], code}
+}
+
+// startCheck adds a check and gives its state. What happens from now on is a change, also before changed runs.
+func startCheck(d, label, cmd string) (*Entry, error) {
+	e := settle(nil, runCheck(Check{label, cmd}, checkEnv(d)))
+	if err := remember(d, map[string]*Entry{label: e}); err != nil { // first, or a running changed could miss it
+		return nil, err
+	}
+	return e, setCheck(d, label, cmd)
+}
+
+// told gives the values the agent knows about.
+func told(d string) map[string]*Entry {
+	known := map[string]*Entry{}
+	load(filepath.Join(d, ".seen.json"), &known)
+	return known
+}
+
+// remember updates those of these checks, and leaves the others alone.
+func remember(d string, new map[string]*Entry) error {
+	return locked(d, func() error {
+		known := told(d)
+		maps.Copy(known, new)
+		return save(filepath.Join(d, ".seen.json"), known)
 	})
 }
 
