@@ -12,11 +12,23 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
-func (r *Reviewer) Clickable(does string) bool { return ui.Always(does) || r.mode == "" }
+func (r *Reviewer) Clickable(does string) bool {
+	return ui.Always(does) || r.mode == "" || r.mode == "go" && strings.HasPrefix(does, "file:")
+}
 
 func (r *Reviewer) Pointed(e ui.Mouse) {
 	if r.mode == "help" && e.Kind == "click" {
 		r.mode = ""
+		return
+	}
+	if r.mode == "go" {
+		if to := e.Number("file"); e.Kind == "click" && to >= 0 && to < len(r.names) {
+			r.open(to)
+		} else if e.Kind == "click" {
+			r.mode = ""
+		} else if e.Kind == "wheel" {
+			r.pick += e.By / 3
+		}
 		return
 	}
 	if r.mode != "" || len(r.rows) == 0 {
@@ -27,12 +39,20 @@ func (r *Reviewer) Pointed(e ui.Mouse) {
 		return
 	}
 	r.said = ""
+	if e.Kind == "wheel" && e.X < r.shift {
+		r.treeTop += e.By
+		return
+	}
 	if e.Kind == "wheel" {
 		r.at = max(0, min(r.at+e.By, len(r.rows)-1))
 		return
 	}
 	if to := e.Number("file"); to >= 0 && to < len(r.names) && e.Kind == "click" {
 		r.open(to)
+		return
+	}
+	if i := e.Number("dir"); i >= 0 && e.Kind == "click" {
+		r.fold(i)
 		return
 	}
 	row := e.Number("row")
@@ -47,7 +67,7 @@ func (r *Reviewer) Pointed(e ui.Mouse) {
 	}
 	again := row == r.at && r.mark < 0
 	if r.rows[row].Pair != nil {
-		left := e.X <= (r.width-2)/2
+		left := e.X-r.shift <= (r.width-2)/2
 		again, r.onLeft = again && left == r.onLeft, left
 	}
 	r.at, r.from, r.mark = row, row, -1
@@ -61,7 +81,7 @@ func (r *Reviewer) Pointed(e ui.Mouse) {
 
 var lastWord = regexp.MustCompile(`\S*\s*$`)
 
-var reviewKeys = []ui.Hint{{"j k ↑ ↓", "move"}, {"ctrl+d ctrl+u", "half a page"}, {"g G", "top, bottom"}, {"[ ]", "previous, next change"}, {"tab shift+tab", "next, previous file, and unfold it"}, {"{ }", "previous, next file, as it is"},
+var reviewKeys = []ui.Hint{{"j k ↑ ↓", "move"}, {"ctrl+d ctrl+u", "half a page"}, {"g G", "top, bottom"}, {"[ ]", "previous, next change"}, {"f ctrl+p", "find a file by a few letters of its name"}, {"b", "files as a tree at the left, or on top; remembered"}, {"tab shift+tab", "next, previous file, and unfold it"}, {"{ }", "previous, next file, as it is"},
 	{"c", "comment on the line, file or selection; on a comment, edit it"}, {"v", "select lines, then c"}, {"a", "comment on the whole change"}, {"x", "delete the comment"},
 	{"r", "mark the file reviewed; it comes back if the agent changes it"}, {"space", "fold or unfold the file"}, {"/ n N", "search, next, previous"},
 	{"t", "side by side, or one column"}, {"← →", "side by side: which side c comments on"}, {"z", "use the whole window, or go back to the pane"}, {"w", "choose another worktree"}, {"R", "read the changes again"}, {"s", "send the comments and close"}, {"q", "close; asks what to do with unsent comments"}}
@@ -122,6 +142,8 @@ func (r *Reviewer) Typed(keys []ui.Key) {
 		switch r.mode {
 		case "write", "find":
 			r.write(k, i < len(keys)-1)
+		case "go":
+			r.seek(k, i < len(keys)-1)
 		case "help":
 			r.mode = ""
 		case "leave":
@@ -141,12 +163,6 @@ func (r *Reviewer) write(k ui.Key, pasted bool) {
 	switch {
 	case k.Name == "esc":
 		r.mode = ""
-	case k.Name == "backspace":
-		r.text = str.First(r.text, str.Size(r.text)-1)
-	case k.Name == "ctrl+u":
-		r.text = ""
-	case k.Name == "ctrl+w":
-		r.text = r.text[:lastWord.FindStringIndex(r.text)[0]]
 	case k.Name == "enter" && pasted:
 		r.text += " " // a line break inside a paste must not save
 	case k.Name == "enter":
@@ -163,9 +179,26 @@ func (r *Reviewer) write(k ui.Key, pasted bool) {
 			r.mark = -1
 			r.keep()
 		}
+	default:
+		r.typing(k)
+	}
+}
+
+// typing changes the text being typed, and says whether the key was for that.
+func (r *Reviewer) typing(k ui.Key) bool {
+	switch {
+	case k.Name == "backspace":
+		r.text = str.First(r.text, str.Size(r.text)-1)
+	case k.Name == "ctrl+u":
+		r.text = ""
+	case k.Name == "ctrl+w":
+		r.text = r.text[:lastWord.FindStringIndex(r.text)[0]]
 	case k.Char != "":
 		r.text += k.Char
+	default:
+		return false
 	}
+	return true
 }
 
 func (r *Reviewer) ask(about *Comment) { r.mode, r.editing, r.text = "write", about, about.Text }
@@ -192,6 +225,12 @@ func (r *Reviewer) press(key string) {
 		r.jump(step("["), func(x Line) bool { return x.Change != nil && x.Change.Kind == "hunk" })
 	case "{", "}":
 		r.jump(step("{"), isFile)
+	case "f", "ctrl+p":
+		if len(r.names) > 0 {
+			r.mode, r.text, r.pick = "go", "", 0
+		}
+	case "b":
+		r.moveFiles()
 	case "tab":
 		r.open(slices.Index(r.names, f) + 1)
 	case "shift+tab":

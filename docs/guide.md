@@ -77,10 +77,15 @@ Press `r` in the pane. The review opens in its place, and `z` gives it the whole
 | `z` | whole window, or back to the pane |
 | `r` | mark the file reviewed |
 | `Tab` | next file; `Shift+Tab` goes back |
+| `f` | find a file: type a few letters of its name, then `Enter` |
+| `b` | files as a tree at the left, or back on top |
 | `s` | send the comments |
 | `?` | every key |
 
-- The bar at the top lists the files: click one to open it. `✓` is reviewed, and a number is how many comments it has.
+- The bar or the tree lists the files: click one to open it, or a folder to close it. tl;dp remembers which of the two you
+  use. The tree needs 70 columns; below that you get the bar.
+- `f` then `Enter` goes back to the file you were in before.
+- In both, `✓` is reviewed, and a number is how many comments it has.
 - Unsent comments are kept if you close it.
 - A reviewed file comes back only if the agent changes it again.
 - Lock files and other generated files start folded.

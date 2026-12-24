@@ -4,11 +4,13 @@ import (
 	"crypto/sha1"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/config"
 	"github.com/hung-eggie-do-covergo/tldp/internal/git"
 	"github.com/hung-eggie-do-covergo/tldp/internal/screen"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
@@ -32,20 +34,29 @@ type Reviewer struct {
 	peek   string // the file that switching to it unfolded
 	rows   []Line
 
-	mode, text, find string // mode: "", write, find, help or leave
+	mode, text, find string // mode: "", write, find, go, help or leave
 	editing          *Comment
 	at, top, mark    int // mark: where the selection began, or -1
-	page, width      int
+	page, width      int // the diff's, without the tree
+	shift            int // the columns left of the diff
 	from             int // where the mouse button went down, or -1
 	split, onLeft    bool
 	zoomed           bool
 	said             string
+
+	look    look
+	shut    map[string]bool // the tree's closed folders, with a / at the end
+	treeTop int
+	treeAt  string // the file the tree last scrolled to
+	visited []string
+	pick    int // in the finder
 }
 
 func newReviewer(d, cwd string, args []string, many bool) *Reviewer {
 	repo, branch := git.TreeName(cwd)
 	kept := Drafts(d)[cwd]
-	r := &Reviewer{title: repo + str.Sep + branch, d: d, cwd: cwd, args: args, many: many, comments: kept.Comments, seen: kept.Seen, mark: -1, from: -1, page: 10}
+	r := &Reviewer{title: repo + str.Sep + branch, d: d, cwd: cwd, args: args, many: many, comments: kept.Comments, seen: kept.Seen, mark: -1, from: -1, page: 10, shut: map[string]bool{}}
+	store.Load(lookFile(), &r.look)
 	if r.seen == nil {
 		r.seen = map[string]string{}
 	}
@@ -72,6 +83,7 @@ func (r *Reviewer) read() {
 		}
 		r.files[c.File] = append(r.files[c.File], c)
 	}
+	slices.Sort(r.names) // new files too, which come last in the diff
 	for f, changes := range r.files {
 		sum, n := sha1.New(), [2]int{}
 		for i, c := range changes {

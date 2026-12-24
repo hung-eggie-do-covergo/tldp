@@ -165,6 +165,8 @@ func (r *Reviewer) footer(n int) []string {
 	switch r.mode {
 	case "leave":
 		return []string{ui.Rule(n), ui.Paint("Send "+str.Plural(count, "comment")+" to the agent?", "title"), ui.Bar([]ui.Hint{{"y", "send"}, {"n", "close, keep them for later"}, {"esc", "back"}}, nil, n)}
+	case "go":
+		return []string{ui.Rule(n), ui.Bar([]ui.Hint{{"enter", "open"}, {"↑↓", "choose"}, {"esc", "cancel"}}, nil, n)}
 	case "help":
 		return []string{ui.Rule(n), ui.Bar([]ui.Hint{{"any key", "back"}}, nil, n)}
 	}
@@ -175,7 +177,10 @@ func (r *Reviewer) footer(n int) []string {
 	case r.row().Comment != nil:
 		keys = []ui.Hint{{"c", "edit"}, {"x", "delete"}, {"s", "send"}}
 	default:
-		view := "side by side"
+		view, files := "side by side", "tree"
+		if r.look.Tree {
+			files = "bar"
+		}
 		if r.split {
 			view = "one column"
 		}
@@ -183,10 +188,11 @@ func (r *Reviewer) footer(n int) []string {
 		if count > 0 { // before the rest: a narrow pane drops the last ones
 			keys = append(keys, ui.Hint{"s", fmt.Sprintf("send %d", count)})
 		}
-		keys = append(keys, ui.Hint{"v", "select"}, ui.Hint{"z", "zoom"}, ui.Hint{"r", "reviewed"}, ui.Hint{"t", view}, ui.Hint{"tab", "next file"})
+		keys = append(keys, ui.Hint{"z", "zoom"}, ui.Hint{"f", "find"}, ui.Hint{"b", files}, ui.Hint{"t", view})
 		if r.many {
 			keys = append(keys, ui.Hint{"w", "worktrees"})
 		}
+		keys = append(keys, ui.Hint{"r", "reviewed"}, ui.Hint{"v", "select"}, ui.Hint{"tab", "next file"})
 	}
 	foot := []string{ui.Rule(n), ui.Bar(keys, []ui.Hint{{"?", "keys"}, {"q", "close"}}, n)}
 	if r.said != "" {
@@ -196,10 +202,19 @@ func (r *Reviewer) footer(n int) []string {
 }
 
 func (r *Reviewer) Lines(n, height, tick int) []string {
-	if r.split && n < 80 {
+	side, wide := r.treeWidth(n), n
+	if side > 0 {
+		wide = n - side - 1
+	}
+	r.width, r.shift = wide, n-wide
+	if r.split && wide < 80 {
 		r.layOut(false)
 		r.said = "Too narrow for side by side: press z, then t."
+		if n >= 80 {
+			r.said = "Too narrow for side by side next to the files: press b, then t."
+		}
 	}
+	r.visit(r.file())
 	seen := 0
 	for _, f := range r.names {
 		if r.done(f) {
@@ -209,12 +224,12 @@ func (r *Reviewer) Lines(n, height, tick int) []string {
 	facts := fmt.Sprintf("%d/%d files reviewed · %s", seen, len(r.names), str.Plural(len(r.comments), "comment"))
 	title := str.First("Review of "+str.Clean(r.title), max(1, n-str.Size(facts)-2))
 	head := []string{ui.Paint(title, "title") + str.Spaces(max(1, n-str.Size(title)-str.Size(facts))) + ui.Paint(facts, "dim"), ui.Paint(str.Last(str.Clean(r.file()), n), "accent"), ui.Rule(n)}
-	if len(r.names) > 1 && height > 12 {
+	if side == 0 && len(r.names) > 1 && height > 12 {
 		head = slices.Insert(head, 1, r.fileBar(n))
 	}
 	foot := r.footer(n)
 	room := max(1, height-len(head)-len(foot))
-	r.page, r.width = max(1, room-2), n
+	r.page = max(1, room-2)
 	body := []string{}
 	switch {
 	case r.mode == "help":
@@ -229,7 +244,7 @@ func (r *Reviewer) Lines(n, height, tick int) []string {
 		body = []string{"", fmt.Sprintf("  Nothing to review: no changes in %s.", r.cwd)}
 	default:
 		a, b := r.span()
-		show := func(i int) []string { return r.draw(r.rows[i], n, i == r.at, r.mark >= 0 && a <= i && i <= b) }
+		show := func(i int) []string { return r.draw(r.rows[i], wide, i == r.at, r.mark >= 0 && a <= i && i <= b) }
 		r.top = min(r.top, r.at)
 		from, used := r.at, len(show(r.at))
 		for ; from > r.top; from-- { // walk back from the cursor, so it is always in view
@@ -248,6 +263,18 @@ func (r *Reviewer) Lines(n, height, tick int) []string {
 				body = append(body, l)
 			}
 		}
+	}
+	if side > 0 {
+		for len(body) < room {
+			body = append(body, "")
+		}
+		for i, l := range r.drawTree(side, room) {
+			body[i] = l + ui.Paint("│", "dim") + body[i]
+		}
+	}
+	if r.mode == "go" {
+		box := r.finder(n, room)
+		body = append(box, body[min(len(box), len(body)):]...)
 	}
 	return page(head, body, foot, height)
 }

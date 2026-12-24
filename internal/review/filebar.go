@@ -32,22 +32,14 @@ func labels(files []string) []string {
 }
 
 func (r *Reviewer) chip(i int, label string, room int) chip {
-	f, edge, mark, tone, held := r.names[i], " ", "", "text", ""
+	f, edge, mark, tone := r.names[i], " ", "", "text"
 	if r.done(f) {
 		mark, tone = ui.Icons["good"]+" ", "dim"
 	}
 	if f == r.file() {
 		edge, tone = "▌", "title"
 	}
-	n := 0
-	for _, c := range r.comments {
-		if c.File == f {
-			n++
-		}
-	}
-	if n > 0 {
-		held = fmt.Sprintf(" (%d)", n)
-	}
+	held := r.held(f)
 	label = str.Last(str.Clean(label), max(4, room-1-str.Size(mark)-str.Size(held)))
 	text := ui.Paint(edge, "accent") + ui.Paint(mark, "good") + ui.Paint(label, tone) + ui.Paint(held, "warn")
 	return chip{ui.Clickable(fmt.Sprint("file:", i), text), str.Size(edge + mark + label + held)}
@@ -100,7 +92,8 @@ func (r *Reviewer) open(i int) {
 	if r.folded[f] {
 		r.folded[f], r.peek = false, f
 	}
-	r.mark = -1
+	r.mode, r.mark = "", -1
+	r.reveal(f)
 	r.build()
 	r.at = max(0, slices.IndexFunc(r.rows, func(x Line) bool { return isFile(x) && x.Change.File == f }))
 	r.top = r.at

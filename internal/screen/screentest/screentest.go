@@ -58,7 +58,7 @@ func ClickAround(t *testing.T, rounds int, open func() (*screen.Screen, func(w, 
 
 // TypeAround presses random keys in screens of random sizes.
 func TypeAround(t *testing.T, rounds int, open func() (*screen.Screen, func(w, h int) []string)) {
-	keys := append(strings.Split("zjkhlgGnNcvxartRsqw/?{}[] :pdmy12", ""), "\r", "\x1b", "\x7f", "\x15", "\x17", "\x04", "\t", "\x1b[A", "\x1b[C", "\x1b[Z", "\x1b[6~", "\x1b[I", "漢", "word", "\x1b]")
+	keys := append(strings.Split("zjkhlgGnNcvxartRsqwfb/?{}[] :pdmy12", ""), "\r", "\x1b", "\x7f", "\x15", "\x17", "\x04", "\x10", "\t", "\x1b[A", "\x1b[C", "\x1b[Z", "\x1b[6~", "\x1b[I", "漢", "word", "\x1b]")
 	rnd := rand.New(rand.NewSource(1))
 	for range rounds {
 		s, lines := open()

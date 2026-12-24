@@ -75,18 +75,18 @@ func TestTheFileBar(t *testing.T) {
 	r, _ := testReview(t, &diff)
 	draw := func() []string { return r.Lines(100, 40, 0) }
 	bar := func() string { return strings.TrimRight(strings.Split(r.see(t, 100, 40), "\n")[1], " ") }
-	test.Equal(t, bar(), "▌f.py  a/x.go  b/x.go  go.sum")
+	test.Equal(t, bar(), "▌a/x.go  b/x.go  f.py  go.sum")
 	r.on("+c")
 	r.Input("cwhy?\r")
 	r.Input("r")
-	test.Equal(t, bar(), " ✓ f.py (1) ▌a/x.go  b/x.go  go.sum")
+	test.Equal(t, bar(), " a/x.go  b/x.go  ✓ f.py (1) ▌go.sum")
 	screentest.Click(t, &r.Screen, draw(), "✓ f.py")
-	test.Equal(t, bar(), "▌✓ f.py (1)  a/x.go  b/x.go  go.sum")
+	test.Equal(t, bar(), " a/x.go  b/x.go ▌✓ f.py (1)  go.sum")
 	test.Has(t, r.see(t, 100, 40), "+c", "▎why?") // a reviewed file opens to look at
-	r.Input("\x1b[Z")
+	r.Input("\t")
 	test.Equal(t, []any{r.file(), r.folded["go.sum"], r.folded["f.py"]}, []any{"go.sum", false, true}) // and folds when left
 	r.Input("\t")
-	test.Equal(t, []any{r.file(), r.folded["go.sum"], r.done("f.py")}, []any{"f.py", true, true})
+	test.Equal(t, []any{r.file(), r.folded["go.sum"], r.done("f.py")}, []any{"a/x.go", true, true})
 	test.HasNot(t, r.see(t, 100, 12), "b/x.go") // no room for it
 }
 
