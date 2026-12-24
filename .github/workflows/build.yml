@@ -15,7 +15,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: command -v tmux || if [ "$RUNNER_OS" = macOS ]; then brew install tmux; else sudo apt-get update && sudo apt-get install -y tmux; fi
-      - run: go vet ./...
+      - run: go vet -composites=false ./... # short literals such as Key{"a", "a"} are fine here
       - run: go test ./...
   test-macos: # a release doesn't wait for this one: GitHub's Macs can take long to start
     runs-on: macos-latest

@@ -1,0 +1,79 @@
+// Package store keeps each pane's folder: its files, notes and locks.
+package store
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
+	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+)
+
+// Each pane is a folder; these are its files.
+var Root = func() string {
+	if at := os.Getenv("TLDP_HOME"); at != "" {
+		return ExpandHome(at)
+	}
+	return filepath.Join(Home(), ".agent_scratchpad")
+}()
+
+func Folder(name string, must bool) string {
+	if strings.Contains(name, "/") || name == "" || name == "." || name == ".." {
+		cli.Fail("bad pane name '%s'", name)
+	}
+	d := filepath.Join(Root, name)
+	if must && !Exists(filepath.Join(d, "STATUS.md")) {
+		cli.Fail("no pane '%s': run tldp init %s", name, name)
+	}
+	return d
+}
+
+// Unread gives the inbox's size and how much of it was read. The mark is a byte offset that wait advances,
+// so two waits never return the same note.
+func Unread(d string) (size, seen int64) {
+	if info, err := os.Stat(filepath.Join(d, "INBOX.md")); err == nil {
+		size = info.Size()
+	}
+	seen, _ = strconv.ParseInt(strings.TrimSpace(Read(filepath.Join(d, ".inbox_read"))), 10, 64)
+	if seen > size { // someone cleared the inbox, so all of it is new
+		seen = 0
+	}
+	return
+}
+
+// Listening says whether a wait is running, and watching the same of a changed.
+func Listening(d string) bool { return held(filepath.Join(d, ".wait.lock")) }
+
+func Watching(d string) bool { return held(filepath.Join(d, ".changed.lock")) }
+
+// Deliver adds a note and says whether it wakes the agent. Asked first, because a woken agent no longer listens.
+func Deliver(d, who, text string) (heard bool, err error) {
+	heard = Listening(d)
+	return heard, AddNote(d, who, text)
+}
+
+func AddNote(d, who, text string) error {
+	lines := str.Lines(strings.TrimSpace(text))
+	for i, l := range lines {
+		lines[i] = str.Clean(l)
+	}
+	f, err := os.OpenFile(filepath.Join(d, "INBOX.md"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	// Indented, so a note can't pass off its second line as someone else's.
+	_, err = fmt.Fprintf(f, "- %s [%s] %s\n", time.Now().Format("01-02 15:04"), who, strings.Join(lines, "\n  "))
+	return err
+}
+
+func UserName(fallback string) string {
+	if who := os.Getenv("USER"); who != "" {
+		return who
+	}
+	return fallback
+}

@@ -1,0 +1,208 @@
+package pane
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
+	"github.com/hung-eggie-do-covergo/tldp/internal/status"
+	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
+)
+
+var stepMark = regexp.MustCompile(ui.ZoneMark + `step:(\d+)\x1b`)
+
+// numbered marks each step with its line number, which clean text can't contain, so that drawing can say which is which.
+func numbered(doc []string) []string {
+	out := append([]string{}, doc...)
+	for i := range out {
+		if status.StepAt(doc, i) != nil {
+			out[i] += "\x00" + strconv.Itoa(i)
+		}
+	}
+	return out
+}
+
+// touchable takes the number off a line, and gives what makes its drawn rows clickable.
+func touchable(l string) (string, func([]string) []string) {
+	l, id, ok := strings.Cut(l, "\x00")
+	return l, func(rows []string) []string {
+		if ok {
+			on, off := "\033]8;;"+ui.ZoneMark+"step:"+id+"\033\\", "\033]8;;\033\\"
+			for i, r := range rows {
+				rows[i] = on + strings.ReplaceAll(r, off, off+on) + off // a link inside ends the zone, so start it again
+			}
+		}
+		return rows
+	}
+}
+
+func stepOf(row string) int {
+	if m := stepMark.FindStringSubmatch(row); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		return n
+	}
+	return -1
+}
+
+// unlisted is what a busy agent does while it has marked no step, or "".
+func (p *Pane) unlisted() string {
+	if p.who == nil || p.who.State != "working" || p.busySince.IsZero() || time.Since(p.busySince) < 10*time.Second {
+		return ""
+	}
+	steps, _ := status.CutLogs(p.status)
+	for _, l := range steps {
+		if m := status.StepRow.FindStringSubmatch(l); m != nil && m[1] == "~" {
+			return ""
+		}
+	}
+	return str.Or(p.who.Msg, "Working on something")
+}
+
+// --- in the pane
+
+// stepKeys are the actions on the chosen step, and the mode each one types in.
+var stepKeys = map[string]string{"step_tick": "tick", "step_approve": "approve", "step_after": "after", "step_before": "before", "step_comment": "comment"}
+
+func (p *Pane) typing() bool {
+	return p.mode != "" && p.mode != "panel" && p.mode != "theme" && p.mode != "ask"
+}
+
+// chosen is the step the human is on, as it is now.
+func (p *Pane) chosen() *status.Step {
+	if p.step != nil {
+		p.step = p.step.Find(p.status)
+	}
+	return p.step
+}
+
+// choose moves to the next step on screen (by 1 or -1), or scrolls when there is none that way.
+func (p *Pane) choose(by int) {
+	at, s := -1, p.chosen()
+	for i, n := range p.view.Steps {
+		if s != nil && n == s.At {
+			at = i
+		}
+	}
+	to := at + by
+	if at < 0 {
+		to = 0
+		for to < len(p.view.Rows)-1 && p.view.Rows[to] < p.view.Scroll {
+			to++
+		}
+	}
+	if to < 0 || to >= len(p.view.Steps) {
+		p.view.Scroll = max(0, min(p.view.Scroll+by, p.view.Most))
+		return
+	}
+	p.step, p.view.Follow = status.StepAt(p.status, p.view.Steps[to]), true
+}
+
+// ask opens the line where the human can say more about the step.
+func (p *Pane) ask(what string) {
+	s := p.chosen()
+	switch {
+	case what == "approve" && p.asked != nil: // it can't go on before that
+		p.enter("ask")
+		p.pick = p.asked.On
+	case s == nil:
+		p.say("choose a step first, with ↑ ↓ or a click", 6)
+	case what == "approve" && s.Done():
+		p.say("that step is done already", 6)
+	default:
+		if what == "tick" && s.Done() {
+			what = "untick"
+		}
+		p.enter(what)
+		p.view.Follow = true
+	}
+}
+
+// tell sends what the human decided about the step.
+func (p *Pane) tell(what, text string) {
+	s, text := p.step, strings.TrimSpace(text)
+	if s == nil || text == "" && (what == "after" || what == "before" || what == "comment") {
+		return
+	}
+	if what == "approve" {
+		p.approve(s, text)
+		return
+	}
+	if err := s.Change(p.D, what, text); err != nil {
+		p.say(err.Error(), 6)
+		return
+	}
+	p.reread()
+	p.send(s.Answer(what, text))
+}
+
+// approve types into the agent's terminal: any program can write a note, so agents don't take one as a yes.
+func (p *Pane) approve(s *status.Step, text string) {
+	at := mux.AgentAt(p.D)
+	if at == nil || at.Mux == "" || p.who == nil {
+		p.say("no agent linked: approve it in the agent's terminal", 6)
+		return
+	}
+	said, ok := mux.TypeIn(at, p.who.State, s.Answer("approve", text))
+	if ok {
+		if said == "" {
+			said = "approved, the agent has it"
+		}
+		if err := s.Change(p.D, "approve", ""); err == nil {
+			p.reread()
+		}
+	}
+	p.say(said, 6)
+}
+
+// stepHints are the keys for the chosen step.
+func (p *Pane) stepHints(s *status.Step) (hints []ui.Hint) {
+	tick := map[bool]string{true: "untick", false: "tick"}[s.Done()]
+	list := [][2]string{{"step_tick", tick}, {"step_after", "add after"}, {"step_before", "add before"}, {"step_comment", "comment"}}
+	if s.Yours && !s.Done() {
+		list = append([][2]string{{"step_approve", "approve"}, {"step_tick", "done"}}, list[1:]...)
+	} else if !s.Done() && !strings.Contains(s.Line, "(approved)") {
+		list = append(list, [2]string{"step_approve", "approve"})
+	}
+	for _, x := range list {
+		if key := p.Config.KeyOf(x[0]); key != "" {
+			hints = append(hints, ui.Hint{key, x[1]})
+		}
+	}
+	return
+}
+
+// stepBox is the input line, which says what will happen and what is worth adding.
+func (p *Pane) stepBox(n, rows int) []string {
+	s := p.step
+	if s == nil {
+		return nil
+	}
+	title, hint, does := "tick", "how or where it was done, if it helps", "tick"
+	switch p.mode {
+	case "untick":
+		title, hint, does = "untick", "what looks wrong? the agent will check it again", "untick"
+		if s.Yours {
+			hint = "why? the agent will hold off"
+		}
+	case "tick":
+		if s.Yours {
+			title, hint, does = "done", "anything the agent should know", "send"
+		}
+	case "approve":
+		title, hint, does = "approve", "any condition? the agent goes ahead with this", "approve"
+	case "after":
+		title, hint, does = "after", "what still has to be done?", "add"
+	case "before":
+		title, hint, does = "before", "what has to come first?", "add"
+	case "comment":
+		title, hint, does = "about", "tell the agent", "send"
+	}
+	box := ui.InputBox(title+` "`+str.Short(s.Text, max(4, n-str.Size(title)-10))+`"`, p.text, n, rows)
+	if p.text == "" {
+		box[len(box)-1] += ui.Paint(str.Short(hint, max(1, n-4)), "dim")
+	}
+	return append(box, ui.Bar([]ui.Hint{{"enter", does}, {"esc", "cancel"}}, nil, n))
+}

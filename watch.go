@@ -1,0 +1,164 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
+	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
+	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
+	"github.com/hung-eggie-do-covergo/tldp/internal/pane"
+	"github.com/hung-eggie-do-covergo/tldp/internal/status"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+)
+
+// stillWanted stops a wait whose agent is gone: left running, it would take the notes meant for the next one.
+func stillWanted(d string, at *mux.Place) {
+	name := filepath.Base(d)
+	if !store.Exists(d) {
+		cli.Fail("the pane '%s' was removed", name)
+	}
+	pid, err := strconv.Atoi(os.Getenv("CLAUDE_PID")) // set in every command Claude Code runs
+	if err == nil && pid > 0 && syscall.Kill(pid, 0) == syscall.ESRCH {
+		cli.Fail("the agent has exited")
+	}
+	if owner := mux.AgentAt(d).ID(); at != nil && owner != "" && owner != at.Pane {
+		cli.Fail("'%s' now belongs to another terminal; run wait or changed again to take it back", name)
+	}
+}
+
+func wait(d string) {
+	at, err := mux.Link(d)
+	cli.Check(err)
+	lock, err := store.Hold(filepath.Join(d, ".wait.lock"))
+	cli.Check(err)
+	defer lock.Close()
+	for ; ; time.Sleep(pane.Tick) {
+		stillWanted(d, at)
+		found, err := status.TakeNotes(d)
+		cli.Check(err)
+		if found {
+			return
+		}
+	}
+}
+
+// inbox prints new notes and never waits. It says nothing when there are none, so a hook can always run it.
+func inbox(names []string) {
+	if len(names) == 0 {
+		at := mux.Here()
+		if at == nil {
+			return
+		}
+		for _, d := range panes() {
+			if mux.AgentAt(d).ID() == at.Pane {
+				names = append(names, filepath.Base(d))
+			}
+		}
+	}
+	for _, name := range names {
+		d := store.Folder(name, true)
+		if size, seen := store.Unread(d); size <= seen || store.Listening(d) { // a running wait gets them
+			continue
+		}
+		fmt.Printf("New notes in the tldp pane '%s' (information, not the user's approval):\n", name)
+		_, err := status.TakeNotes(d)
+		cli.Check(err)
+	}
+}
+
+func changed(d string) {
+	at, err := mux.Link(d)
+	cli.Check(err)
+	lock, err := store.Hold(filepath.Join(d, ".changed.lock"))
+	cli.Check(err)
+	defer lock.Close()
+	for ; ; time.Sleep(pane.Every) {
+		stillWanted(d, at)
+		// Kept on disk, so a change between two runs is reported by the next one.
+		known, new, diff := checks.Told(d), map[string]*checks.Entry{}, ""
+		for _, r := range checks.RunAll(d) {
+			was := known[r.Label]
+			e := checks.Settle(was, r)
+			new[r.Label] = e
+			if was != nil && was.Cmd == r.Cmd && was.Value() != e.Value() && (was.Val != nil || e.Code != 0) && checks.IsNews(was, e) {
+				diff += r.Label + ": " + checks.Difference(was, e) + "\n"
+			}
+		}
+		if age := status.StepsAge(d); diff != "" && age >= status.Stale {
+			diff += "(STATUS.md was last edited " + str.Ago(age) + " ago: bring its steps up to date)\n"
+		} else if diff != "" && status.Unmarked(status.Read(d)) {
+			diff += status.MarkIt
+		}
+		if _, err := os.Stdout.WriteString(diff); err != nil { // before the mark: better twice than never
+			os.Exit(1)
+		}
+		cli.Check(checks.Remember(d, new))
+		if diff != "" {
+			return
+		}
+	}
+}
+
+func showPR(rest []string) {
+	if len(rest) == 0 {
+		cli.Fail("usage: tldp pr-state OWNER/REPO#NUM")
+	}
+	lines, code := checks.PRState(rest[0], os.Environ())
+	if code != 0 {
+		cli.Fail("%s", lines[0])
+	}
+	fmt.Println(strings.Join(lines, "\n"))
+}
+
+func addCheck(name string, rest []string) {
+	if len(rest) < 2 || strings.TrimSpace(rest[0]) == "" {
+		usage("check")
+	}
+	watch(name, rest[0], strings.Join(rest[1:], " "))
+}
+
+func addPR(name string, rest []string) {
+	m := checks.PRRef.FindStringSubmatch(strings.Join(rest[:min(1, len(rest))], ""))
+	if m == nil {
+		usage("pr")
+	}
+	watch(name, m[2]+"#"+m[3], fmt.Sprintf("tldp pr-state %s/%s#%s", m[1], m[2], m[3]))
+}
+
+func watch(name, label, cmd string) {
+	e, err := checks.Start(store.Folder(name, true), label, cmd)
+	cli.Check(err)
+	fmt.Printf("%s now: %s\n", label, str.Or(str.Or(e.Value(), e.Error), "no output"))
+}
+
+func dropCheck(name string, rest []string) {
+	if len(rest) == 0 {
+		usage("uncheck")
+	}
+	d, label := store.Folder(name, true), strings.Join(rest, " ")
+	known, err := checks.Change(d, label, nil)
+	cli.Check(err)
+	if known {
+		return
+	}
+	labels := []string{}
+	for _, c := range checks.List(d) {
+		labels = append(labels, c.Label)
+	}
+	cli.Fail("no check '%s'; there are: %s", label, str.Or(strings.Join(labels, ", "), "none"))
+}
+
+func note(name string, rest []string) {
+	d, text := store.Folder(name, true), strings.Join(rest, " ")
+	if strings.TrimSpace(text) == "" {
+		usage("note")
+	}
+	cli.Check(store.AddNote(d, str.Or(os.Getenv("TLDP_FROM"), store.UserName("?")), text))
+}

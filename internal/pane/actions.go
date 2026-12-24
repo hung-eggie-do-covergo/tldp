@@ -1,0 +1,189 @@
+package pane
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
+	"github.com/hung-eggie-do-covergo/tldp/internal/config"
+	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
+	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
+)
+
+// --- what the human can do
+
+func arg(args map[string]any, name string) string {
+	s, _ := args[name].(string)
+	return s
+}
+
+func (p *Pane) do(action string, args map[string]any) {
+	number := p.Config.Runs[action]
+	if n, ok := strings.CutPrefix(action, "lua:"); ok {
+		number, _ = strconv.Atoi(n)
+	}
+	move, isTab := ui.TabKeys[action]
+	scroll, isScroll := ui.Scrolls[action]
+	about, isStep := stepKeys[action]
+	switch {
+	case number > 0:
+		p.runLua(number, args)
+	case isStep:
+		p.ask(about)
+	case isTab:
+		p.switchTab(move, strings.HasPrefix(action, "tab_"))
+	case isScroll:
+		p.view.Scroll = max(0, min(p.view.Scroll+scroll, p.view.Most))
+	default:
+		p.doNamed(action, args)
+	}
+}
+
+func (p *Pane) doNamed(action string, args map[string]any) {
+	switch action {
+	case "note":
+		if text := arg(args, "text"); text != "" {
+			p.send(text)
+		} else {
+			p.enter("note")
+		}
+	case "next_step":
+		p.choose(1)
+	case "previous_step":
+		p.choose(-1)
+	case "panel":
+		p.enter("panel")
+	case "refresh":
+		select {
+		case p.again <- true:
+		default:
+		}
+	case "done":
+		p.view.All = !p.view.All
+	case "reload":
+		p.configure()
+		if p.Config.Error == "" {
+			p.say("reloaded", 6)
+		}
+	case "quit":
+		p.Over = true
+	case "open":
+		if err := ui.Browse(arg(args, "url")); err != nil {
+			p.say("could not open the browser: "+err.Error(), 6)
+		}
+	case "theme":
+		p.useTheme(arg(args, "name"))
+	case "go", "poke", "review":
+		p.doWithAgent(action)
+	}
+}
+
+func (p *Pane) doWithAgent(action string) {
+	at := mux.AgentAt(p.D)
+	if at == nil || at.Mux == "" {
+		p.say("no agent linked: run tldp link in its terminal", 6)
+		return
+	}
+	switch action {
+	case "go":
+		p.say(mux.GoTo(at), 6)
+	case "review":
+		p.Lent, p.Back = cli.OwnCommand("review", p.name), func(said string) { p.say(said, 6) }
+	case "poke":
+		if p.heard {
+			p.say("the agent is listening, a note wakes it", 6)
+			return
+		}
+		state := "gone"
+		if p.who != nil {
+			state = p.who.State
+		}
+		p.say(mux.Poke(at, state, p.name), 6)
+	}
+}
+
+// switchTab goes to a tab by its place in the bar, or by so many from this one.
+func (p *Pane) switchTab(to int, byPlace bool) {
+	all := len(p.view.Tabs)
+	if all == 0 {
+		return
+	}
+	if !byPlace {
+		to = (slices.Index(p.view.Tabs, p.view.Tab) + to + all) % all
+	}
+	if to < all {
+		p.view.Tab, p.view.Scroll, p.step = p.view.Tabs[to], 0, nil
+	}
+}
+
+func (p *Pane) useTheme(name string) {
+	switch {
+	case name == "":
+		p.enter("theme")
+	case !slices.Contains(p.Config.Themes.Names, name):
+		p.say(fmt.Sprintf("no theme '%s'", name), 6)
+	default:
+		p.preview(name)
+		if name != p.Config.Set.Theme {
+			p.say(fmt.Sprintf(`%s; keep it with tldp.set{ theme = "%s" }`, name, name), 6)
+		}
+	}
+}
+
+// runLua calls a function of init.lua with what it may want to know.
+func (p *Pane) runLua(number int, args map[string]any) {
+	facts := map[string]any{"name": p.name, "dir": p.D, "cwd": "", "agent": "", "state": "", "listening": p.heard}
+	if at := mux.AgentAt(p.D); at != nil && at.Mux != "" {
+		facts["cwd"] = at.Cwd
+	}
+	if p.who != nil {
+		facts["agent"], facts["state"] = p.who.Name, p.who.State
+	}
+	config := p.Config
+	go proc.Guard(func() { p.callLua(config, number, facts, args) })
+}
+
+func (p *Pane) callLua(config *config.Config, number int, about, args map[string]any) {
+	todo, err := config.Call(number, about, args)
+	p.Mu.Lock()
+	defer p.Mu.Unlock()
+	if err != nil {
+		p.say(err.Error(), 15)
+	}
+	for _, x := range todo {
+		switch {
+		case x.Op == "say":
+			p.say(x.Text, 6)
+		case x.Op == "note":
+			p.send(x.Text)
+		case p.Config.Known(x.Text):
+			p.do(x.Text, x.Args)
+		default:
+			p.say(fmt.Sprintf("no action '%s'", x.Text), 6)
+		}
+	}
+}
+
+func (p *Pane) send(text string) {
+	heard, err := store.Deliver(p.D, store.UserName("human"), text)
+	if err != nil {
+		p.say("the note was not saved: "+err.Error(), 15)
+		return
+	}
+	p.heard = heard
+	said := "saved, but the agent isn't listening"
+	if p.heard {
+		said = "sent, the agent is waking up"
+	} else if key := p.Config.KeyOf("poke"); p.who != nil && key != "" {
+		said += ": " + key + " pokes it"
+	}
+	p.say(said, 6)
+}
+
+func startsWith(keys, seq []string) bool {
+	return len(keys) >= len(seq) && slices.Equal(keys[:len(seq)], seq)
+}
