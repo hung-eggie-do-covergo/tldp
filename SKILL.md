@@ -1,6 +1,6 @@
 ---
 name: tldp
-description: Keep a live status pane beside this agent's terminal, with an inbox that wakes the agent. Use when a task runs long or waits on outside events (CI, reviews, deploys), when the user asks for a status pane or sidebar, when they want to review your diff, or to leave a note for another agent's pane.
+description: Keep a live status pane beside this agent's terminal, with an inbox that wakes the agent. Use when a task runs long or waits on outside events (CI, reviews, deploys), when the user asks for a status pane or sidebar, when they want to review your diff, when you start or lead agents in other terminals (delegating, orchestrating, fanning out), or to leave a note for another agent's pane.
 ---
 
 # tl;dp
@@ -44,15 +44,17 @@ later another way, write it in STATUS.md under "## Scheduled".
 
 ## If you delegate to other agents
 
-Each agent you start in its own terminal gets its own pane name, steps and inbox, and you hear how it is doing:
+This works with any way of starting them: a script, another skill, or the terminal's own commands. Open your own pane first.
+Then, right after each agent has started, and for those already running, register it yourself without asking:
 
 ```bash
 tldp team <you> add <worker> --pane <its terminal's id> --cwd <its folder> "<what it is for>"
 ```
 
-It prints what to put in the worker's prompt. Without `--pane` the worker links itself when it runs `tldp wait`.
-
-- `changed` now also wakes you when a worker finishes, stops, exits, or needs the user. It stays quiet while they get on.
+- The id is in the output of what started it: `block:...` in Rex, `%5` in tmux, `w1:p2` in herdr. If not, list the terminals.
+- The command prints a few lines for the worker. Put them in its first prompt, or send them the way you steer it.
+- A worker that never uses tldp still shows as working, idle, asking or gone. It just has no steps, and reads no notes.
+- Run `tldp changed <you>` in the background: it now also wakes you when a worker finishes, stops, exits, or needs the user. It stays quiet while they get on.
 - `tldp team <you>` shows every worker: its state, open steps and what it waits for. Read it when you wake, before you decide.
 - `TLDP_FROM=<you> tldp step <worker> add "<step>" [--after "<step>"]`, or `remove "<step>"`, changes its list and tells it.
   Don't edit its STATUS.md yourself.
