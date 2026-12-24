@@ -90,17 +90,22 @@ func changed(d string) {
 		stillWanted(d, at)
 		// Kept on disk, so a change between two runs is reported by the next one.
 		known, new, diff, merged := checks.Told(d), map[string]*checks.Entry{}, "", false
+		aboutTeam := false
 		for _, r := range checks.RunAll(d) {
 			was := known[r.Label]
 			e := checks.Settle(was, r)
 			new[r.Label] = e
 			if was != nil && was.Cmd == r.Cmd && was.Value() != e.Value() && (was.Val != nil || e.Code != 0) && checks.IsNews(was, e) {
 				diff += r.Label + ": " + checks.Difference(was, e) + "\n"
+				aboutTeam = aboutTeam || checks.MemberOf(r.Cmd) != ""
 				merged = merged || e.Value() == "merged"
 			}
 		}
 		if diff != "" {
 			diff += upkeep(d, merged)
+			if aboutTeam {
+				diff += "(tldp team " + filepath.Base(d) + " shows how all your agents are doing.)\n"
+			}
 		}
 		if _, err := os.Stdout.WriteString(diff); err != nil { // before the mark: better twice than never
 			os.Exit(1)

@@ -13,6 +13,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
@@ -129,6 +130,9 @@ type Frame struct {
 	Jobs          []session.Job
 	Doing         string   // what the agent works on without having marked a step
 	Asked         []string // the question the agent waits on
+	Team          []team.Member
+	Lead          string // who leads this agent
+	Over          bool   // shown in another agent's pane
 
 	known map[string]string // set by draw: who owns which repo
 	spin  string
@@ -143,6 +147,7 @@ type overview struct {
 	planned     []string
 	own         []string // what the agent itself wrote under Scheduled
 	now, doing  []string
+	team        []string
 }
 
 // draw gives one screen as a list of lines.
@@ -162,7 +167,8 @@ func (f Frame) draw() []string {
 	o.status, o.parts, o.logs = doc, status.Sections(doc), status.Sections(logs)
 	o.live, o.broken = f.live()
 	o.planned, o.doing = f.planned(o.own), f.doing()
-	o.now = nowLines(slices.Concat(o.parts, []status.Section{{"", o.own}}), f.Live, f.Width, f.known, f.spin)
+	o.team = f.teamLines()
+	o.now = nowLines(slices.Concat(o.parts, []status.Section{{"", o.own}, {"", f.wants()}}), f.Live, f.Width, f.known, f.spin)
 
 	tabs := f.tabs(o)
 	f.View.offer(tabs)
@@ -186,6 +192,13 @@ func (f Frame) draw() []string {
 // head is the title, the agent and the progress.
 func (f Frame) head(doc []string) []string {
 	head := []string{ui.Fit(status.Title(doc, f.Name), f.Width, f.known, "title")}
+	if f.Lead != "" && f.Height > 12 {
+		mark, does := "↑ led by "+f.Lead, "do:lead"
+		if f.Over {
+			mark, does = "‹ "+f.Lead+" / "+f.Name, "do:back"
+		}
+		head = append([]string{ui.Clickable(does, ui.Paint(str.Short(mark, f.Width), "accent"))}, head...)
+	}
 	if f.Who != nil {
 		who := *f.Who
 		if f.Doing != "" {
@@ -228,7 +241,9 @@ func (f Frame) progress(done, all, mine int) string {
 
 // live draws the checks: open PRs, merged ones, then the rest. broken says whether one of them is.
 func (f Frame) live() (body []string, broken bool) {
-	if len(f.Live) == 0 && !f.Busy {
+	all := len(f.Live)
+	f.Live = slices.DeleteFunc(slices.Clone(f.Live), func(e *checks.Entry) bool { return checks.MemberOf(e.Cmd) != "" }) // they have their own list
+	if len(f.Live) == 0 && (all > 0 || !f.Busy) {
 		return
 	}
 	title := heading("Live", 0, 0, f.Width, f.known)
@@ -302,7 +317,10 @@ func (f Frame) tabs(o overview) []Tab {
 	if len(o.now) > 0 {
 		tabs, enough = append(tabs, Tab{Name: "Now"}), enough+1
 	}
-	if len(f.Live) > 0 {
+	if len(f.Team) > 0 {
+		tabs = append(tabs, Tab{"Agents", strconv.Itoa(len(f.Team)), styled("warn", len(f.wants()) > 0)})
+	}
+	if len(o.live) > 0 && len(f.Live) > 0 {
 		tabs = append(tabs, Tab{"Live", "", styled("bad", o.broken)})
 	}
 	if len(f.Jobs) > 0 {
@@ -332,6 +350,8 @@ func (o overview) choose(tab string, done int) (above, doc []string, _ int) {
 	switch {
 	case tab == "Now":
 		return slices.Concat(o.doing, gap, o.now), nil, 0
+	case tab == "Agents" && o.team != nil:
+		return o.team, nil, 0
 	case tab == "Live":
 		return o.live, nil, 0
 	case tab == "Scheduled" && o.planned != nil:
@@ -344,7 +364,7 @@ func (o overview) choose(tab string, done int) (above, doc []string, _ int) {
 			}
 		}
 	}
-	return slices.Concat(o.live, o.planned, gap, o.doing), o.status, done
+	return slices.Concat(o.team, o.live, o.planned, gap, o.doing), o.status, done
 }
 
 // body puts the steps under what is above them. When that is too long, finished ones become a count.

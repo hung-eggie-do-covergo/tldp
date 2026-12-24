@@ -140,6 +140,8 @@ var Actions = []Action{
 	{"step_after", "Step", "Add a step after", "Goes into the list, and the agent hears there is more to do."},
 	{"step_before", "Step", "Add a step before", "Goes into the list, and the agent hears what has to come first."},
 	{"step_comment", "Step", "Comment", "A note to the agent about this step."},
+	{"step_remove", "Step", "Remove the step", "Takes it out of the list, and the agent hears not to do it."},
+	{"agents", "Agent", "Find an agent", "The agents this one leads, or the lead and the others: go to their terminals, or see their steps here."},
 	{"note", "Agent", "Write a note", "Goes to the agent's inbox and wakes it if it is listening."},
 	{"review", "Agent", "Review the changes", "Comment on the agent's diff, line by line. Sending your comments wakes it."},
 	{"go", "Agent", "Go to the agent", "Switches to the terminal the agent runs in."},
@@ -153,7 +155,7 @@ var Actions = []Action{
 }
 
 var DefaultKeys = [][2]string{{"n", "note"}, {"g", "go"}, {"p", "poke"}, {"r", "review"}, {"space", "panel"}, {":", "panel"}, {"?", "panel"}, {"t", "theme"}, {"R", "reload"}, {"q", "quit"}, {"d", "done"},
-	{"x", "step_tick"}, {"enter", "step_tick"}, {"y", "step_approve"}, {"a", "step_after"}, {"b", "step_before"}, {"c", "step_comment"},
+	{"x", "step_tick"}, {"enter", "step_tick"}, {"y", "step_approve"}, {"a", "step_after"}, {"b", "step_before"}, {"c", "step_comment"}, {"X", "step_remove"}, {"f", "agents"},
 	{"down", "next_step"}, {"up", "previous_step"}, {"j", "next_step"}, {"k", "previous_step"}, {"pagedown", "page_down"}, {"pageup", "page_up"}, {"home", "top"}, {"end", "bottom"},
 	{"right", "next_tab"}, {"left", "previous_tab"}, {"tab", "next_tab"}, {"shift+tab", "previous_tab"},
 	{"1", "tab_1"}, {"2", "tab_2"}, {"3", "tab_3"}, {"4", "tab_4"}, {"5", "tab_5"}, {"6", "tab_6"}, {"7", "tab_7"}, {"8", "tab_8"}, {"9", "tab_9"}}

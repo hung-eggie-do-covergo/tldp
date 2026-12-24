@@ -7,6 +7,7 @@ import (
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
@@ -38,6 +39,12 @@ func (p *Pane) write(k ui.Key, pasted bool) {
 			p.runRow(found[at])
 		}
 	case "tab":
+		if p.mode == "agents" {
+			if last >= 0 && !pasted {
+				p.show(found[at].Title)
+			}
+			break
+		}
 		if p.mode == "after" || p.mode == "before" {
 			if !pasted {
 				what, text := p.mode, p.text
@@ -90,6 +97,7 @@ func (p *Pane) finish() {
 		p.tell(mode, text)
 	} else if strings.TrimSpace(text) != "" {
 		p.send(text)
+		team.Tell(p.D, "I sent it this note: "+text)
 	}
 }
 
@@ -131,8 +139,11 @@ type Row struct {
 // choices gives the menu's rows that match what was typed.
 func (p *Pane) choices() (found []Row) {
 	rows := p.actionRows
-	if p.mode == "theme" {
+	switch p.mode {
+	case "theme":
 		rows = p.themeRows
+	case "agents":
+		rows = p.agentRows
 	}
 	words := strings.Fields(strings.ToLower(p.text))
 	for _, x := range rows() {
@@ -197,6 +208,8 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 	name := " Menu "
 	if p.mode == "theme" {
 		name = " Themes "
+	} else if p.mode == "agents" {
+		name = " Agents "
 	}
 	out := []string{ui.Paint("╭─", "dim") + ui.Paint(name, "title") + ui.Paint(strings.Repeat("─", wide-3-str.Size(name))+"╮", "dim")}
 	if typed := str.Last(p.text, inner-3); typed != "" {
@@ -224,7 +237,7 @@ func (p *Pane) menuRows(rows []Row, at, inner int) (listed []string, chosen int)
 		return []string{menuLine(ui.Paint("nothing matches", "dim"), 15, inner)}, 0
 	}
 	empty := menuLine("", 0, inner)
-	if p.mode == "theme" {
+	if p.mode != "panel" {
 		listed = append(listed, empty)
 	}
 	for i, x := range rows {
@@ -274,7 +287,7 @@ func (p *Pane) themeRow(name string, inner int) string {
 
 // menuDetail is the part below the rows: a line, then what the chosen one does or why it can't be used.
 func (p *Pane) menuDetail(rows []Row, at, inner, height int) []string {
-	if p.mode != "panel" || height < 14 {
+	if p.mode == "theme" || height < 14 {
 		return nil
 	}
 	text, tone := []string{}, "dim"

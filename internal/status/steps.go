@@ -113,6 +113,15 @@ func (s *Step) Answer(what, text string) string {
 			add("Stop working on it. If you have unfinished changes for it, tell me before you throw them away.")
 		}
 		add("Take a quick look at what is there, since later steps may build on it, then go on. If you can't find it, ask me instead of redoing it.")
+	case "remove":
+		add("I removed " + name + " from the list, with what was indented under it.")
+		mine("Why: ")
+		if s.Done() {
+			add("It was done, so leave the result as it is unless I say otherwise.")
+			break
+		}
+		add("Don't do it. If you have started, stop, and tell me about unfinished changes before you throw them away.")
+		add("If a later step can't be done without it, say so.")
 	case "after":
 		add(`There is still something to do. I added "` + text + `" right after ` + name + ".")
 		add("Do it in that order. If you are already past that point, do it next, and check whether it changes anything you did since.")
@@ -131,6 +140,67 @@ func (s *Step) Answer(what, text string) string {
 	}
 	add(file)
 	return strings.Join(lines, "\n")
+}
+
+// News is the same in one line, for the agent that leads this one.
+func (s *Step) News(what, text string) string {
+	if what == "approve" || strings.HasSuffix(what, " approved") {
+		said := `I approved "` + s.Text + `".`
+		if what != "approve" {
+			said = `I added "` + text + `" and approved it.`
+		} else if text != "" {
+			said += " " + text
+		}
+		return said
+	}
+	line, _, _ := strings.Cut(s.Answer(what, text), "\n")
+	if text != "" && !strings.Contains(line, text) {
+		line += " " + text
+	}
+	return line
+}
+
+// FindStep gives the only open step with these words, or the one that is exactly this.
+func FindStep(status []string, words string) (found *Step) {
+	n := 0
+	for i := range status {
+		s := StepAt(status, i)
+		if s == nil {
+			continue
+		}
+		if s.Text == words {
+			return s
+		}
+		if !s.Done() && strings.Contains(strings.ToLower(s.Text), strings.ToLower(words)) {
+			found, n = s, n+1
+		}
+	}
+	if n != 1 {
+		return nil
+	}
+	return
+}
+
+// Append adds a step after the last one, or as the first.
+func Append(d, text string) error {
+	doc := Read(d)
+	rest, _ := CutLogs(doc)
+	for i := len(rest) - 1; i >= 0; i-- {
+		if s := StepAt(rest, i); s != nil && s.Mark != 0 && Indented(s.Line) == 0 && !s.Yours && !waitingName.MatchString("## "+s.Section) {
+			return s.Change(d, "after", text)
+		}
+	}
+	f := filepath.Join(d, "STATUS.md")
+	old := store.Read(f)
+	if strings.Contains(old, NoSteps) {
+		return store.Replace(f, strings.Replace(old, NoSteps, "- [ ] "+text, 1))
+	}
+	return store.Replace(f, strings.TrimRight(old, "\n")+"\n\n## Steps\n- [ ] "+text+"\n")
+}
+
+func Added(text string) string {
+	return `I added "` + text + `" to your steps. Do it when you get there. If it isn't clear what I mean, ask before you start.` +
+		"\nSTATUS.md already shows this, so read it again before you edit it."
 }
 
 // NoSteps is what a new STATUS.md says.
@@ -184,6 +254,12 @@ func (s *Step) Change(d, what, text string) error {
 		lines[i] = strings.Replace(l, "(you)", "(approved)", 1)
 	case "approved": // ahead of its turn, so it isn't being worked on yet
 		lines[i] = strings.TrimRight(l, " \t\r") + " (approved)"
+	case "remove":
+		end := i + 1
+		for end < len(lines) && strings.TrimSpace(lines[end]) != "" && Indented(lines[end]) > Indented(l) {
+			end++
+		}
+		lines = append(lines[:i:i], lines[end:]...)
 	case "after", "before":
 		head := l[:Indented(l)] + "- ["
 		if at != nil {

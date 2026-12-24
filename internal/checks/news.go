@@ -26,6 +26,9 @@ func IsNews(old, new *Entry) bool {
 	if new.Code != 0 || old.Code != 0 || a == "" || b == "" {
 		return true
 	}
+	if MemberOf(new.Cmd) != "" {
+		return memberNews(a, b)
+	}
 	if !IsPR(new.Cmd) {
 		return !underway.MatchString(a) || !underway.MatchString(b) || underway.ReplaceAllString(a, "") != underway.ReplaceAllString(b, "")
 	}
@@ -70,6 +73,12 @@ var threadCount = regexp.MustCompile(`(\d+) open thread`)
 // AlertNews says what a check's change means to the human, or "". Quiet progress is left out; it is on the pane.
 func AlertNews(old, new *Entry) string {
 	if old == nil || new.Val == nil || old.Val == nil || *old.Val == *new.Val {
+		return ""
+	}
+	if MemberOf(new.Cmd) != "" {
+		if new.Code == 0 && memberNews(*old.Val, *new.Val) {
+			return *new.Val
+		}
 		return ""
 	}
 	if !IsPR(new.Cmd) {

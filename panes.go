@@ -21,11 +21,20 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
-// create makes the pane's folder if needed and links it to this terminal. Existing steps and notes stay.
+// create makes the pane's folder if needed and links it to this terminal.
 func create(name, title string) string {
+	d := makeFolder(name, title)
+	_, err := mux.Link(d)
+	cli.Check(err)
+	return d
+}
+
+// makeFolder leaves the steps and notes that are there.
+func makeFolder(name, title string) string {
 	d := store.Folder(name, false)
 	cli.Check(os.MkdirAll(d, 0o755))
 	if doc := filepath.Join(d, "STATUS.md"); !store.Exists(doc) {
@@ -35,8 +44,6 @@ func create(name, title string) string {
 	cli.Check(err)
 	f.Close()
 	cli.Check(store.Write(filepath.Join(d, ".path"), os.Getenv("PATH")))
-	_, err = mux.Link(d)
-	cli.Check(err)
 	return d
 }
 
@@ -82,8 +89,29 @@ func panes() (all []string) {
 	return
 }
 
+// byLead puts agents right after the one that leads them.
+func byLead(all []string) (out []string) {
+	for _, d := range all {
+		if team.Lead(d) != "" {
+			continue
+		}
+		out = append(out, d)
+		for _, w := range all {
+			if team.Lead(w) == filepath.Base(d) {
+				out = append(out, w)
+			}
+		}
+	}
+	for _, d := range all { // led by one that is itself led
+		if !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	return
+}
+
 func list() {
-	panes := panes()
+	panes := byLead(panes())
 	if len(panes) == 0 {
 		fmt.Printf("no panes in %s; run tldp to open one\n", store.Root)
 		return
@@ -125,7 +153,11 @@ func listed(d string) []string {
 	if size, seen := store.Unread(d); size > seen {
 		notes = "unread notes"
 	}
-	return []string{filepath.Base(d), state, open, notes, status.Title(status.Read(d), "")}
+	name := filepath.Base(d)
+	if team.Lead(d) != "" {
+		name = "└ " + name
+	}
+	return []string{name, state, open, notes, status.Title(status.Read(d), "")}
 }
 
 func showConfig() {

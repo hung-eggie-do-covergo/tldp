@@ -1,6 +1,6 @@
 # tl;dp guide
 
-[How waking works](#how-waking-works) · [Tabs](#tabs) · [Steps](#steps) · [Review](#review) · [Configuration](#configuration) ·
+[How waking works](#how-waking-works) · [Tabs](#tabs) · [Steps](#steps) · [Leading agents](#leading-agents) · [Review](#review) · [Configuration](#configuration) ·
 [Terminals](#terminals) · [Safety](#safety) · [Tests](#tests)
 
 `tldp --help` lists every command.
@@ -45,6 +45,7 @@ Choose a step with up and down, or click it. Each key opens a line where you can
 | `y` | approve | go ahead with this and nothing more |
 | `a` `b` | add a step after or before | there is more to do, and where it belongs |
 | `a` `b`, then `Tab` to send | add and approve | the same, and it needn't ask you again when it gets there |
+| `X` | remove | don't do it, and say so if work on it had started |
 | `c` | comment | what you typed, and which step it is about |
 
 `STATUS.md` changes at once, and the agent gets a note. An approval, `Tab` included, is different: it is typed into the
@@ -59,6 +60,26 @@ lines left out: `g` shows them all.
 
 When nobody has edited the steps for 10 minutes (`old_after` changes that), the progress line says how old they are. It turns yellow while the agent is
 working, because then they should have moved.
+
+## Leading agents
+
+For an agent that delegates to others, each in its own terminal. The lead registers them, and its skill tells it how:
+
+```bash
+tldp team LEAD add NAME --pane ID --cwd DIR "what it is for"
+```
+
+The lead's pane then lists its agents with their progress, what they are on and what they need from you.
+
+- Choose one and press `Enter`, or click it: its steps open in place, and every key works on that agent. `Esc` goes back.
+- `g` on a chosen agent goes to its terminal.
+- `f` finds an agent by name, from the lead's pane or any of its agents': `Enter` goes to its terminal, `Tab` shows it here.
+
+**What the lead hears.** `tldp changed` wakes it when an agent finishes, stops with steps left, exits or needs you, and not for
+ordinary progress. When you change an agent's steps, or send it a note or a review, the lead gets a note about that too.
+`tldp team LEAD` prints how all of them are doing.
+
+Agents that Claude Code runs inside its own session have no terminal, so they aren't listed.
 
 ## Mouse
 

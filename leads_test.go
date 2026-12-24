@@ -1,0 +1,122 @@
+package main
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/test"
+)
+
+// leads makes p lead the agents api and web, in a herdr that says what the test wants.
+func leads(t *testing.T) (x *tool, state func(who, s string), steps func(who, doc string)) {
+	x = newTool(t)
+	script(filepath.Join(x.tmp, "herdr"), "#!/bin/sh\ncat "+x.tmp+"/$3 2>/dev/null\n")
+	x.set("HERDR_PANE_ID", "lead")
+	x.set("HERDR_SOCKET_PATH", "/none")
+	state = func(who, s string) {
+		store.Replace(filepath.Join(x.tmp, who), `{"result":{"pane":{"agent":"a","agent_status":"`+s+`"}}}`)
+	}
+	steps = func(who, doc string) { store.Replace(filepath.Join(x.tmp, "root", who, "STATUS.md"), doc) }
+	state("api", "working")
+	state("web", "working")
+	test.Has(t, x.run("team", "p", "add", "api", "--pane", "api", "--cwd", "/shop/api", "The", "endpoint"),
+		"api now: working 0/0", `"p" leads you`, "TLDP_FROM=api tldp note p")
+	x.run("team", "p", "add", "web", "--pane", "web")
+	steps("api", "# The endpoint\n- [x] schema\n- [~] handler\n- [ ] tests\n")
+	steps("web", "# Page\n- [ ] form\n- [ ] deploy it (you)\n")
+	return
+}
+
+func TestTheLeadHearsHowItsAgentsAreDoing(t *testing.T) {
+	x, state, steps := leads(t)
+	p := x.start("changed", "p")
+	x.settled()
+	steps("api", "# The endpoint\n- [x] schema\n- [x] handler\n- [~] tests\n") // progress is no news
+	time.Sleep(700 * time.Millisecond)
+	test.Equal(t, p.alive(), true)
+	steps("api", "# The endpoint\n- [x] schema\n- [x] handler\n- [x] tests\n")
+	state("api", "idle")
+	test.Has(t, x.end(p), "api: working", "-> finished 3/3", "tldp team p shows")
+
+	for _, c := range [][3]string{{"idle", "# Page\n- [ ] form\n- [ ] deploy it (you)\n", "waits for the user: deploy it"},
+		{"blocked", "# Page\n- [~] form\n", "asks the user something"}, {"idle", "# Page\n- [ ] form\n- [ ] more\n", "stopped with 2 steps open"}} {
+		steps("web", c[1])
+		state("web", c[0])
+		test.Has(t, x.run("changed", "p"), "-> "+c[2])
+	}
+	store.Replace(filepath.Join(x.tmp, "web"), "{}")
+	test.Has(t, x.run("changed", "p"), "-> exited with 2 steps open")
+}
+
+func TestTheLeadsOverview(t *testing.T) {
+	x, state, _ := leads(t)
+	state("web", "idle")
+	out := x.run("team", "p")
+	test.Has(t, out, "api: working 1/3 · The endpoint\n  works in /shop/api\n", "  - [~] handler", "web: waits for the user: deploy it · Page", "  waits for the user: deploy it\n")
+	test.HasNot(t, out, "schema")
+	test.Matches(t, x.run("ls"), `(?s)p +not linked.*└ api +working.*└ web +idle`)
+	x.run("team", "p", "drop", "web")
+	test.HasNot(t, x.run("team", "p"), "web")
+	test.HasNot(t, x.run("ls"), "└ web")
+	test.Equal(t, store.Exists(filepath.Join(x.tmp, "root", "web", "STATUS.md")), true) // its own things stay
+	test.Has(t, x.run("team", "web"), "leads no agents")
+	for args, says := range map[string]string{"p add p": "can't lead itself", "p add a;b": "letters, digits", "api add p": "can't lead itself", "p drop no": "does not lead", "p add c --pane lead": "own terminal", "p what": "usage: tldp team"} {
+		test.Has(t, x.run(append([]string{"team"}, strings.Fields(args)...)...), says)
+	}
+}
+
+func TestChangingAnAgentsSteps(t *testing.T) {
+	x, _, steps := leads(t)
+	x.set("TLDP_FROM", "p")
+	file := func(who string) string { return store.Read(filepath.Join(x.tmp, "root", who, "STATUS.md")) }
+	p := x.start("wait", "api")
+	x.until("wait", func() bool { return store.Listening(filepath.Join(x.tmp, "root", "api")) })
+	test.Equal(t, x.run("step", "api", "add", "docs", "too"), "")
+	test.Has(t, x.end(p), "[p] I added \"docs too\" to your steps")
+	test.Has(t, x.run("step", "api", "add", "log it", "--after", "handler"), "isn't listening")
+	test.Equal(t, file("api"), "# The endpoint\n- [x] schema\n- [~] handler\n- [ ] log it\n- [ ] tests\n- [ ] docs too\n")
+	x.run("step", "api", "remove", "log")
+	test.HasNot(t, file("api"), "log it")
+	test.Has(t, x.run("step", "api", "remove", "t"), "no single step")
+	steps("web", "# Page\n\nNo steps yet. The agent writes them here.\n")
+	x.run("step", "web", "add", "first")
+	test.Equal(t, file("web"), "# Page\n\n- [ ] first\n")
+}
+
+func TestTmuxLeadingAgents(t *testing.T) {
+	x := newTmux(t)
+	worker := x.tmux("new-window", "-d", "-P", "-F", "#{pane_id}", "cat")
+	x.until("cat", func() bool { return x.tmux("display-message", "-p", "-t", worker, "#{pane_current_command}") == "cat" })
+	x.run("team", "p", "add", "api", "--pane", worker)
+	d := filepath.Join(x.tmp, "root", "api")
+	store.Write(filepath.Join(d, "STATUS.md"), "# Endpoint\n- [ ] handler\n- [ ] tests\n")
+	test.Has(t, x.run("team", "p"), "api: stopped with 2 steps open")
+	x.run("open", "p")
+	view := x.view("p")
+	keys := func(k ...string) { x.tmux(append([]string{"send-keys", "-t", view}, k...)...) }
+	x.shows(view, "Agents")
+	x.shows(view, "api")
+	keys("Down")
+	x.shows(view, "enter see its steps")
+	keys("Enter")
+	x.shows(view, "‹ p / api")
+	keys("Down")
+	x.shows(view, "x tick")
+	keys("X")
+	x.shows(view, `remove "handler"`)
+	keys("Enter")
+	x.until("removed", func() bool { return store.Read(filepath.Join(d, "STATUS.md")) == "# Endpoint\n- [ ] tests\n" })
+	x.until("told", func() bool {
+		return strings.Contains(store.Read(filepath.Join(x.d, "INBOX.md")), "About your agent api")
+	})
+	test.Has(t, store.Read(filepath.Join(d, "INBOX.md")), `I removed "handler"`)
+	keys("Escape")
+	x.shows(view, "Agents")
+	keys("f")
+	x.shows(view, "go to it")
+	keys("Tab") // Enter needs a tmux that someone looks at
+	x.shows(view, "‹ p / api")
+}

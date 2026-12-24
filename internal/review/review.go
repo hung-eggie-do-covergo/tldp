@@ -15,6 +15,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
@@ -44,6 +45,7 @@ func Run(name string, args []string) {
 	}
 	heard, err := store.Deliver(d, store.UserName("human"), reviewNote(top, found))
 	cli.Check(err)
+	team.Tell(d, fmt.Sprintf("I sent it a review of %s, %s.", top, str.Plural(len(found), "comment")))
 	if draft, ok := Drafts(d)[top]; ok && how == "builtin" { // only now that they are in the inbox
 		cli.Check(saveDraft(d, top, Draft{Seen: draft.Seen}))
 	}

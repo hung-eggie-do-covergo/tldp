@@ -63,6 +63,8 @@ Eight review comments in five minutes, for one key press.
 - **Answer its questions** and permission prompts from the pane.
 - **A checklist you can answer:** untick a step to have it checked again, add one, or approve one.
 - **Notes** to the agent, from you or from another agent.
+- **Agents that lead agents.** One pane shows every agent yours delegated to. Open one to change its steps, or jump to its
+  terminal. The lead hears when one finishes or gets stuck.
 - **Code review** in the terminal. Your comments go straight to the agent.
 
 ![Choosing a worktree, commenting on a line and on a selection, viewing side by side, marking files reviewed and sending. The agent wakes, fixes both, and the second review opens only the file that changed.](docs/review.gif)

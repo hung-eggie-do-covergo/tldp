@@ -8,7 +8,7 @@ import (
 )
 
 func (p *Pane) Clickable(does string) bool {
-	menu := p.mode == "panel" || p.mode == "theme"
+	menu := p.mode == "panel" || p.mode == "theme" || p.mode == "agents"
 	return ui.Always(does) || p.mode == "" || p.mode == "ask" && strings.HasPrefix(does, "ask:") || menu && strings.HasPrefix(does, "row:")
 }
 
@@ -17,7 +17,7 @@ func (p *Pane) Pointed(e ui.Mouse) {
 	answer := e.Number("ask")
 	action, does := strings.CutPrefix(e.Does, "do:")
 	switch {
-	case p.mode == "panel" || p.mode == "theme":
+	case p.mode == "panel" || p.mode == "theme" || p.mode == "agents":
 		switch {
 		case e.Kind == "wheel" && e.By < 0:
 			p.write(ui.Key{Name: "up"}, false)
@@ -47,15 +47,20 @@ func (p *Pane) Pointed(e ui.Mouse) {
 		p.view.Scroll = max(0, min(p.view.Scroll+e.By, p.view.Most))
 	case e.Kind != "click" || p.mode != "":
 	case tab >= 0 && tab < len(p.view.Tabs):
-		p.view.Tab, p.view.Scroll, p.step = p.view.Tabs[tab], 0, nil
+		p.view.Tab, p.view.Scroll, p.step, p.member = p.view.Tabs[tab], 0, nil, ""
 	case does:
 		p.do(action, nil)
+	case step >= members:
+		if step -= members; step < len(p.team) {
+			p.show(p.team[step].Name)
+		}
 	case step >= 0:
+		p.member = ""
 		again := p.step != nil && p.step.At == step
 		if p.step = status.StepAt(p.status, step); again || e.X < 2 { // the box itself, or a second click
 			p.ask("tick")
 		}
 	default:
-		p.step = nil
+		p.step, p.member = nil, ""
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
@@ -46,11 +47,20 @@ type Pane struct {
 	busySince time.Time
 	jobs      []session.Job
 	asked     *mux.Ask // what the agent waits for the human to answer
+	team      []team.Member
+	member    string // the delegated agent the human is on
+	lead      string // who leads this agent
+	look      chan bool
+
+	home     string // the pane's own name, while it shows another agent's
+	homeLive []*checks.Entry
+	homeWho  *mux.Who
+	homeTeam []team.Member
 }
 
 func New(name string) *Pane {
-	p := &Pane{name: name, D: store.Folder(name, true), again: make(chan bool, 1), lastAlert: map[string]time.Time{}}
-	p.Page = p
+	p := &Pane{name: name, D: store.Folder(name, true), again: make(chan bool, 1), look: make(chan bool, 1), lastAlert: map[string]time.Time{}}
+	p.Page, p.lead = p, team.Lead(p.D)
 	p.configure()
 	return p
 }
@@ -75,12 +85,14 @@ func (p *Pane) say(text string, seconds int) {
 }
 
 // notify pokes the human, unless they are looking at this pane or were told the same moments ago.
-func (p *Pane) notify(text string) {
-	if text == "" || !p.Config.Set.Notify || p.Focused || time.Since(p.lastAlert[text]) < 30*time.Second {
+func (p *Pane) notify(text string) { p.notifyAs(p.name, text) }
+
+func (p *Pane) notifyAs(name, text string) {
+	if text == "" || !p.Config.Set.Notify || p.Focused || time.Since(p.lastAlert[name+text]) < 30*time.Second {
 		return
 	}
-	p.lastAlert[text] = time.Now()
-	p.Alerts = append(p.Alerts, mux.Alert(mux.Here(), p.name, text)) // printed by the drawing loop, so it can't split a frame
+	p.lastAlert[name+text] = time.Now()
+	p.Alerts = append(p.Alerts, mux.Alert(mux.Here(), name, text)) // printed by the drawing loop, so it can't split a frame
 }
 
 func (p *Pane) agentChanged(old, new *mux.Who) {
@@ -135,10 +147,19 @@ func (p *Pane) poll() {
 	for {
 		p.Mu.Lock()
 		p.busy = true
+		d, home := p.D, p.home
 		p.Mu.Unlock()
-		results := checks.RunAll(p.D)
+		results, over := checks.RunAll(d), []checks.Result(nil)
+		if home != "" {
+			over = checks.RunAll(folder(home))
+		}
 		p.Mu.Lock()
-		p.Took(results)
+		if p.D == d { // else the human went to another agent meanwhile
+			p.Took(results)
+			if home != "" {
+				p.homeNews(over)
+			}
+		}
 		p.busy = false
 		p.Mu.Unlock()
 		select {
@@ -149,15 +170,22 @@ func (p *Pane) poll() {
 }
 
 func (p *Pane) watch() {
-	plan := &session.Schedule{}
-	for ; ; time.Sleep(Tick) {
+	plan, of := &session.Schedule{}, ""
+	for ; ; p.rest() {
 		var who *mux.Who
 		var jobs []session.Job
 		var asked *mux.Ask
 		p.Mu.Lock()
-		old := p.who
+		old, d, home, homeWho, mates := p.who, p.D, p.home, p.homeWho, p.team
 		p.Mu.Unlock()
-		if at := mux.AgentAt(p.D); at != nil {
+		if d != of {
+			plan, of = &session.Schedule{}, d
+		}
+		mates = team.All(d, mates)
+		if at := mux.AgentAt(folder(home)); home != "" && at != nil && at.Mux != "" {
+			homeWho = at.Agent(homeWho)
+		}
+		if at := mux.AgentAt(d); at != nil {
 			if at.Mux != "" {
 				who = at.Agent(old)
 				who.New = who.State == "gone" && at.Session == "" && (old == nil || old.New)
@@ -168,6 +196,14 @@ func (p *Pane) watch() {
 			jobs = session.StillPlanned(plan.Read(at.Session, time.Now()), who, time.Now())
 		}
 		p.Mu.Lock()
+		if p.D != d { // the human went to another agent meanwhile
+			p.Mu.Unlock()
+			continue
+		}
+		if was := p.homeWho; home != "" && was != nil && homeWho != nil && was.State != homeWho.State && homeWho.State == "blocked" {
+			p.notifyAs(home, "the agent needs your answer")
+		}
+		p.homeWho, p.team, p.lead = homeWho, mates, team.Lead(d)
 		p.who, p.jobs, p.asked = who, jobs, asked
 		if p.mode == "ask" && asked == nil {
 			p.enter("")
@@ -176,6 +212,14 @@ func (p *Pane) watch() {
 			p.agentChanged(old, who)
 		}
 		p.Mu.Unlock()
+	}
+}
+
+// rest waits for the next look, or until the human wants one now.
+func (p *Pane) rest() {
+	select {
+	case <-p.look:
+	case <-time.After(Tick):
 	}
 }
 
@@ -207,6 +251,14 @@ func (p *Pane) press(key string) {
 	}
 	if key == "esc" && p.step != nil {
 		p.step = nil
+		return
+	}
+	if key == "esc" && p.member != "" {
+		p.member = ""
+		return
+	}
+	if key == "esc" && p.home != "" {
+		p.show(p.home)
 		return
 	}
 	seq := append(append([]string{}, p.seq...), key)
@@ -247,6 +299,8 @@ func (p *Pane) footer(n, height int) (lines []string) {
 		return choose("answer")
 	case p.mode == "theme":
 		return choose("keep it")
+	case p.mode == "agents":
+		return append(lines, ui.Bar([]ui.Hint{{"↑↓", "choose"}, {"enter", "go to it"}, {"tab", "see it here"}, {"esc", "back"}}, nil, n))
 	case p.mode != "":
 		return choose("run")
 	case len(p.seq) > 0:
@@ -280,6 +334,15 @@ func (p *Pane) hints() (keys, right []ui.Hint) {
 	if p.step != nil {
 		return p.stepHints(p.step), []ui.Hint{{"esc", "back"}}
 	}
+	if p.member != "" {
+		keys = []ui.Hint{{"enter", "see its steps"}}
+		for _, x := range [][2]string{{"go", "go to it"}, {"note", "note"}, {"review", "review"}} {
+			if key := p.Config.KeyOf(x[0]); key != "" {
+				keys = append(keys, ui.Hint{key, x[1]})
+			}
+		}
+		return keys, []ui.Hint{{"esc", "back"}}
+	}
 	add := func(action, does string, useful bool) {
 		if key := p.Config.KeyOf(action); useful && key != "" && p.unavailable(action) == "" {
 			keys = append(keys, ui.Hint{key, does})
@@ -290,6 +353,7 @@ func (p *Pane) hints() (keys, right []ui.Hint) {
 	add("note", "note", true)
 	add("review", "review", true)
 	add("go", "agent", true)
+	add("agents", "find agent", len(p.team) > 0 || p.lead != "")
 	add("poke", "poke", size > seen)
 	if len(p.view.Steps) > 0 {
 		keys = append(keys, ui.Hint{"↑↓", "steps"})
@@ -300,7 +364,9 @@ func (p *Pane) hints() (keys, right []ui.Hint) {
 	if p.view.Most > 0 && len(p.view.Steps) == 0 {
 		keys = append(keys, ui.Hint{"↑↓", "scroll"})
 	}
-	if key := p.Config.KeyOf("panel"); key != "" {
+	if p.home != "" {
+		right = []ui.Hint{{"esc", "back to " + p.home}}
+	} else if key := p.Config.KeyOf("panel"); key != "" {
 		right = []ui.Hint{{key, "menu"}}
 	}
 	return
@@ -311,17 +377,19 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	p.status, p.view.Step = status, -1
 	if s := p.chosen(); s != nil {
 		p.view.Step = s.At
+	} else if i := p.memberAt(); i >= 0 {
+		p.view.Step = members + i
 	} else if p.typing() && p.mode != "note" {
 		p.enter("")
 		p.say("the agent just changed that step, look again", 6)
 	}
 	foot := p.footer(n, height)
 	lines := Frame{
-		Name: p.name, Dir: p.D, Status: numbered(status), Live: p.live, Busy: p.busy, Jobs: p.jobs,
+		Name: p.name, Dir: p.D, Status: numbered(status), Live: p.live, Team: p.team, Lead: p.lead, Over: p.home != "", Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Heard: p.heard, Blind: p.blind, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
 		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter,
 	}.draw()
-	if p.mode == "panel" || p.mode == "theme" {
+	if p.mode == "panel" || p.mode == "theme" || p.mode == "agents" {
 		p.coverWithMenu(lines, n, height-len(foot))
 	}
 	return lines

@@ -9,6 +9,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
@@ -64,10 +65,10 @@ func (p *Pane) unlisted() string {
 // --- in the pane
 
 // stepKeys are the actions on the chosen step, and the mode each one types in.
-var stepKeys = map[string]string{"step_tick": "tick", "step_approve": "approve", "step_after": "after", "step_before": "before", "step_comment": "comment"}
+var stepKeys = map[string]string{"step_tick": "tick", "step_approve": "approve", "step_after": "after", "step_before": "before", "step_comment": "comment", "step_remove": "remove"}
 
 func (p *Pane) typing() bool {
-	return p.mode != "" && p.mode != "panel" && p.mode != "theme" && p.mode != "ask"
+	return p.mode != "" && p.mode != "panel" && p.mode != "theme" && p.mode != "ask" && p.mode != "agents"
 }
 
 // chosen is the step the human is on, as it is now.
@@ -82,7 +83,7 @@ func (p *Pane) chosen() *status.Step {
 func (p *Pane) choose(by int) {
 	at, s := -1, p.chosen()
 	for i, n := range p.view.Steps {
-		if s != nil && n == s.At {
+		if s != nil && n == s.At || s == nil && p.member != "" && n == members+p.memberAt() {
 			at = i
 		}
 	}
@@ -97,7 +98,12 @@ func (p *Pane) choose(by int) {
 		p.view.Scroll = max(0, min(p.view.Scroll+by, p.view.Most))
 		return
 	}
-	p.step, p.view.Follow = status.StepAt(p.status, p.view.Steps[to]), true
+	id := p.view.Steps[to]
+	if p.step, p.member, p.view.Follow = nil, "", true; id < members {
+		p.step = status.StepAt(p.status, id)
+	} else if id -= members; id < len(p.team) {
+		p.member = p.team[id].Name
+	}
 }
 
 // ask opens the line where the human can say more about the step.
@@ -136,6 +142,7 @@ func (p *Pane) tell(what, text string) {
 	}
 	p.reread()
 	p.send(s.Answer(what, text))
+	team.Tell(p.D, s.News(what, text))
 }
 
 // addApproved adds a step the agent need not ask about. If the yes can't reach it, the step is added as any other.
@@ -153,11 +160,13 @@ func (p *Pane) addApproved(what, text string) {
 		p.reread()
 		p.send(s.Answer(what, text))
 		p.say("added, but not approved: "+said, 10)
+		team.Tell(p.D, s.News(what, text))
 		return
 	}
 	added := &status.Step{Text: text, Section: s.Section, At: s.At}
 	added.Change(p.D, "approved", "")
 	p.reread()
+	team.Tell(p.D, s.News(what+" approved", text))
 	p.say(str.Or(said, "added and approved, the agent has it"), 6)
 }
 
@@ -180,6 +189,7 @@ func (p *Pane) approve(s *status.Step, text string) {
 		if err := s.Change(p.D, "approve", ""); err == nil {
 			p.reread()
 		}
+		team.Tell(p.D, s.News("approve", text))
 	}
 	p.say(said, 6)
 }
@@ -187,7 +197,7 @@ func (p *Pane) approve(s *status.Step, text string) {
 // stepHints are the keys for the chosen step.
 func (p *Pane) stepHints(s *status.Step) (hints []ui.Hint) {
 	tick := map[bool]string{true: "untick", false: "tick"}[s.Done()]
-	list := [][2]string{{"step_tick", tick}, {"step_after", "add after"}, {"step_before", "add before"}, {"step_comment", "comment"}}
+	list := [][2]string{{"step_tick", tick}, {"step_after", "add after"}, {"step_before", "add before"}, {"step_comment", "comment"}, {"step_remove", "remove"}}
 	if s.Yours && !s.Done() {
 		list = append([][2]string{{"step_approve", "approve"}, {"step_tick", "done"}}, list[1:]...)
 	} else if !s.Done() && !strings.Contains(s.Line, "(approved)") {
@@ -224,6 +234,8 @@ func (p *Pane) stepBox(n, rows int) []string {
 		title, hint, does = "after", "what still has to be done?", "add"
 	case "before":
 		title, hint, does = "before", "what has to come first?", "add"
+	case "remove":
+		title, hint, does = "remove", "why? the agent hears not to do it", "remove"
 	case "comment":
 		title, hint, does = "about", "tell the agent", "send"
 	}

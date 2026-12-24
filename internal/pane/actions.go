@@ -29,6 +29,9 @@ func (p *Pane) do(action string, args map[string]any) {
 	move, isTab := ui.TabKeys[action]
 	scroll, isScroll := ui.Scrolls[action]
 	about, isStep := stepKeys[action]
+	if p.member != "" && p.onMember(action) {
+		return
+	}
 	switch {
 	case number > 0:
 		p.runLua(number, args)
@@ -57,6 +60,17 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 		p.choose(-1)
 	case "panel":
 		p.enter("panel")
+	case "agents":
+		if p.enter("agents"); len(p.agentRows()) == 0 {
+			p.enter("")
+			p.say("no delegated agents: the agent that leads runs tldp team "+p.name+" add NAME", 8)
+		}
+	case "agent":
+		p.goTo(arg(args, "name"))
+	case "lead":
+		p.goTo(p.lead)
+	case "back":
+		p.show(p.home)
 	case "refresh":
 		select {
 		case p.again <- true:
@@ -116,7 +130,7 @@ func (p *Pane) switchTab(to int, byPlace bool) {
 		to = (slices.Index(p.view.Tabs, p.view.Tab) + to + all) % all
 	}
 	if to < all {
-		p.view.Tab, p.view.Scroll, p.step = p.view.Tabs[to], 0, nil
+		p.view.Tab, p.view.Scroll, p.step, p.member = p.view.Tabs[to], 0, nil, ""
 	}
 }
 
