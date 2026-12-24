@@ -148,6 +148,7 @@ var Actions = []Action{
 	{"poke", "Agent", "Poke", "Types a line into the agent's terminal, for when it isn't listening."},
 	{"refresh", "Pane", "Check again now", "Runs every check without waiting for the next minute."},
 	{"done", "Pane", "Show or fold finished steps", "Finished steps fold into one line when the pane is too short for everything."},
+	{"clear_done", "Pane", "Clear finished steps", "Takes them out of the list for good. The same key again undoes it."},
 	{"theme", "Pane", "Change theme", "Shows each theme as you move through the list."},
 	{"reload", "Pane", "Reload init.lua", "Picks up changes to your keys, actions and themes."},
 	{"panel", "Pane", "Menu", "This menu."},
@@ -155,7 +156,7 @@ var Actions = []Action{
 }
 
 var DefaultKeys = [][2]string{{"n", "note"}, {"g", "go"}, {"p", "poke"}, {"r", "review"}, {"space", "panel"}, {":", "panel"}, {"?", "panel"}, {"t", "theme"}, {"R", "reload"}, {"q", "quit"}, {"d", "done"},
-	{"x", "step_tick"}, {"enter", "step_tick"}, {"y", "step_approve"}, {"a", "step_after"}, {"b", "step_before"}, {"c", "step_comment"}, {"X", "step_remove"}, {"f", "agents"},
+	{"x", "step_tick"}, {"enter", "step_tick"}, {"y", "step_approve"}, {"a", "step_after"}, {"b", "step_before"}, {"c", "step_comment"}, {"X", "step_remove"}, {"C", "clear_done"}, {"f", "agents"},
 	{"down", "next_step"}, {"up", "previous_step"}, {"j", "next_step"}, {"k", "previous_step"}, {"pagedown", "page_down"}, {"pageup", "page_up"}, {"home", "top"}, {"end", "bottom"},
 	{"right", "next_tab"}, {"left", "previous_tab"}, {"tab", "next_tab"}, {"shift+tab", "previous_tab"},
 	{"1", "tab_1"}, {"2", "tab_2"}, {"3", "tab_3"}, {"4", "tab_4"}, {"5", "tab_5"}, {"6", "tab_6"}, {"7", "tab_7"}, {"8", "tab_8"}, {"9", "tab_9"}}

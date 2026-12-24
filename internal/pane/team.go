@@ -97,7 +97,7 @@ func (p *Pane) show(name string) {
 	if p.home == "" {
 		p.home, p.homeLive, p.homeWho, p.homeTeam = p.name, p.live, p.who, p.team
 	}
-	p.name, p.D = name, folder(name)
+	p.name, p.D, p.unclear = name, folder(name), nil
 	p.lead = team.Lead(p.D)
 	p.live, p.who, p.jobs, p.asked, p.team, p.status, p.step, p.member = nil, nil, nil, nil, nil, nil, nil, ""
 	if name == p.home { // as it was, until the next look

@@ -56,6 +56,7 @@ type Pane struct {
 	homeLive []*checks.Entry
 	homeWho  *mux.Who
 	homeTeam []team.Member
+	unclear  func() bool // puts back the finished steps that were cleared last
 }
 
 func New(name string) *Pane {

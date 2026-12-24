@@ -207,3 +207,20 @@ func TestAddingAStepWithItsApproval(t *testing.T) {
 	test.Has(t, inbox(), `I added "tell them"`)
 	test.HasNot(t, inbox(), "I approve")
 }
+
+func TestClearingFinishedStepsAndUndoing(t *testing.T) {
+	p, see, file, inbox := stepsPane(t)
+	p.keys("j")
+	test.Has(t, see(), "clear all done")
+	p.keys("C")
+	test.Equal(t, file(), strings.Replace(plan, "- [x] make it\n  - [x] small part\n  more about it\n", "", 1))
+	test.Has(t, see(), "cleared 2 finished steps", "ship it")
+	test.Equal(t, inbox(), "")
+	p.keys("C")
+	test.Equal(t, file(), plan)
+	p.keys("C")
+	store.Write(filepath.Join(p.D, "STATUS.md"), "# T\n- [ ] new\n") // the agent wrote since
+	p.keys("C")
+	test.Equal(t, file(), "# T\n- [ ] new\n")
+	test.Has(t, see(), "no finished steps to clear")
+}

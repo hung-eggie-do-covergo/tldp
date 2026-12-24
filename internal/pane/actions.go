@@ -89,6 +89,8 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 		if err := ui.Browse(arg(args, "url")); err != nil {
 			p.say("could not open the browser: "+err.Error(), 6)
 		}
+	case "clear_done":
+		p.clearDone()
 	case "theme":
 		p.useTheme(arg(args, "name"))
 	case "go", "poke", "review":

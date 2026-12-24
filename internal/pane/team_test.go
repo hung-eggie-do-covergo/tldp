@@ -93,8 +93,9 @@ func TestNoAgentsToFind(t *testing.T) {
 
 func TestRemovingAStep(t *testing.T) {
 	p, see, file, inbox := stepsPane(t)
-	p.keys("j")
-	test.Has(t, see(), "shift+x remove")
+	p.keys("j", "j", "j")
+	test.Has(t, see(), "x tick", "shift+x remove")
+	p.keys("k", "k")
 	p.keys("X", "not needed", "\r")
 	test.Equal(t, file(), strings.Replace(plan, "- [x] make it\n  - [x] small part\n  more about it\n", "", 1))
 	test.Has(t, inbox(), `I removed "make it" (Build)`, "Why: not needed", "leave the result as it is")

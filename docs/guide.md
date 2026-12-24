@@ -53,6 +53,9 @@ agent's own terminal, because any program can write a note, so agents don't take
 yourself. It isn't sent while the agent is asking you something else: a step you add with `Tab` is then still
 added, just not approved, and the pane says so.
 
+`C` clears all finished steps out of the list; `C` again puts them back, as long as nobody has changed `STATUS.md` since. The
+agent isn't told, since there is nothing for it to do. A finished step stays while something under it is still open.
+
 **When the agent asks you something**, such as permission to run a command, the pane shows the question and what it is about.
 Press `y`, choose with the arrows or a number, and `Enter` answers it in the agent's terminal. tl;dp first checks that the
 same question is still there. Answers that need typing take you to the agent instead. In a long one, check the count of

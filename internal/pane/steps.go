@@ -1,7 +1,9 @@
 package pane
 
 import (
+	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -145,6 +147,28 @@ func (p *Pane) tell(what, text string) {
 	team.Tell(p.D, s.News(what, text))
 }
 
+// clearDone needs no note: the agent has nothing to do about it.
+func (p *Pane) clearDone() {
+	defer p.reread()
+	key := str.Or(p.Config.KeyOf("clear_done"), "the same")
+	if undo := p.unclear; undo != nil {
+		if p.unclear = nil; undo() {
+			p.say("the finished steps are back", 6)
+			return
+		}
+	}
+	n, undo, err := status.ClearDone(p.D)
+	switch {
+	case err != nil:
+		p.say(err.Error(), 6)
+	case n == 0:
+		p.say("no finished steps to clear", 6)
+	default:
+		p.unclear = undo
+		p.say(fmt.Sprintf("cleared %s · %s undoes it", str.Plural(n, "finished step"), key), 10)
+	}
+}
+
 // addApproved adds a step the agent need not ask about. If the yes can't reach it, the step is added as any other.
 func (p *Pane) addApproved(what, text string) {
 	s, text := p.step, strings.TrimSpace(text)
@@ -202,6 +226,9 @@ func (p *Pane) stepHints(s *status.Step) (hints []ui.Hint) {
 		list = append([][2]string{{"step_approve", "approve"}, {"step_tick", "done"}}, list[1:]...)
 	} else if !s.Done() && !strings.Contains(s.Line, "(approved)") {
 		list = append(list, [2]string{"step_approve", "approve"})
+	}
+	if s.Done() {
+		list = slices.Insert(list, 2, [2]string{"clear_done", "clear all done"})
 	}
 	for _, x := range list {
 		if key := p.Config.KeyOf(x[0]); key != "" {
