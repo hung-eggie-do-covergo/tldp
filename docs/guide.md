@@ -63,9 +63,16 @@ working, because then they should have moved.
 
 ## Leading agents
 
-For an agent that delegates to others, each in its own terminal. In Rex and tmux, the agents that Claude Code starts show up in
-its pane by themselves, whichever command or script it used. Anywhere else, or for one that was already running, the lead
-registers it:
+For an agent that delegates to others, each in its own terminal. Any agent that can run a command can do both parts, and the
+skill tells it to:
+
+```bash
+tldp orchestrate LEAD "the whole task"      # the lead, before it starts the others: opens its pane
+tldp join LEAD NAME "what it is for"        # each of the others, first thing: gets its own steps and inbox
+```
+
+In Rex and tmux, agents that Claude Code starts show up without joining too, but then have no steps. The lead can also register
+one itself:
 
 ```bash
 tldp team LEAD add NAME --pane ID --cwd DIR "what it is for"

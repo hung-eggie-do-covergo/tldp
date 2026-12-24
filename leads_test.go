@@ -25,7 +25,7 @@ func leads(t *testing.T) (x *tool, state func(who, s string), steps func(who, do
 	state("api", "working")
 	state("web", "working")
 	test.Has(t, x.run("team", "p", "add", "api", "--pane", "api", "--cwd", "/shop/api", "The", "endpoint"),
-		"api now: working", `"p" leads you`, "TLDP_FROM=api tldp note p")
+		"api now: working", `You are "api", led by "p"`, "TLDP_FROM=api tldp note p")
 	x.run("team", "p", "add", "web", "--pane", "web")
 	steps("api", "# The endpoint\n- [x] schema\n- [~] handler\n- [ ] tests\n")
 	steps("web", "# Page\n- [ ] form\n- [ ] deploy it (you)\n")
@@ -49,7 +49,7 @@ func TestTheLeadHearsHowItsAgentsAreDoing(t *testing.T) {
 	time.Sleep(700 * time.Millisecond)
 	steps("api", "# The endpoint\n- [x] schema\n- [x] handler\n- [x] tests\n- [x] more\n")
 	state("api", "idle") // finished again
-	test.Has(t, x.end(p), "-> finished 4/4")
+	test.Has(t, x.end(p), "-> finished")
 
 	for _, c := range [][3]string{{"idle", "# Page\n- [ ] form\n- [ ] deploy it (you)\n", "waits for the user: deploy it"},
 		{"blocked", "# Page\n- [~] form\n", "asks the user something"}, {"idle", "# Page\n- [ ] form\n- [ ] more\n", "stopped with 2 steps open"}} {
@@ -166,4 +166,31 @@ func TestTmuxAgentsThatTheLeadStartsAreFound(t *testing.T) {
 	test.Has(t, x.run("team", "p"), "the-api: ")
 	x.tmux("kill-pane", "-t", worker)
 	x.until("let go of", func() bool { return !store.Exists(filepath.Join(x.tmp, "root", "the-api")) })
+}
+
+func TestOrchestrateAndJoin(t *testing.T) {
+	x := newTmux(t)
+	test.Has(t, x.run("orchestrate", "shop", "Toy", "shop"), "opened shop", "tldp join shop NAME", "tldp changed shop")
+	test.Has(t, x.run("orchestrate", "shop"), "already open") // again, after a restart
+	test.Has(t, x.run("join", "shop", "api"), "the terminal of shop itself")
+	worker := func() string {
+		id := x.tmux("new-window", "-d", "-P", "-F", "#{pane_id}", "cat")
+		x.until("cat", func() bool { return x.tmux("display-message", "-p", "-t", id, "#{pane_current_command}") == "cat" })
+		return id
+	}
+	api, other := worker(), worker()
+	x.set("TMUX_PANE", api)
+	test.Has(t, x.run("join", "shop", "api", "The", "API"), `You are "api", led by "shop"`, "api/STATUS.md", "TLDP_FROM=api tldp note shop")
+	test.Has(t, x.run("join", "shop", "api"), `You are "api"`)
+	x.set("TMUX_PANE", other)
+	test.Has(t, x.run("join", "shop", "api"), "another agent's pane")
+	for args, says := range map[string]string{"shop": "usage: tldp join", "shop shop": "can't lead itself", "nobody web": "nobody", "shop a;b": "letters, digits"} {
+		test.Has(t, x.run(append([]string{"join"}, strings.Fields(args)...)...), says)
+	}
+	x.set("TMUX_PANE", x.agent)
+	test.Has(t, x.run("team", "shop"), "api: ", "The API")
+	x.shows(x.view("shop"), "Agents")
+	x.tmux("kill-pane", "-t", api)
+	x.set("TMUX_PANE", other)
+	test.Has(t, x.run("join", "shop", "api"), `You are "api"`) // its successor
 }

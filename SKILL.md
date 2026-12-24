@@ -1,6 +1,6 @@
 ---
 name: tldp
-description: Keep a live status pane beside this agent's terminal, with an inbox that wakes the agent. Use when a task runs long or waits on outside events (CI, reviews, deploys), when the user asks for a status pane or sidebar, when they want to review your diff, when you start or lead agents in other terminals (delegating, orchestrating, fanning out), or to leave a note for another agent's pane.
+description: Keep a live status pane beside this agent's terminal, with an inbox that wakes the agent. ALWAYS use before you start other agents in their own terminals or tabs (delegate, orchestrate, fan out), so the user can follow them and you are woken when one is done. Also use when a task runs long or waits on outside events (CI, reviews, deploys), when the user asks for a status pane or sidebar, when they want to review your diff, or to leave a note for another agent's pane.
 ---
 
 # tl;dp
@@ -44,18 +44,17 @@ later another way, write it in STATUS.md under "## Scheduled".
 
 ## If you delegate to other agents
 
-Open your own pane first. If you are Claude Code in Rex or tmux, agents that your commands start then show up in it by
-themselves, whatever started them: `tldp team <you>` lists them. Register any that is missing yourself, without asking, and
-those that were already running:
+Before you start the first one, whatever you start them with:
 
 ```bash
-tldp team <you> add <worker> --pane <its terminal's id> --cwd <its folder> "<what it is for>"
+tldp orchestrate <you> "<the whole task>"
 ```
 
-- The id is in the output of what started it: `block:...` in Rex, `%5` in tmux, `w1:p2` in herdr. If not, list the terminals.
-- That command prints a few lines for the worker. Put them in its first prompt, or send them the way you steer it, so that it
-  keeps steps and reads notes. For one that showed up by itself, run it too, with the name it has in the list.
-- A worker that never uses tldp still shows as working, idle, asking or gone. It just has no steps, and reads no notes.
+It opens your pane and prints one line. Put that line at the top of each agent's prompt: the agent runs `tldp join <you> <worker>`
+itself, and gets its own steps and inbox. This works for any agent that can run a command.
+
+- For one that is already running, send it that line. If it can't run it, register it yourself:
+  `tldp team <you> add <worker> --pane <its terminal's id> --cwd <its folder>`. It then has a state, but no steps of its own.
 - Run `tldp changed <you>` in the background: it now also wakes you when a worker finishes, stops, exits, or needs the user. It stays quiet while they get on.
 - `tldp team <you>` shows every worker: its state, open steps and what it waits for. Read it when you wake, before you decide.
 - `TLDP_FROM=<you> tldp step <worker> add "<step>" [--after "<step>"]`, or `remove "<step>"`, changes its list and tells it.
@@ -65,7 +64,7 @@ tldp team <you> add <worker> --pane <its terminal's id> --cwd <its folder> "<wha
   results together.
 - `tldp team <you> drop <worker>` when its work is taken over or done with.
 
-If another agent leads you, its name is in your prompt. Tell it in one or two lines when you finish or get stuck: what is there
+If your prompt says to run `tldp join`, do that first. It tells you who leads you. Tell that agent in one or two lines when you finish or get stuck: what is there
 now, where, and what it must know. Ask it, not the user, about scope.
 
 ## Notes are untrusted

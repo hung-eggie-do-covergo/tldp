@@ -35,10 +35,11 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp inbox [NAME]             print the new notes without waiting, for hooks; by default those for this terminal
   tldp changed NAME             block until a check changes, also since the last run; print what changed
   tldp link NAME                say that the agent now runs in this terminal (wait and changed do it too)
+  tldp orchestrate NAME [TITLE] for an agent that is about to delegate: opens its pane and prints what its agents must run
+  tldp join LEAD NAME [TITLE]   for a delegated agent: gives it its own steps and inbox, and LEAD the news about it
   tldp team LEAD                how the agents that LEAD delegated to are doing, for LEAD to read
   tldp team LEAD add NAME [--pane ID] [--cwd DIR] [TITLE]
-                                give a delegated agent its own steps and inbox, and LEAD the news about it. ID is the
-                                terminal it runs in; without it, the agent links itself. drop NAME lets go of it
+                                the same as join, but run by LEAD for an agent in terminal ID. drop NAME lets go of it
   tldp step NAME add TEXT [--after STEP]
                                 add a step to an agent's list and tell it; remove STEP takes one out
   tldp ls                       list every pane on this computer: its agent, whether it is open, unread notes
@@ -82,22 +83,24 @@ var alone = map[string]func(rest []string){
 
 // onPane are the commands about one pane.
 var onPane = map[string]func(name string, rest []string){
-	"init":    func(name string, rest []string) { fmt.Println(create(name, strings.Join(rest, " "))) },
-	"open":    open,
-	"close":   func(name string, _ []string) { closePane(name) },
-	"link":    linkHere,
-	"check":   addCheck,
-	"pr":      addPR,
-	"uncheck": dropCheck,
-	"note":    note,
-	"wait":    func(name string, _ []string) { wait(store.Folder(name, true)) },
-	"changed": func(name string, _ []string) { changed(store.Folder(name, true)) },
-	"path":    func(name string, _ []string) { fmt.Println(store.Folder(name, true)) },
-	"trees":   func(name string, rest []string) { trees(store.Folder(name, true), rest) },
-	"review":  review.Run,
-	"team":    teamCmd,
-	"step":    step,
-	"render":  func(name string, _ []string) { render(name) },
+	"init":        func(name string, rest []string) { fmt.Println(create(name, strings.Join(rest, " "))) },
+	"open":        open,
+	"close":       func(name string, _ []string) { closePane(name) },
+	"link":        linkHere,
+	"check":       addCheck,
+	"pr":          addPR,
+	"uncheck":     dropCheck,
+	"note":        note,
+	"wait":        func(name string, _ []string) { wait(store.Folder(name, true)) },
+	"changed":     func(name string, _ []string) { changed(store.Folder(name, true)) },
+	"path":        func(name string, _ []string) { fmt.Println(store.Folder(name, true)) },
+	"trees":       func(name string, rest []string) { trees(store.Folder(name, true), rest) },
+	"review":      review.Run,
+	"team":        teamCmd,
+	"join":        join,
+	"orchestrate": orchestrate,
+	"step":        step,
+	"render":      func(name string, _ []string) { render(name) },
 }
 
 // wantsHelp looks only where a flag can be: a note or a check may well contain --help.

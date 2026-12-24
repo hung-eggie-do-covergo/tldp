@@ -38,13 +38,77 @@ func teamCmd(lead string, rest []string) {
 	}
 }
 
-func addMember(lead, name string, rest []string) {
-	if !safeName.MatchString(name) || !safeName.MatchString(lead) {
-		cli.Fail("an agent's name can have letters, digits, _ . and -")
+// orchestrate is for an agent that is about to delegate, in any harness.
+func orchestrate(lead string, rest []string) {
+	checkNames(lead)
+	d := create(lead, strings.Join(rest, " "))
+	if mux.Here() == nil {
+		fmt.Printf("Not in Rex, tmux or herdr: ask the user to run this in another terminal: tldp render %s\n", lead)
+	} else {
+		open(lead, nil)
 	}
+	fmt.Printf(`You lead now. Put this at the top of the prompt of every agent you start, with a short NAME for each:
+  First run: tldp join %[1]s NAME "what you are for". Then do what it prints.
+Run both in the background. Each ends when there is something for you, and then you start it again:
+  tldp changed %[1]s    an agent finished, stopped, exited or needs the user
+  tldp wait %[1]s       a note from an agent or the user
+How they are all doing: tldp team %[1]s
+Change an agent's steps: TLDP_FROM=%[1]s tldp step NAME add "..." (or remove "...")
+`, lead)
+	if text := team.Brief(d); text != "" {
+		fmt.Print("Your agents now:\n" + text)
+	}
+}
+
+// join is for a delegated agent, run in its own terminal.
+func join(lead string, rest []string) {
+	if len(rest) == 0 {
+		usage("join")
+	}
+	name, here := rest[0], mux.Here()
+	checkNames(lead, name)
+	notItself(lead, name)
+	if here != nil && here.Pane == mux.AgentAt(store.Folder(lead, true)).ID() {
+		cli.Fail("this is the terminal of %s itself: join is for the agents it starts, each in its own terminal", lead)
+	}
+	if at := mux.AgentAt(filepath.Join(store.Root, name)); at != nil && (here == nil || at.Pane != here.Pane) {
+		if who := team.Look(name, nil).Who; who != nil && who.State != "gone" {
+			cli.Fail("'%s' is another agent's pane: join with another name", name)
+		}
+	}
+	d := create(name, strings.Join(rest[1:], " "))
+	os.Remove(filepath.Join(d, ".auto")) // it has taken over what was found
+	_, err := team.Join(lead, name)
+	cli.Check(err)
+	fmt.Print(duties(lead, name, d))
+}
+
+func duties(lead, name, d string) string {
+	return fmt.Sprintf(`You are "%[1]s", led by "%[2]s", which sees your steps.
+1. Read %[3]s, write your steps there as "- [ ] step", and keep them up to date: [~] on it, [x] done.
+2. Run in the background, and again each time it ends: tldp wait %[1]s
+   It ends when there is a note for you. If you can't run things in the background, run "tldp inbox %[1]s" between steps.
+3. When you finish or get stuck, say so in one or two lines: TLDP_FROM=%[1]s tldp note %[2]s "..."
+`, name, lead, filepath.Join(d, "STATUS.md"))
+}
+
+func checkNames(names ...string) {
+	for _, n := range names {
+		if !safeName.MatchString(n) {
+			cli.Fail("an agent's name can have letters, digits, _ . and -")
+		}
+	}
+}
+
+func notItself(lead, name string) {
 	if name == lead || team.Lead(store.Folder(lead, true)) == name {
 		cli.Fail("%s can't lead itself", lead)
 	}
+}
+
+func addMember(lead, name string, rest []string) {
+	checkNames(lead, name)
+	notItself(lead, name)
 	at := flag(&rest, "--pane")
 	cwd := flag(&rest, "--cwd")
 	d := makeFolder(name, strings.Join(rest, " "))
@@ -65,13 +129,7 @@ func addMember(lead, name string, rest []string) {
 	}
 	now, err := team.Join(lead, name)
 	cli.Check(err)
-	fmt.Printf(`%s now: %s
-Its steps: %s
-Put this in its prompt:
-  Use the tldp skill. Your pane is "%s", and "%s" leads you: read %s, write your steps there and keep them up to date.
-  Run "tldp wait %s" in the background. When you finish or get stuck, tell your lead in one or two lines what it needs to know:
-  TLDP_FROM=%s tldp note %s "..."
-`, name, now, filepath.Join(d, "STATUS.md"), name, lead, filepath.Join(d, "STATUS.md"), name, name, lead)
+	fmt.Printf("%s now: %s\nTell it this:\n%s", name, now, duties(lead, name, d))
 }
 
 // flag takes "--name value" out of the arguments.
