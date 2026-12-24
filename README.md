@@ -40,6 +40,18 @@ answer the review, then start the next one. Ask me before you merge.
 The agent works down its list, and stops when it has to wait. Waiting costs no tokens. When CI finishes or a review comes in,
 it gets a poke, deals with it and goes on to the next step. You get a poke only when a step needs you.
 
+One real run, for a change across three repos with a PR in each:
+
+| | |
+| --- | --- |
+| 13:02 | CI passes on the last PR. The agent wakes, and asks to request review. |
+| 13:06 | **You press `y`.** It marks the PRs ready and posts the review requests. |
+| 13:11 | Two review comments on one PR. It wakes, fixes one, answers the other and pushes. |
+| 13:13 | Six more on the other two. It fixes four, and explains why it left two alone. |
+| 13:16 | Everything is pushed and answered. It waits for CI and the reviewers again. |
+
+Eight review comments in five minutes, for one key press.
+
 ## What you get
 
 - **An agent that wakes itself** when CI, a PR or any command you watch changes.
