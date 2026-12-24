@@ -125,7 +125,8 @@ func TestHoverShowsWhatAClickWouldHit(t *testing.T) {
 		}
 		return out.String()
 	}
-	p.Near = true
+	test.Equal(t, tinted("Waiting on"), "") // not in focus
+	p.Input("\x1b[I")
 	test.Equal(t, strings.TrimSpace(tinted("Waiting on")), "Waiting on")
 	test.Equal(t, p.view.Tab, "All") // hovering does nothing else
 	test.Equal(t, tinted("n note"), "n note")
@@ -133,6 +134,8 @@ func TestHoverShowsWhatAClickWouldHit(t *testing.T) {
 	tinted("n note")
 	p.Input("\x1b[O") // focus left
 	test.Equal(t, p.Pointer.X, 0)
+	test.Equal(t, tinted("n note"), "") // the mouse passes over on its way elsewhere
+	p.Input("\x1b[I")
 	p.Input("n")
 	test.Equal(t, tinted("Waiting on"), "") // tabs do nothing while a note is written
 	test.Equal(t, tinted("esc cancel"), "esc cancel")
