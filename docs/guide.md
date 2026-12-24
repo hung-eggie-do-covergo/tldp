@@ -86,9 +86,8 @@ Press `r` in the pane. The review opens in its place, and `z` gives it the whole
 - Lock files and other generated files start folded.
 - `tldp review NAME main..HEAD` reviews something else. It takes what `git diff` takes.
 
-**Worktrees.** tl;dp lists every worktree that Claude Code named and that changed since the session began. With several,
-you choose, and `w` goes back to the list. If someone else changed a repository the agent only looked at, that one is listed
-too. Other agents can declare theirs with `tldp trees NAME DIR...`.
+**Worktrees.** tl;dp lists every worktree that Claude Code edited or worked in, or that changed while one of its commands was
+using it. With several, you choose, and `w` goes back to the list. A repository it only looked at is left out. Other agents can declare theirs with `tldp trees NAME DIR...`.
 
 **Other review tools.** `tldp.set{ review = "tuicr" }` opens [tuicr](https://github.com/agavra/tuicr). `"editor"` opens the
 diff in your `$EDITOR`: type under any line, starting with `>>`, then save and quit.

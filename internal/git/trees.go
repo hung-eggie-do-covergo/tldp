@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,18 +57,41 @@ func commandPaths(cmd string) (found []string) {
 	return
 }
 
+// use is what the agent's record says about a place.
+type use struct {
+	last float64
+	sure bool   // it edited a file there, or worked from there
+	runs []*run // the tool calls that named it
+}
+
+// run is how long a tool call took. It has no end until its result is in, nor in the background.
+type run struct{ from, to float64 }
+
+func (u *use) add(o *use) {
+	u.last, u.sure, u.runs = max(u.last, o.last), u.sure || o.sure, append(u.runs, o.runs...)
+}
+
+// explains says whether the agent can have made a change at that time.
+func (u *use) explains(at float64) bool {
+	return u.sure || slices.ContainsFunc(u.runs, func(r *run) bool { return at >= r.from && at <= r.to })
+}
+
+var editors = []string{"Edit", "MultiEdit", "Write", "NotebookEdit"}
+
 // agentPaths gives every place that Claude Code's own record of the session names, and when the session began.
-func agentPaths(id string) (map[string]float64, float64) {
-	found, began := map[string]float64{}, 0.0
+func agentPaths(id string) (map[string]*use, float64) {
+	found, began := map[string]*use{}, 0.0
 	if !session.ID.MatchString(id) {
 		return found, began
 	}
 	type tool struct {
-		Type  string
-		Input struct {
+		Type, Name, ID string
+		Answers        string `json:"tool_use_id"`
+		Input          struct {
 			File     string `json:"file_path"`
 			Notebook string `json:"notebook_path"`
 			Command  any
+			Behind   any `json:"run_in_background"`
 		}
 	}
 	for _, name := range session.Files(id) {
@@ -74,11 +99,12 @@ func agentPaths(id string) (map[string]float64, float64) {
 		if err != nil {
 			continue
 		}
+		waiting := map[string]*run{}
 		lines := bufio.NewReaderSize(f, 1<<20)
 		for err == nil {
 			var line []byte
 			line, err = lines.ReadBytes('\n')
-			if err != nil && err != io.EOF || began > 0 && !bytes.Contains(line, []byte(`"tool_use"`)) {
+			if err != nil && err != io.EOF || began > 0 && !bytes.Contains(line, []byte(`"tool_use"`)) && !bytes.Contains(line, []byte(`"tool_result"`)) {
 				continue
 			}
 			var row struct {
@@ -100,15 +126,25 @@ func agentPaths(id string) (map[string]float64, float64) {
 			json.Unmarshal(row.Message.Content, &blocks)
 			for _, raw := range blocks {
 				var b tool
-				if json.Unmarshal(raw, &b) != nil || b.Type != "tool_use" {
+				if json.Unmarshal(raw, &b) != nil {
 					continue
+				}
+				if r := waiting[b.Answers]; b.Type == "tool_result" && r != nil {
+					r.to = when + 2 // both times are cut to whole seconds
+				}
+				if b.Type != "tool_use" {
+					continue
+				}
+				took := &run{when, math.Inf(1)}
+				if b.Input.Behind != true {
+					waiting[b.ID] = took
 				}
 				cwd := str.Or(row.Cwd, "/")
 				paths := []string{cwd, b.Input.File, b.Input.Notebook}
 				if cmd, ok := b.Input.Command.(string); ok {
 					paths = append(paths, commandPaths(cmd)...)
 				}
-				for _, p := range paths {
+				for i, p := range paths {
 					if p == "" {
 						continue
 					}
@@ -116,7 +152,10 @@ func agentPaths(id string) (map[string]float64, float64) {
 						p = filepath.Join(cwd, p)
 					}
 					p = filepath.Clean(p)
-					found[p] = max(found[p], when)
+					if found[p] == nil {
+						found[p] = &use{}
+					}
+					found[p].add(&use{when, i == 0 || i < 3 && slices.Contains(editors, b.Name), []*run{took}})
 				}
 			}
 		}
@@ -139,8 +178,8 @@ func treeOf(p string) string {
 
 func modified(info fs.FileInfo) float64 { return float64(info.ModTime().UnixNano()) / 1e9 }
 
-// lookAt gives a Tree, or nil when it has no changes, or none made since the agent began.
-func lookAt(top string, used, began float64) *Tree {
+// lookAt gives a Tree, or nil when it has no changes, or none the agent can have made since it began.
+func lookAt(top string, u *use, began float64) *Tree {
 	base := Base(top)
 	lists := proc.Each([][]string{{"diff", "--name-only", "-z", base}, {"ls-files", "-o", "--exclude-standard", "-z"}}, func(a []string) string { return Run(top, a...) })
 	names := []string{}
@@ -154,7 +193,7 @@ func lookAt(top string, used, began float64) *Tree {
 	}
 	moved := func() bool {
 		for _, t := range strings.Fields(Run(top, "log", "--format=%ct", base+"..HEAD")) {
-			if at, err := strconv.ParseFloat(t, 64); err == nil && at >= began {
+			if at, err := strconv.ParseFloat(t, 64); err == nil && at >= began && u.explains(at) {
 				return true
 			}
 		}
@@ -166,7 +205,7 @@ func lookAt(top string, used, began float64) *Tree {
 			} else if info.IsDir() {
 				continue
 			}
-			if err == nil && modified(info) >= began {
+			if err == nil && modified(info) >= began && u.explains(modified(info)) {
 				return true
 			}
 		}
@@ -176,7 +215,7 @@ func lookAt(top string, used, began float64) *Tree {
 		return nil
 	}
 	repo, branch := TreeName(top)
-	return &Tree{top, repo, branch, len(names), used}
+	return &Tree{top, repo, branch, len(names), u.last}
 }
 
 type DeclaredTrees struct {
@@ -184,26 +223,26 @@ type DeclaredTrees struct {
 }
 
 // AgentTrees gives the worktrees the agent has changed, last used first. Facts only: what it declared, or else
-// what its record names and git shows as changed since it began.
+// what its record names and git shows as changed while it was at work there.
 func AgentTrees(d string) (trees []*Tree) {
 	var declared DeclaredTrees
 	store.Load(filepath.Join(d, ".trees.json"), &declared)
-	paths, began := map[string]float64{}, 0.0
+	paths, began := map[string]*use{}, 0.0
 	for _, p := range declared.Paths {
 		if info, err := os.Stat(p); err == nil && info.IsDir() {
-			paths[p] = 0
+			paths[p] = &use{sure: true}
 		}
 	}
 	if at := mux.AgentAt(d); len(paths) == 0 && at != nil {
 		paths, began = agentPaths(at.Session)
 	}
-	used, tops := map[string]float64{}, []string{}
+	used, tops := map[string]*use{}, []string{}
 	for p, when := range paths {
 		if top := treeOf(p); top != "" {
 			if _, ok := used[top]; !ok {
-				tops = append(tops, top)
+				tops, used[top] = append(tops, top), &use{}
 			}
-			used[top] = max(used[top], when)
+			used[top].add(when)
 		}
 	}
 	for _, t := range proc.Each(tops, func(top string) *Tree { return lookAt(top, used[top], began) }) {

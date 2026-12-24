@@ -45,6 +45,21 @@ func TestOnlyChangesMadeSinceTheAgentBegan(t *testing.T) {
 	test.Has(t, found(x), "wt:shop", "old:old")
 }
 
+func TestSomeoneElsesChangesAreNotListed(t *testing.T) {
+	x := gittest.New(t)
+	x.Finished = true
+	x.Change(x.Wt, 0) // long after the command that named it
+	x.Did(x.Tmp, gittest.Bash("ls "+x.Wt))
+	test.Equal(t, found(x), "")
+	x.Change(x.Wt, 9*time.Minute) // while that command ran
+	test.Equal(t, found(x), "wt:shop:export:1")
+	x.Change(x.Wt, 0)
+	x.Did(x.Tmp, map[string]string{"file_path": x.Wt + "/f", "new_string": "b"}) // its own edit, changed again since
+	test.Equal(t, found(x), "wt:shop:export:1")
+	x.Did(x.Wt, gittest.Bash("make")) // it works from there
+	test.Equal(t, found(x), "wt:shop:export:1")
+}
+
 func TestLastUsedFirst(t *testing.T) {
 	x := gittest.New(t)
 	x.Change(x.Wt, 0)

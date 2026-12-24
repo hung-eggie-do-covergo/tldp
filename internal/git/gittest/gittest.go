@@ -21,6 +21,7 @@ type Repo struct {
 	*testing.T
 	D, Tmp, Repo, Wt string
 	start            time.Time
+	Finished         bool // whether the record has the results too
 }
 
 func Do(t *testing.T, at string, args ...string) {
@@ -45,7 +46,7 @@ func New(t *testing.T) *Repo {
 	d := storetest.Folder(t)
 	tmp, _ := filepath.EvalSymlinks(store.Root)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(tmp, "claude"))
-	x := &Repo{t, d, tmp, Make(t, filepath.Join(tmp, "shop")), filepath.Join(tmp, "wt"), time.Now().Add(-10 * time.Minute)}
+	x := &Repo{t, d, tmp, Make(t, filepath.Join(tmp, "shop")), filepath.Join(tmp, "wt"), time.Now().Add(-10 * time.Minute), false}
 	store.Save(filepath.Join(d, ".agent.json"), mux.Place{Pane: "1", Cwd: tmp, Session: "s-1"})
 	Do(t, x.Repo, "worktree", "add", "-q", "-b", "export", x.Wt)
 	return x
@@ -65,7 +66,14 @@ func (x *Repo) Did(cwd string, inputs ...map[string]string) {
 	text := "not json\n" + fmt.Sprintf(`{"timestamp":%q,"message":{"content":"hello"}}`, at(0)) + "\n"
 	for i, input := range inputs {
 		b, _ := json.Marshal(input)
-		text += fmt.Sprintf(`{"timestamp":%q,"cwd":%q,"message":{"content":[{"type":"tool_use","name":"X","input":%s}]}}`, at(i+1), cwd, b) + "\n"
+		name := "Bash"
+		if input["new_string"] != "" {
+			name = "Edit"
+		}
+		text += fmt.Sprintf(`{"timestamp":%q,"cwd":%q,"message":{"content":[{"type":"tool_use","id":"t%d","name":%q,"input":%s}]}}`, at(i+1), cwd, i, name, b) + "\n"
+		if x.Finished {
+			text += fmt.Sprintf(`{"timestamp":%q,"cwd":%q,"message":{"content":[{"type":"tool_result","tool_use_id":"t%d"}]}}`, at(i+1), cwd, i) + "\n"
+		}
 	}
 	log := filepath.Join(x.Tmp, "claude/projects/x/s-1.jsonl")
 	os.MkdirAll(filepath.Dir(log), 0o755)
