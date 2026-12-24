@@ -138,14 +138,41 @@ func (p *Pane) tell(what, text string) {
 	p.send(s.Answer(what, text))
 }
 
-// approve types into the agent's terminal: any program can write a note, so agents don't take one as a yes.
-func (p *Pane) approve(s *status.Step, text string) {
-	at := mux.AgentAt(p.D)
-	if at == nil || at.Mux == "" || p.who == nil {
-		p.say("no agent linked: approve it in the agent's terminal", 6)
+// addApproved adds a step the agent need not ask about. If the yes can't reach it, the step is added as any other.
+func (p *Pane) addApproved(what, text string) {
+	s, text := p.step, strings.TrimSpace(text)
+	if s == nil || text == "" {
 		return
 	}
-	said, ok := mux.TypeIn(at, p.who.State, s.Answer("approve", text))
+	if err := s.Change(p.D, what, text); err != nil {
+		p.say(err.Error(), 6)
+		return
+	}
+	said, ok := p.typeIn(s.Answer(what+" approved", text))
+	if !ok {
+		p.reread()
+		p.send(s.Answer(what, text))
+		p.say("added, but not approved: "+said, 10)
+		return
+	}
+	added := &status.Step{Text: text, Section: s.Section, At: s.At}
+	added.Change(p.D, "approved", "")
+	p.reread()
+	p.say(str.Or(said, "added and approved, the agent has it"), 6)
+}
+
+// typeIn says something as the human, in the agent's own terminal.
+func (p *Pane) typeIn(text string) (said string, ok bool) {
+	at := mux.AgentAt(p.D)
+	if at == nil || at.Mux == "" || p.who == nil {
+		return "no agent linked: approve it in the agent's terminal", false
+	}
+	return mux.TypeIn(at, p.who.State, text)
+}
+
+// approve types into the agent's terminal: any program can write a note, so agents don't take one as a yes.
+func (p *Pane) approve(s *status.Step, text string) {
+	said, ok := p.typeIn(s.Answer("approve", text))
 	if ok {
 		if said == "" {
 			said = "approved, the agent has it"
@@ -204,5 +231,9 @@ func (p *Pane) stepBox(n, rows int) []string {
 	if p.text == "" {
 		box[len(box)-1] += ui.Paint(str.Short(hint, max(1, n-4)), "dim")
 	}
-	return append(box, ui.Bar([]ui.Hint{{"enter", does}, {"esc", "cancel"}}, nil, n))
+	hints := []ui.Hint{{"enter", does}, {"esc", "cancel"}}
+	if does == "add" {
+		hints = []ui.Hint{{"enter", "add"}, {"tab", "add and approve"}, {"esc", "cancel"}}
+	}
+	return append(box, ui.Bar(hints, nil, n))
 }

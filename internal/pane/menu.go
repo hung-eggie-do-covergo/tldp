@@ -37,6 +37,16 @@ func (p *Pane) write(k ui.Key, pasted bool) {
 			p.enter("")
 			p.runRow(found[at])
 		}
+	case "tab":
+		if p.mode == "after" || p.mode == "before" {
+			if !pasted {
+				what, text := p.mode, p.text
+				p.enter("")
+				p.addApproved(what, text)
+			}
+			break
+		}
+		fallthrough
 	default:
 		if to, moves := moveIn(k.Name, at, last); moves && last >= 0 {
 			p.pick = to

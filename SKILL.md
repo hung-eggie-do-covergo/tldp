@@ -57,7 +57,10 @@ result, don't argue from memory. An approval is typed into your terminal, never 
 
 ## Rules
 
-- For a long task, write all its steps down before you start, so the list can take you from start to finish.
+- For a long task, write all its steps down before you start, so the list can take you from start to finish. List every yes
+  you will need there too, each under "Waiting on" with "(you)" and its condition ("Post the review request once CI is green
+  (you)"), so the user can give them all at the start. A yes they gave in your terminal holds until that line's turn: don't ask
+  again.
 - Each `## heading` in STATUS.md becomes a tab, so give each part of the task one, with a short name.
 - Mark a step [~] before you start on it, and [x] when it is done. If the user asks for something new, add it as a step first.
   The user looks there to see what you are doing.

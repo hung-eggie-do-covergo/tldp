@@ -62,7 +62,7 @@ func (s *Step) Find(status []string) *Step {
 
 // --- what the agent is told
 
-// Answer is the message for the agent. what: tick, untick, after, before, comment or approve.
+// Answer is the message for the agent. what: tick, untick, after, before, comment or approve, or "after approved".
 func (s *Step) Answer(what, text string) string {
 	name := `"` + s.Text + `"`
 	if s.Section != "" {
@@ -83,6 +83,9 @@ func (s *Step) Answer(what, text string) string {
 			said += " My note: " + strings.TrimRight(text, ". ") + "."
 		}
 		return said + " If it has changed since you wrote it, or takes more than it says, ask me first. (Sent with the approve key in my tl;dp pane.)"
+	case "after approved", "before approved": // one line, for the same reason
+		return `I added "` + text + `" right ` + strings.Fields(what)[0] + " " + name + ", and I approve it: when its turn comes, go ahead with that, and only that, " +
+			"without asking me again. If it isn't clear what I mean, or takes more than it says, ask me first. " + file + " (Sent with the approve key in my tl;dp pane.)"
 	case "comment":
 		state := map[byte]string{'x': "ticked as done", '~': "in progress", ' ': "still open"}[s.Mark]
 		return "About " + name + str.Or(map[bool]string{true: ", " + state}[state != ""], "") + ": " + text
@@ -179,6 +182,8 @@ func (s *Step) Change(d, what, text string) error {
 			l = l[:at[2]] + "~" + l[at[3]:]
 		}
 		lines[i] = strings.Replace(l, "(you)", "(approved)", 1)
+	case "approved": // ahead of its turn, so it isn't being worked on yet
+		lines[i] = strings.TrimRight(l, " \t\r") + " (approved)"
 	case "after", "before":
 		head := l[:Indented(l)] + "- ["
 		if at != nil {

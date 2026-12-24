@@ -173,3 +173,37 @@ func TestABusyAgentThatMarkedNoStep(t *testing.T) {
 	test.HasNot(t, p.see(t, 60, 20, doc...), "not in the list")
 	test.Equal(t, []bool{status.Unmarked(doc), status.Unmarked([]string{"[~] a", "[ ] b"}), status.Unmarked([]string{"[x] a"})}, []bool{true, false, false})
 }
+
+func TestAddingAStepWithItsApproval(t *testing.T) {
+	p, see, file, inbox := stepsPane(t)
+	typed, works := "", true
+	test.Swap(t, &mux.TypeIn, func(_ *mux.Place, _, text string) (string, bool) { typed = text; return "it is asking", works })
+	see()
+	p.keys("j", "a")
+	test.Has(t, see(), "enter add", "tab add and approve")
+	p.keys("\t") // nothing typed, nothing added
+	test.Equal(t, file(), plan)
+	p.keys("a", "post it", "\t")
+	test.Has(t, see(), "added, but not approved: no agent linked")
+	test.Has(t, file(), "\n- [ ] post it\n")
+	test.Has(t, inbox(), `I added "post it" right after "make it"`)
+	test.HasNot(t, inbox()+typed, "I approve")
+
+	store.Write(filepath.Join(p.D, ".agent.json"), `{"mux":"tmux","pane":"%1"}`)
+	p.who = &mux.Who{State: "idle", Name: "a"}
+	store.Write(filepath.Join(p.D, "INBOX.md"), "")
+	p.keys("b", "one\tstill pasted", "\x1b")
+	test.Equal(t, typed, "") // a tab inside a paste is no yes
+	p.keys("b", "deploy it", "\t")
+	test.Has(t, typed, `I added "deploy it" right before "make it" (Build), and I approve it`, "only that")
+	test.HasNot(t, typed, "\n")
+	test.Has(t, file(), "- [ ] deploy it (approved)\n- [x] make it\n") // its turn comes later
+	test.Equal(t, inbox(), "")
+
+	works = false
+	p.keys("a", "tell them", "\t")
+	test.Has(t, see(), "not approved: it is asking")
+	test.Has(t, file(), "- [ ] tell them\n")
+	test.Has(t, inbox(), `I added "tell them"`)
+	test.HasNot(t, inbox(), "I approve")
+}

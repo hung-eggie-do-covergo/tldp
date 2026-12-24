@@ -41,11 +41,13 @@ Choose a step with up and down, or click it. Each key opens a line where you can
 | `x` | done, on a step marked `(you)` | you did your part: carry on |
 | `y` | approve | go ahead with this and nothing more |
 | `a` `b` | add a step after or before | there is more to do, and where it belongs |
+| `a` `b`, then `Tab` to send | add and approve | the same, and it needn't ask you again when it gets there |
 | `c` | comment | what you typed, and which step it is about |
 
-`STATUS.md` changes at once, and the agent gets a note. An approval is different: it is typed into the agent's own terminal,
-because any program can write a note, so agents don't take one as a yes. In tmux you press Enter there yourself. It isn't sent
-while the agent is asking you something else.
+`STATUS.md` changes at once, and the agent gets a note. An approval, `Tab` included, is different: it is typed into the
+agent's own terminal, because any program can write a note, so agents don't take one as a yes. In tmux you press Enter there
+yourself. It isn't sent while the agent is asking you something else: a step you add with `Tab` is then still
+added, just not approved, and the pane says so.
 
 **When the agent asks you something**, such as permission to run a command, the pane shows the question and what it is about.
 Press `y`, choose with the arrows or a number, and `Enter` answers it in the agent's terminal. tl;dp first checks that the
