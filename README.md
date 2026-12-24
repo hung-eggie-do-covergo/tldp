@@ -118,6 +118,9 @@ tldp ls                                      # every pane and its agent
 
 Keys, themes and your own actions, in a small Lua file. See the [example](examples/init.lua).
 
+Already use [tuicr](https://github.com/agavra/tuicr) for reviews? `tldp.set{ review = "tuicr" }` opens it instead, and your
+comments still wake the agent. `"editor"` opens the diff in your `$EDITOR`.
+
 ![Listing every pane, running your own action from the menu, and trying themes](docs/yours.gif)
 
 ## More
