@@ -39,11 +39,18 @@ func wait(d string) {
 	lock, err := store.Hold(filepath.Join(d, ".wait.lock"))
 	cli.Check(err)
 	defer lock.Close()
+	resting := &rest{}
 	for ; ; time.Sleep(pane.Tick) {
 		stillWanted(d, at)
 		found, err := status.TakeNotes(d)
 		cli.Check(err)
 		if found {
+			return
+		}
+		if text := resting.reminder(d); text != "" {
+			_, err := os.Stdout.WriteString(text)
+			cli.Check(err)
+			cli.Check(store.Write(filepath.Join(d, ".reminded"), reminded))
 			return
 		}
 	}
@@ -82,19 +89,18 @@ func changed(d string) {
 	for ; ; time.Sleep(pane.Every) {
 		stillWanted(d, at)
 		// Kept on disk, so a change between two runs is reported by the next one.
-		known, new, diff := checks.Told(d), map[string]*checks.Entry{}, ""
+		known, new, diff, merged := checks.Told(d), map[string]*checks.Entry{}, "", false
 		for _, r := range checks.RunAll(d) {
 			was := known[r.Label]
 			e := checks.Settle(was, r)
 			new[r.Label] = e
 			if was != nil && was.Cmd == r.Cmd && was.Value() != e.Value() && (was.Val != nil || e.Code != 0) && checks.IsNews(was, e) {
 				diff += r.Label + ": " + checks.Difference(was, e) + "\n"
+				merged = merged || e.Value() == "merged"
 			}
 		}
-		if age := status.StepsAge(d); diff != "" && age >= status.Stale {
-			diff += "(STATUS.md was last edited " + str.Ago(age) + " ago: bring its steps up to date)\n"
-		} else if diff != "" && status.Unmarked(status.Read(d)) {
-			diff += status.MarkIt
+		if diff != "" {
+			diff += upkeep(d, merged)
 		}
 		if _, err := os.Stdout.WriteString(diff); err != nil { // before the mark: better twice than never
 			os.Exit(1)
@@ -104,6 +110,22 @@ func changed(d string) {
 			return
 		}
 	}
+}
+
+// upkeep says what to look at in STATUS.md, since news often settles more than one of its lines.
+func upkeep(d string, merged bool) (text string) {
+	doc := status.Read(d)
+	open := status.StillOpen(doc)
+	age := status.StepsAge(d)
+	if age >= status.Stale {
+		text = "(STATUS.md was last edited " + str.Ago(age) + " ago: bring its steps up to date)\n"
+	} else if status.Unmarked(doc) {
+		text = status.MarkIt
+	}
+	if open != "" && (text != "" || merged) {
+		text += "Still open in STATUS.md:\n" + open
+	}
+	return
 }
 
 func showPR(rest []string) {

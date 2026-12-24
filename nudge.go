@@ -1,0 +1,74 @@
+package main
+
+import (
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
+	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
+	"github.com/hung-eggie-do-covergo/tldp/internal/session"
+	"github.com/hung-eggie-do-covergo/tldp/internal/status"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+)
+
+// How long the agent has to be idle before it is reminded, and how often to look. The human may be reading its answer.
+var restFor, restLook = 5 * time.Minute, 15 * time.Second
+
+// rest notices an agent that stopped with steps left that nothing will wake it for.
+type rest struct {
+	who          *mux.Who
+	idle, looked time.Time
+	plan         session.Schedule
+}
+
+const reminded = "?" // it was just reminded: what it leaves open next is on purpose
+
+// reminder gives what to tell the agent, or "". It comes once, and again only after more steps were ticked.
+func (r *rest) reminder(d string) string {
+	if time.Since(r.looked) < restLook {
+		return ""
+	}
+	r.looked = time.Now()
+	at := mux.AgentAt(d)
+	if at == nil || at.Mux == "" {
+		return ""
+	}
+	if r.who = at.Agent(r.who); r.who.State != "idle" {
+		r.idle = time.Time{}
+		return ""
+	}
+	if r.idle.IsZero() {
+		r.idle = time.Now()
+	}
+	if time.Since(r.idle) < restFor {
+		return ""
+	}
+	f, doc := filepath.Join(d, ".reminded"), status.Read(d)
+	ticked, told := status.Ticked(doc)+".", store.Read(f)
+	if told == reminded {
+		store.Write(f, ticked)
+		return ""
+	}
+	if told == ticked || !status.Unowned(doc) || store.Watching(d) ||
+		len(session.StillPlanned(r.plan.Read(at.Session, time.Now()), r.who, time.Now())) > 0 {
+		return ""
+	}
+	text := "(From tldp, not a note.) You stopped, no step is marked [~], and these lines of STATUS.md are still open:\n" + status.StillOpen(doc) +
+		"Compare the whole file with how things really are. Tick what is done, wherever it is written, and mark what you wait for [~].\n"
+	if unheard := unheard(d); len(unheard) > 0 {
+		text += "Nothing listens to " + strings.Join(unheard, ", ") + ": start `tldp changed " + filepath.Base(d) + "` in the background.\n"
+	}
+	return text
+}
+
+// unheard gives the checks that can still change.
+func unheard(d string) (labels []string) {
+	known := checks.Told(d)
+	for _, c := range checks.List(d) {
+		if e := known[c.Label]; e == nil || e.Value() != "merged" {
+			labels = append(labels, c.Label)
+		}
+	}
+	return
+}

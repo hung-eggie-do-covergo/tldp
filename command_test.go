@@ -138,7 +138,58 @@ func TestChangedWakesAndRemembersBetweenRuns(t *testing.T) {
 	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] build\n")
 	os.Chtimes(filepath.Join(x.d, "STATUS.md"), old, old)
 	x.value("success") // nobody is watching now
-	test.Equal(t, x.run("changed", "p"), "ci: failed -> success\n(STATUS.md was last edited 2h ago: bring its steps up to date)\n")
+	test.Equal(t, x.run("changed", "p"), "ci: failed -> success\n(STATUS.md was last edited 2h ago: bring its steps up to date)\nStill open in STATUS.md:\n  [~] build\n")
+}
+
+// The ticket rows say the same as the batches below them, so finishing a batch leaves them behind.
+const twoLists = `# Hotfix
+## Tickets
+[ ] SHOP-1 blank name
+[x] SHOP-2 rounding
+[ ] SHOP-3 look at it (you)
+## Batch 1: SHOP-1
+[x] shop#9 merged
+## Waiting on
+- shop#9 approval
+- (none)
+`
+
+func TestAnAgentThatStopsWithStepsLeftIsReminded(t *testing.T) {
+	x := newTool(t)
+	state := func(s string) { x.value(`{"result":{"pane":{"agent":"a","agent_status":"` + s + `"}}}`) }
+	doc := func(s string) { store.Replace(filepath.Join(x.d, "STATUS.md"), s) }
+	script(filepath.Join(x.tmp, "herdr"), "#!/bin/sh\ncat "+x.tmp+"/value\n")
+	x.set("HERDR_PANE_ID", "w1:p1")
+	x.set("HERDR_SOCKET_PATH", "/none")
+	x.set("TLDP_REST", "1")
+	quiet := func(p *running, why string) {
+		t.Helper()
+		if time.Sleep(900 * time.Millisecond); !p.alive() {
+			t.Fatalf("reminded %s: %s", why, x.end(p))
+		}
+	}
+	state("working")
+	doc(twoLists)
+	x.run("check", "p", "deploy", "echo running")
+	p := x.start("wait", "p")
+	quiet(p, "while it works")
+	watching := x.start("changed", "p")
+	x.settled()
+	state("idle")
+	quiet(p, "though changed will wake it")
+	watching.Process.Kill()
+	out := x.end(p)
+	test.Has(t, out, "  [ ] SHOP-1 blank name\n  Waiting on: shop#9 approval\nCompare", "Nothing listens to deploy: start `tldp changed p`")
+	for _, no := range []string{"SHOP-2", "SHOP-3", "none"} {
+		test.HasNot(t, out, no)
+	}
+
+	p = x.start("wait", "p")
+	quiet(p, "again about the same steps")
+	doc(strings.Replace(twoLists, "[ ] SHOP-1", "[~] SHOP-1", 1) + "[x] more\n")
+	quiet(p, "about a step it is on")
+	doc(twoLists + "[x] more\n")
+	test.Has(t, x.end(p), "SHOP-1")
 }
 
 func TestAChangeBeforeAnyoneWatchesIsReported(t *testing.T) {
@@ -190,7 +241,7 @@ func TestPRReportsOnlyThePartThatMoved(t *testing.T) {
 	x.value(reply(test.Pull("", [4]string{"unit", "FAILURE", "1", "COMPLETED"})))
 	test.Equal(t, x.end(p), "api#7: checks running -> 1 check failed (now: needs review · 1 check failed · no open threads)\n")
 	x.value(reply(test.Pull(`,"state":"MERGED"`)))
-	test.Equal(t, x.run("changed", "p"), "api#7: needs review · 1 check failed · no open threads -> merged\n")
+	test.Equal(t, x.run("changed", "p"), "api#7: needs review · 1 check failed · no open threads -> merged\nStill open in STATUS.md:\n  [~] a\n")
 	test.Matches(t, x.run("changed", "p", "--help"), "tldp changed NAME")
 }
 
@@ -389,6 +440,9 @@ func TestMain(m *testing.M) {
 	}
 	if os.Getenv("TLDP_RUN") != "" { // the command tests run this same file as the tool, with fast polling
 		pane.Every, pane.Tick = 50*time.Millisecond, 50*time.Millisecond
+		if os.Getenv("TLDP_REST") != "" {
+			restFor, restLook = 300*time.Millisecond, 50*time.Millisecond
+		}
 		main()
 		os.Exit(0)
 	}

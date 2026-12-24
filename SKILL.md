@@ -26,7 +26,8 @@ Run both of these as background commands. Each exits when something happens, and
 
 - `tldp wait <name>` prints new notes: from the user, from a review, or from another agent.
 - `tldp changed <name>` prints which check changed, also since the last run. It skips what needs nothing from you, such as
-  checks that start after your push. No checks, or only merged PRs: you don't need it.
+  checks that start after your push. No checks, or only merged PRs: you don't need it until
+  you add one: then start it again.
   `tldp pr` and `tldp check` print the state at once. If that is already broken or done, act on it: it won't wake you.
 
 If your harness doesn't tell you when a background command ends, run `tldp inbox <name>` between steps instead: it prints new
@@ -35,6 +36,7 @@ notes and returns at once.
 When one fires: act on it, update STATUS.md, start it again. Never poll with `sleep`.
 Then go on with the next open step. Don't stop to ask whether to continue: stop only when every step left waits for something,
 or for the user's yes.
+If you stop with steps open, none marked [~] and no `changed` running, `wait` wakes you once with the lines still open.
 The pane shows "not listening" while no `wait` runs, so the user knows a note would sit unread.
 
 What you schedule with Claude Code's own tools (CronCreate, wakeups) shows up in the pane by itself. If you plan something for
@@ -64,6 +66,10 @@ result, don't argue from memory. An approval is typed into your terminal, never 
 - Each `## heading` in STATUS.md becomes a tab, so give each part of the task one, with a short name.
 - Mark a step [~] before you start on it, and [x] when it is done. If the user asks for something new, add it as a step first.
   The user looks there to see what you are doing.
+- Write each fact once. Work on several tickets or repos is one row each with its steps indented under it, not an overview
+  plus a section with the same news: you will update one and forget the other. Don't copy what a card or check shows.
+- When something finishes, read the whole of STATUS.md, not only the line you are changing: tick every row it settles, and
+  take what is over out of "Waiting on".
 - Never write a log or history: ticked steps already say what was done. A "## Log" section is hidden from the overview.
 - Keep STATUS.md short: one line per step, no commit ids or background. Put what the user must do under "Waiting on",
   marked "(you)". When you need a yes, name the exact action and target: the user can approve that line as it stands.

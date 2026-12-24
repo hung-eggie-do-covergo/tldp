@@ -10,8 +10,11 @@
 The agent runs two commands in the background. Each one ends when something happens, and that wakes an agent that is told
 when its background commands end, such as Claude Code.
 
-- `tldp wait NAME` ends when a note arrives.
-- `tldp changed NAME` ends when a check changes.
+- `tldp wait NAME` ends when a note arrives. It also ends once if the agent has been idle for 5 minutes with steps left, none
+  of them marked `[~]`, and nothing that will wake it. The agent gets the lines that are still open, so it can tick what it
+  forgot. It is reminded again only after it has ticked something else. This needs a terminal that shows whether the agent is
+  idle: tmux, herdr or Rex.
+- `tldp changed NAME` ends when a check changes. After a merge, or when the steps look old, it lists the open lines too.
 
 Checks run every minute, and the first line of output is the value. A single failed run, such as a network error, is ignored.
 
