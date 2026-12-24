@@ -86,6 +86,9 @@ func newTmux(t *testing.T) *tmuxTest {
 	})
 	x.tmux("-f", "/dev/null", "new-session", "-d", "-x", "160", "-y", "30", "cat")
 	x.agent = x.tmux("display-message", "-p", "#{pane_id}")
+	x.until("cat", func() bool { // tmux starts it through a shell, which counts as no agent
+		return x.tmux("display-message", "-p", "-t", x.agent, "#{pane_current_command}") == "cat"
+	})
 	x.set("TMUX", x.sock+",1,0")
 	x.set("TMUX_PANE", x.agent)
 	return x
