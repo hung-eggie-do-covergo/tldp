@@ -98,14 +98,16 @@ func TestNoClickAnywhereBreaksThePane(t *testing.T) {
 
 func TestHoverShowsWhatAClickWouldHit(t *testing.T) {
 	p := tabPane(t)
+	shift := 1
 	tinted := func(text string) string { // what is tinted once the mouse is over text
 		x, y := screentest.Locate(t, &p.Screen, p.draw(tabbed, 60, 30, 0), text)
+		x += shift
 		p.Input(fmt.Sprintf("\x1b[<35;%d;%dM", x, y))
 		lines := p.draw(tabbed, 60, 30, 0)
 		plain := test.StripAll(lines)
 		p.Zones = ui.FindZones(lines)
 		before := strings.Join(lines, "\n")
-		p.Hover(lines)
+		p.Hover(lines, 60)
 		test.Equal(t, test.Strip(strings.ReplaceAll(test.StripAll(lines), ui.ZoneMark, "")), test.Strip(plain))
 		if strings.Join(lines, "\n") == before {
 			return ""
@@ -135,8 +137,11 @@ func TestHoverShowsWhatAClickWouldHit(t *testing.T) {
 	lines := p.draw(tabbed, 60, 30, 0)
 	p.Zones, p.Pointer.Seen = ui.FindZones(lines), time.Now().Add(-2*time.Second) // the mouse has left, which nothing reports
 	before := strings.Join(lines, "\n")
-	p.Hover(lines)
+	p.Hover(lines, 60)
 	test.Equal(t, strings.Join(lines, "\n"), before)
+	shift = 0
+	test.Equal(t, tinted("● you: say yes"), "") // left of the pane
+	shift = 1
 	tinted("n note")
 	p.Input("\x1b[O") // focus left
 	test.Equal(t, p.Pointer.X, 0)

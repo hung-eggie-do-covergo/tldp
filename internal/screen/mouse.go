@@ -59,8 +59,11 @@ type Pointer struct {
 const hoverTime = time.Second
 
 // Hover tints what a click would hit, in a pane with focus. Nothing reports the mouse leaving, so the tint ends by itself.
-func (s *Screen) Hover(lines []string) {
-	if s.Pointer.X == 0 || !s.Near || time.Since(s.Pointer.Seen) > hoverTime {
+func (s *Screen) Hover(lines []string, width int) {
+	if s.Pointer.X <= 1 || s.Pointer.X >= width { // a mouse just outside is reported in the outermost column
+		return
+	}
+	if !s.Near || time.Since(s.Pointer.Seen) > hoverTime {
 		return
 	}
 	for _, z := range s.Zones {

@@ -167,7 +167,7 @@ func (s *Screen) frame(w, h, tick int) (lines []string, alerts string) {
 	lines = s.Page.Lines(max(w, 20), h, tick) // narrower than 20, the terminal cuts it off
 	lines = lines[:min(len(lines), h)]
 	s.Zones = ui.FindZones(lines)
-	s.Hover(lines)
+	s.Hover(lines, max(w, 20))
 	alerts, s.Alerts = strings.Join(s.Alerts, ""), nil
 	return
 }
