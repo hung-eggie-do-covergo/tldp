@@ -36,8 +36,8 @@ Without skills, add this line to the instructions file instead: "For long tasks,
 
 ## 3. A hook, only if you need one
 
-`tldp wait` runs in the background, and its exit should wake you. **Claude Code does this, so it needs no hook.** If your
-harness also tells you when a background command ends, you are done.
+`tldp wait` runs in the background, and its exit should wake you. **Claude Code and OpenCode do this, so they need no
+hook.** If your harness also tells you when a background command ends, you are done.
 
 If not, or if you can't tell, offer the user a hook that shows you unread notes each time they send a message. It runs
 `tldp inbox`, which prints new notes for this terminal's pane, or nothing, and never waits.
