@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/screen"
@@ -131,6 +132,11 @@ func TestHoverShowsWhatAClickWouldHit(t *testing.T) {
 	test.Equal(t, p.view.Tab, "All") // hovering does nothing else
 	test.Equal(t, tinted("n note"), "n note")
 	test.Equal(t, strings.TrimSpace(tinted("say yes")), "● you: say yes (you)")
+	lines := p.draw(tabbed, 60, 30, 0)
+	p.Zones, p.Pointer.Seen = ui.FindZones(lines), time.Now().Add(-2*time.Second) // the mouse has left, which nothing reports
+	before := strings.Join(lines, "\n")
+	p.Hover(lines)
+	test.Equal(t, strings.Join(lines, "\n"), before)
 	tinted("n note")
 	p.Input("\x1b[O") // focus left
 	test.Equal(t, p.Pointer.X, 0)

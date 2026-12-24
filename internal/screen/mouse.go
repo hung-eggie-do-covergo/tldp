@@ -2,6 +2,7 @@ package screen
 
 import (
 	"strings"
+	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
@@ -9,7 +10,7 @@ import (
 
 // mouse handles one report: keys and links here, the rest by the page.
 func (s *Screen) mouse(button, x, y int, down bool) {
-	s.Pointer = Pointer{x, y}
+	s.Pointer = Pointer{x, y, time.Now()}
 	e := ui.Mouse{X: x - 1}
 	for _, z := range s.Zones {
 		if z.Row == y-1 && z.From <= e.X && e.X < z.To {
@@ -50,11 +51,16 @@ func (s *Screen) mouse(button, x, y int, down bool) {
 }
 
 // Pointer is where the mouse was last seen, counted from 1; X is 0 when it is not over the screen.
-type Pointer struct{ X, Y int }
+type Pointer struct {
+	X, Y int
+	Seen time.Time
+}
 
-// Hover tints what a click would hit, only in a pane with focus: nothing reports the mouse leaving another one.
+const hoverTime = time.Second
+
+// Hover tints what a click would hit, in a pane with focus. Nothing reports the mouse leaving, so the tint ends by itself.
 func (s *Screen) Hover(lines []string) {
-	if s.Pointer.X == 0 || !s.Near {
+	if s.Pointer.X == 0 || !s.Near || time.Since(s.Pointer.Seen) > hoverTime {
 		return
 	}
 	for _, z := range s.Zones {
