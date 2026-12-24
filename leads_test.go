@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -129,43 +127,6 @@ func TestTmuxLeadingAgents(t *testing.T) {
 	x.shows(view, "go to it")
 	keys("Tab") // Enter needs a tmux that someone looks at
 	x.shows(view, "‹ p / api")
-}
-
-func TestTmuxAgentsThatTheLeadStartsAreFound(t *testing.T) {
-	x := newTmux(t)
-	log := filepath.Join(x.tmp, "claude-home/projects/x/s-1.jsonl")
-	os.MkdirAll(filepath.Dir(log), 0o755)
-	x.set("CLAUDE_CONFIG_DIR", filepath.Join(x.tmp, "claude-home"))
-	x.tmux("set-environment", "-g", "CLAUDE_CONFIG_DIR", filepath.Join(x.tmp, "claude-home")) // for the pane
-	x.set("CLAUDE_CODE_SESSION_ID", "s-1")
-	x.run("link", "p")
-	bin := filepath.Join(x.tmp, "claude")
-	cat, _ := exec.LookPath("cat")
-	os.Symlink(cat, bin)
-	x.tmux("new-window", "-d", "-n", "someone else's", bin) // before the lead's command
-	time.Sleep(2 * time.Second)
-	row := func(block string) string {
-		return `{"timestamp":"` + time.Now().UTC().Format(time.RFC3339) + `","message":{"content":[` + block + "]}}\n"
-	}
-	text := row(`{"type":"tool_use","id":"a","input":{"command":"tmux new-window claude"}}`)
-	worker := x.tmux("new-window", "-d", "-n", "the api", "-P", "-F", "#{pane_id}", bin)
-	store.Write(log, text+row(`{"type":"tool_result","tool_use_id":"a","content":"ok"}`))
-	x.run("open", "p")
-	view := x.view("p")
-	x.shows(view, "Agents")
-	x.shows(view, "the-api")
-	test.HasNot(t, x.run("team", "p"), "someone")
-
-	x.run("team", "p", "drop", "the-api")
-	time.Sleep(500 * time.Millisecond)
-	test.HasNot(t, x.run("team", "p"), "the-api") // dropped stays dropped
-
-	store.Replace(log, text+row(`{"type":"tool_result","tool_use_id":"a","content":"ok"}`))
-	os.Remove(filepath.Join(x.d, ".found.json"))
-	os.RemoveAll(filepath.Join(x.tmp, "root", "the-api"))
-	test.Has(t, x.run("team", "p"), "the-api: ")
-	x.tmux("kill-pane", "-t", worker)
-	x.until("let go of", func() bool { return !store.Exists(filepath.Join(x.tmp, "root", "the-api")) })
 }
 
 func TestOrchestrateAndJoin(t *testing.T) {

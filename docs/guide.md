@@ -71,8 +71,7 @@ tldp orchestrate LEAD "the whole task"      # the lead, before it starts the oth
 tldp join LEAD NAME "what it is for"        # each of the others, first thing: gets its own steps and inbox
 ```
 
-In Rex and tmux, agents that Claude Code starts show up without joining too, but then have no steps. The lead can also register
-one itself:
+The lead can also register one that can't join:
 
 ```bash
 tldp team LEAD add NAME --pane ID --cwd DIR "what it is for"

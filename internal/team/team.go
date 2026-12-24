@@ -22,6 +22,25 @@ func exists(name string) bool {
 	return name != "" && !strings.Contains(name, "/") && store.Exists(filepath.Join(dir(name), "STATUS.md"))
 }
 
+// Make gives the folder of a pane, with the steps and notes that are there already.
+func Make(name, title string) (d string, err error) {
+	d = dir(name)
+	if err = os.MkdirAll(d, 0o755); err != nil {
+		return
+	}
+	if doc := filepath.Join(d, "STATUS.md"); !store.Exists(doc) {
+		if err = store.Write(doc, fmt.Sprintf("# %s\n\n%s\n", str.Or(title, name), status.NoSteps)); err != nil {
+			return
+		}
+	}
+	f, err := store.OpenLock(filepath.Join(d, "INBOX.md"))
+	if err != nil {
+		return
+	}
+	f.Close()
+	return d, store.Write(filepath.Join(d, ".path"), os.Getenv("PATH"))
+}
+
 // Lead gives the name of the pane that leads this one, or "".
 func Lead(d string) string {
 	if name := strings.TrimSpace(store.Read(filepath.Join(d, ".lead"))); exists(name) {
@@ -162,7 +181,6 @@ func StateOf(name string) string {
 
 // Brief tells the lead how all its agents are doing.
 func Brief(d string) (text string) {
-	(&Finder{}).Look(d, nil)
 	names := Names(d)
 	for i, state := range proc.Each(names, StateOf) {
 		w := dir(names[i])

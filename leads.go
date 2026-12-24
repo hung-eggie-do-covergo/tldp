@@ -77,7 +77,6 @@ func join(lead string, rest []string) {
 		}
 	}
 	d := create(name, strings.Join(rest[1:], " "))
-	os.Remove(filepath.Join(d, ".auto")) // it has taken over what was found
 	_, err := team.Join(lead, name)
 	cli.Check(err)
 	fmt.Print(duties(lead, name, d))
