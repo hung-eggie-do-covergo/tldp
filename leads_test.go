@@ -43,6 +43,14 @@ func TestTheLeadHearsHowItsAgentsAreDoing(t *testing.T) {
 	state("api", "idle")
 	test.Has(t, x.end(p), "api: working", "-> finished 3/3", "tldp team p shows")
 
+	p = x.start("changed", "p")
+	x.settled()
+	state("api", "working")
+	time.Sleep(700 * time.Millisecond)
+	steps("api", "# The endpoint\n- [x] schema\n- [x] handler\n- [x] tests\n- [x] more\n")
+	state("api", "idle") // finished again
+	test.Has(t, x.end(p), "-> finished 4/4")
+
 	for _, c := range [][3]string{{"idle", "# Page\n- [ ] form\n- [ ] deploy it (you)\n", "waits for the user: deploy it"},
 		{"blocked", "# Page\n- [~] form\n", "asks the user something"}, {"idle", "# Page\n- [ ] form\n- [ ] more\n", "stopped with 2 steps open"}} {
 		steps("web", c[1])

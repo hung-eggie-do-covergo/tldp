@@ -86,12 +86,16 @@ func changed(d string) {
 	lock, err := store.Hold(filepath.Join(d, ".changed.lock"))
 	cli.Check(err)
 	defer lock.Close()
-	for ; ; time.Sleep(pane.Every) {
+	for next := time.Now(); ; time.Sleep(pane.Tick) {
 		stillWanted(d, at)
+		run := checks.RunTeam
+		if !time.Now().Before(next) {
+			run, next = checks.RunAll, time.Now().Add(pane.Every)
+		}
 		// Kept on disk, so a change between two runs is reported by the next one.
 		known, new, diff, merged := checks.Told(d), map[string]*checks.Entry{}, "", false
 		aboutTeam := false
-		for _, r := range checks.RunAll(d) {
+		for _, r := range run(d) {
 			was := known[r.Label]
 			e := checks.Settle(was, r)
 			new[r.Label] = e

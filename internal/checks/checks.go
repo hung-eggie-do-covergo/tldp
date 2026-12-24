@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +48,13 @@ var merged sync.Map // PR -> title; merged is final, so GitHub is not asked agai
 func RunAll(d string) []Result {
 	env := checkEnv(d)
 	return proc.Each(List(d), func(c Check) Result { return runCheck(c, env) })
+}
+
+// RunTeam runs only the checks on agents, which are cheap and can change and change back within a minute.
+func RunTeam(d string) []Result {
+	env := checkEnv(d)
+	team := slices.DeleteFunc(List(d), func(c Check) bool { return MemberOf(c.Cmd) == "" })
+	return proc.Each(team, func(c Check) Result { return runCheck(c, env) })
 }
 
 // checkEnv has the agent's PATH, saved by init: panes start with a login shell's, where gh may be missing.
