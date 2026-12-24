@@ -40,6 +40,9 @@ answer the review, then start the next one. Ask me before you merge.
 The agent works down its list, and stops when it has to wait. Waiting costs no tokens. When CI finishes or a review comes in,
 it gets a poke, deals with it and goes on to the next step. You get a poke only when a step needs you.
 
+Think of it as a pipeline for information: CI, reviews and notes go in, the agent deals with what it can, and only what needs
+you comes out.
+
 One real run, for a change across three repos with a PR in each:
 
 | | |
