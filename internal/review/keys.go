@@ -31,6 +31,10 @@ func (r *Reviewer) Pointed(e ui.Mouse) {
 		r.at = max(0, min(r.at+e.By, len(r.rows)-1))
 		return
 	}
+	if to := e.Number("file"); to >= 0 && to < len(r.names) && e.Kind == "click" {
+		r.open(to)
+		return
+	}
 	row := e.Number("row")
 	if row < 0 || row >= len(r.rows) {
 		return
@@ -57,7 +61,7 @@ func (r *Reviewer) Pointed(e ui.Mouse) {
 
 var lastWord = regexp.MustCompile(`\S*\s*$`)
 
-var reviewKeys = []ui.Hint{{"j k ↑ ↓", "move"}, {"ctrl+d ctrl+u", "half a page"}, {"g G", "top, bottom"}, {"[ ]", "previous, next change"}, {"{ }", "previous, next file"},
+var reviewKeys = []ui.Hint{{"j k ↑ ↓", "move"}, {"ctrl+d ctrl+u", "half a page"}, {"g G", "top, bottom"}, {"[ ]", "previous, next change"}, {"tab shift+tab", "next, previous file, and unfold it"}, {"{ }", "previous, next file, as it is"},
 	{"c", "comment on the line, file or selection; on a comment, edit it"}, {"v", "select lines, then c"}, {"a", "comment on the whole change"}, {"x", "delete the comment"},
 	{"r", "mark the file reviewed; it comes back if the agent changes it"}, {"space", "fold or unfold the file"}, {"/ n N", "search, next, previous"},
 	{"t", "side by side, or one column"}, {"← →", "side by side: which side c comments on"}, {"z", "use the whole window, or go back to the pane"}, {"w", "choose another worktree"}, {"R", "read the changes again"}, {"s", "send the comments and close"}, {"q", "close; asks what to do with unsent comments"}}
@@ -188,6 +192,10 @@ func (r *Reviewer) press(key string) {
 		r.jump(step("["), func(x Line) bool { return x.Change != nil && x.Change.Kind == "hunk" })
 	case "{", "}":
 		r.jump(step("{"), isFile)
+	case "tab":
+		r.open(slices.Index(r.names, f) + 1)
+	case "shift+tab":
+		r.open(max(0, slices.Index(r.names, f)) - 1)
 	case "a":
 		r.ask(&Comment{})
 	case "?":
@@ -265,6 +273,9 @@ func (r *Reviewer) toggle(f string, reviewed bool) {
 		}
 	}
 	r.folded[f] = fold
+	if r.peek == f { // the human decided
+		r.peek = ""
+	}
 	r.keep()
 	if at := slices.IndexFunc(r.rows, func(x Line) bool { return isFile(x) && x.Change.File == f }); at >= 0 {
 		r.at = at

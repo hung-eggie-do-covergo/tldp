@@ -29,6 +29,7 @@ type Reviewer struct {
 	hash   map[string]string
 	count  map[string][2]int
 	folded map[string]bool
+	peek   string // the file that switching to it unfolded
 	rows   []Line
 
 	mode, text, find string // mode: "", write, find, help or leave
@@ -56,6 +57,7 @@ func newReviewer(d, cwd string, args []string, many bool) *Reviewer {
 }
 
 func (r *Reviewer) read() {
+	r.peek = ""
 	r.names, r.files, r.hash, r.count, r.folded = nil, map[string][]*git.Change{}, map[string]string{}, map[string][2]int{}, map[string]bool{}
 	for _, c := range git.ReadDiff(git.AgentDiff(r.cwd, r.args)) {
 		shown := c.Kind != "info"

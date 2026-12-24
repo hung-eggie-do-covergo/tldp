@@ -2,6 +2,7 @@ package review
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/git"
@@ -182,7 +183,7 @@ func (r *Reviewer) footer(n int) []string {
 		if count > 0 { // before the rest: a narrow pane drops the last ones
 			keys = append(keys, ui.Hint{"s", fmt.Sprintf("send %d", count)})
 		}
-		keys = append(keys, ui.Hint{"v", "select"}, ui.Hint{"z", "zoom"}, ui.Hint{"r", "reviewed"}, ui.Hint{"t", view}, ui.Hint{"}", "next file"})
+		keys = append(keys, ui.Hint{"v", "select"}, ui.Hint{"z", "zoom"}, ui.Hint{"r", "reviewed"}, ui.Hint{"t", view}, ui.Hint{"tab", "next file"})
 		if r.many {
 			keys = append(keys, ui.Hint{"w", "worktrees"})
 		}
@@ -208,6 +209,9 @@ func (r *Reviewer) Lines(n, height, tick int) []string {
 	facts := fmt.Sprintf("%d/%d files reviewed · %s", seen, len(r.names), str.Plural(len(r.comments), "comment"))
 	title := str.First("Review of "+str.Clean(r.title), max(1, n-str.Size(facts)-2))
 	head := []string{ui.Paint(title, "title") + str.Spaces(max(1, n-str.Size(title)-str.Size(facts))) + ui.Paint(facts, "dim"), ui.Paint(str.Last(str.Clean(r.file()), n), "accent"), ui.Rule(n)}
+	if len(r.names) > 1 && height > 12 {
+		head = slices.Insert(head, 1, r.fileBar(n))
+	}
 	foot := r.footer(n)
 	room := max(1, height-len(head)-len(foot))
 	r.page, r.width = max(1, room-2), n

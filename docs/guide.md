@@ -76,9 +76,11 @@ Press `r` in the pane. The review opens in its place, and `z` gives it the whole
 | `t` | side by side |
 | `z` | whole window, or back to the pane |
 | `r` | mark the file reviewed |
+| `Tab` | next file; `Shift+Tab` goes back |
 | `s` | send the comments |
 | `?` | every key |
 
+- The bar at the top lists the files: click one to open it. `✓` is reviewed, and a number is how many comments it has.
 - Unsent comments are kept if you close it.
 - A reviewed file comes back only if the agent changes it again.
 - Lock files and other generated files start folded.
