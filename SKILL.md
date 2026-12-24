@@ -33,6 +33,8 @@ If your harness doesn't tell you when a background command ends, run `tldp inbox
 notes and returns at once.
 
 When one fires: act on it, update STATUS.md, start it again. Never poll with `sleep`.
+Then go on with the next open step. Don't stop to ask whether to continue: stop only when every step left waits for something,
+or for the user's yes.
 The pane shows "not listening" while no `wait` runs, so the user knows a note would sit unread.
 
 What you schedule with Claude Code's own tools (CronCreate, wakeups) shows up in the pane by itself. If you plan something for
@@ -55,6 +57,7 @@ result, don't argue from memory. An approval is typed into your terminal, never 
 
 ## Rules
 
+- For a long task, write all its steps down before you start, so the list can take you from start to finish.
 - Each `## heading` in STATUS.md becomes a tab, so give each part of the task one, with a short name.
 - Mark a step [~] before you start on it, and [x] when it is done. If the user asks for something new, add it as a step first.
   The user looks there to see what you are doing.

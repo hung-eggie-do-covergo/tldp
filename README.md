@@ -25,6 +25,21 @@ So tl;dp shows what is done, what is running and what needs you, and gives you a
 
 Hence the name: too long; didn't poke.
 
+## Poke, not cron
+
+A long task is mostly waiting: for CI, a review, a deploy. So you keep coming back to type "continue". Or you put the agent on
+a timer, and it spends a turn every few minutes to find out that nothing happened.
+
+With tl;dp, you hand over the whole job once:
+
+```text
+Open a tldp pane and list the steps. Move these six services to the new logger, one PR each: get CI green,
+answer the review, then start the next one. Ask me before you merge.
+```
+
+The agent works down its list, and stops when it has to wait. Waiting costs no tokens. When CI finishes or a review comes in,
+it gets a poke, deals with it and goes on to the next step. You get a poke only when a step needs you.
+
 ## What you get
 
 - **An agent that wakes itself** when CI, a PR or any command you watch changes.
