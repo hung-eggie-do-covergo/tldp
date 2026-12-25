@@ -19,9 +19,7 @@ func spoken(text string) string {
 }
 
 // surfaces says whether there is room to spare for them.
-func surfaces(width, height int) bool { return !ui.Plain() && height >= 20 && width >= 40 }
-
-func (f Frame) surfaces() bool { return surfaces(f.Width, f.Height) }
+func (f Frame) surfaces() bool { return !ui.Plain() && f.Height >= 20 && f.Width >= 40 }
 
 // inner is the width of what lies on a card.
 func (f Frame) inner() Frame {
@@ -55,10 +53,6 @@ func (f Frame) dress(body []string) (out []string) {
 				continue
 			}
 		}
-		if l == "" && !open {
-			out = append(out, l)
-			continue
-		}
 		loose := strings.HasPrefix(l, looseMark)
 		l = "  " + unmark.Replace(l)
 		if loose { // too short for a card of its own
@@ -66,21 +60,19 @@ func (f Frame) dress(body []string) (out []string) {
 			out = append(out, l)
 			continue
 		}
+		height := ui.Card
+		if head {
+			height = ui.Raised
+		}
 		if glass && (head || !open) {
 			shut()
-			top := ui.Card
-			if head {
-				top = ui.Raised
-			}
-			out, open = append(out, ui.Edge("▄", n, top)), true
+			out, open = append(out, ui.Edge("▄", n, height)), true
 		}
 		switch {
 		case yours:
 			l = ui.Lit(l[1:], n)
-		case head:
-			l = ui.On(l, n, ui.Raised)
-		case glass:
-			l = ui.On(l, n, ui.Card)
+		case head || glass:
+			l = ui.On(l, n, height)
 		}
 		out = append(out, l)
 	}
@@ -90,21 +82,19 @@ func (f Frame) dress(body []string) (out []string) {
 
 // header puts the title, what the work is about, the agent and the progress on one card, lit from above.
 func (f Frame) header(title, about string, facts []string) (rows []string, whole bool) {
-	in := f.inner()
-	rows = []string{ui.Fit(title, in.Width, f.Known, "title")}
-	text, whole := in.aboutLines(about)
-	rows = append(rows, text...)
+	n := f.inner().Width
+	text, whole := f.aboutLines(about, n)
+	rows = append([]string{ui.Fit(title, n, f.Known, "title")}, text...)
 	if ui.Look == "glass" {
 		if len(text) > 0 && len(facts) > 0 {
 			rows = append(rows, "")
 		}
 		rows, facts = append(rows, facts...), nil
 	}
-	low := ui.Raised
 	for i, r := range rows {
-		rows[i] = ui.On("  "+r, f.Width, ui.Top-(ui.Top-low)*float64(i)/float64(max(1, len(rows)-1)))
+		rows[i] = ui.On("  "+r, f.Width, ui.Top-(ui.Top-ui.Raised)*float64(i)/float64(max(1, len(rows)-1)))
 	}
-	rows = append(append([]string{ui.Edge("▄", f.Width, ui.Top)}, rows...), ui.Edge("▀", f.Width, low))
+	rows = append(append([]string{ui.Edge("▄", f.Width, ui.Top)}, rows...), ui.Edge("▀", f.Width, ui.Raised))
 	for _, l := range facts {
 		rows = append(rows, "  "+l)
 	}
@@ -115,14 +105,14 @@ func (f Frame) header(title, about string, facts []string) (rows []string, whole
 }
 
 // aboutLines wraps what the work is about. whole: nothing had to be left out.
-func (f Frame) aboutLines(text string) (lines []string, whole bool) {
+func (f Frame) aboutLines(text string, n int) (lines []string, whole bool) {
 	if text == "" {
 		return nil, true
 	}
-	lines = ui.Wrap(text, f.Width, f.Known, "", 0)
+	lines = ui.Wrap(text, n, f.Known, "", 0)
 	if whole = len(lines) <= aboutRows; !whole {
 		lines = lines[:aboutRows]
-		lines[aboutRows-1] = ui.Fit(str.Clean(lines[aboutRows-1])+" …", f.Width, f.Known, "")
+		lines[aboutRows-1] = ui.Fit(str.Clean(lines[aboutRows-1])+" …", n, f.Known, "")
 	}
 	return
 }

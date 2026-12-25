@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-
-	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
 // Surfaces are shades of the terminal's own background, so they fit any colours. Higher is nearer to the light.
@@ -21,7 +19,7 @@ const (
 // Look is how screens are drawn: glass, quiet, or plain where there is nothing to mix shades from.
 var Look = "plain"
 
-var ground [3]float64
+var ground []float64
 
 // SetLook chooses the look. from is the terminal's background, nil if it hasn't said; a theme's own comes first.
 func SetLook(look string, from []float64) {
@@ -30,11 +28,9 @@ func SetLook(look string, from []float64) {
 		from = []float64{r, g, b}
 	}
 	deep := os.Getenv("COLORTERM") == "truecolor" || os.Getenv("COLORTERM") == "24bit"
-	if Look = look; from == nil || !deep {
+	if Look, ground = look, from; from == nil || !deep {
 		Look = "plain"
-		return
 	}
-	copy(ground[:], from)
 }
 
 func Plain() bool { return Look == "plain" }
@@ -58,7 +54,7 @@ func shade(height float64) string {
 
 // On puts a line on a surface n wide.
 func On(line string, n int, height float64) string {
-	return behind(line+str.Spaces(n-str.Size(str.Clean(line))), 0, n, "\033[48;"+shade(height)+"m")
+	return behind(line, 0, n, "\033[48;"+shade(height)+"m")
 }
 
 // Lit is On in amber, with an edge, for what waits on the human. Amber text would be faint on a light one.
@@ -66,8 +62,7 @@ func Lit(line string, n int) string {
 	if light() {
 		line = strings.ReplaceAll(line, "\033["+InkOf["warn"]+"m", "")
 	}
-	line = Paint("▎", "warn") + line
-	return behind(line+str.Spaces(n-str.Size(str.Clean(line))), 0, n, "\033[48;"+mixed([3]float64{226, 170, 60}, 0.17)+"m")
+	return behind(Paint("▎", "warn")+line, 0, n, "\033[48;"+mixed([3]float64{226, 170, 60}, 0.17)+"m")
 }
 
 // Edge draws with a surface's colour: ▄ and ▀ are its upper and lower edge.

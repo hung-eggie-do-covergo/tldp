@@ -413,10 +413,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		p.enter("")
 		p.say("the agent just changed that step, look again", 6)
 	}
-	foot, asked := p.footer(n, height), n
-	if surfaces(n, height) {
-		asked -= 4
-	}
+	foot, asked := p.footer(n, height), Frame{Width: n, Height: height}.inner().Width
 	lead := p.lead
 	if p.home != "" {
 		lead = shownName(p.home)

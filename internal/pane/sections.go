@@ -117,12 +117,9 @@ func steps(doc []string, n int, known map[string]string, spin string, done bool)
 			case '~':
 				icon, style = ui.Paint(spin, "warn"), "title"
 			}
-			if yours && l[at[2]] != 'x' {
-				icon, style = yoursMark+ui.Paint("●", "warn"), "warn"
-			}
 			text := strings.TrimLeft(l[at[1]:], " ")
-			if style == "warn" {
-				text = spoken(text)
+			if yours && l[at[2]] != 'x' {
+				icon, text, style = yoursMark+ui.Paint("●", "warn"), spoken(text), "warn"
 			}
 			body = append(body, touch(hung(icon, text, n, known, style))...)
 		case strings.HasPrefix(l, "#"):
@@ -166,11 +163,7 @@ func hung(icon, text string, n int, known map[string]string, style string) (rows
 			proof, row = true, before+"\033[0m "+ui.Paint(str.Clean(after), "dim")
 		}
 		if i > 0 {
-			mark := ""
-			if strings.HasPrefix(icon, yoursMark) {
-				mark = yoursMark
-			}
-			icon = mark + " "
+			icon = strings.Repeat(yoursMark, strings.Count(icon, yoursMark)) + " "
 		}
 		rows = append(rows, icon+" "+row)
 	}
@@ -179,10 +172,6 @@ func hung(icon, text string, n int, known map[string]string, style string) (rows
 
 // heading draws a section's name on a line that ends in how far it is.
 func heading(name string, done, all, n int, known map[string]string) string {
-	return headMark + headingText(name, done, all, n, known)
-}
-
-func headingText(name string, done, all, n int, known map[string]string) string {
 	count, style, tone := "", "title", "dim"
 	switch {
 	case all > 0 && done == all:
@@ -192,8 +181,8 @@ func headingText(name string, done, all, n int, known map[string]string) string 
 	}
 	room := n - str.Size(count) - 1
 	if room < 12 {
-		return ui.Fit(name, n, known, style)
+		return headMark + ui.Fit(name, n, known, style)
 	}
 	name = str.Short(name, room)
-	return ui.Fit(name, room, known, style) + " " + ui.Rule(room-str.Size(name)) + ui.Paint(count, tone)
+	return headMark + ui.Fit(name, room, known, style) + " " + ui.Rule(room-str.Size(name)) + ui.Paint(count, tone)
 }

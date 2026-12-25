@@ -75,10 +75,11 @@ func tabBar(tabs []Tab, chosen, n int) []string {
 		if t.Count != "" {
 			count = " " + t.Count
 		}
-		wide, room := str.Size(name+count)+2, n
+		gap, strong := "", "title"
 		if !ui.Plain() {
-			wide++ // the gap between chips
+			gap, strong = " ", "link"
 		}
+		wide, room := str.Size(name+count+gap)+2, n
 		if len(rows) == 2 {
 			room-- // for the …
 		}
@@ -90,24 +91,13 @@ func tabBar(tabs []Tab, chosen, n int) []string {
 			rows, used = append(rows, ""), 0
 		}
 		used += wide
-		row := &rows[len(rows)-1]
-		if !ui.Plain() {
-			chip := ui.On(" "+ui.Paint(name, str.Or(t.Style, "text"))+ui.Paint(count, "dim")+" ", wide-1, ui.Chip)
-			if i == chosen {
-				chip = "\033[7m" + ui.Paint(" "+name+count+" ", str.Or(t.Style, "link")) + "\033[0m"
-			}
-			*row += ui.Clickable(fmt.Sprint("tab:", i), chip) + " "
-			continue
-		}
+		chip := " " + ui.Paint(name, str.Or(t.Style, "text")) + ui.Paint(count, "dim") + " "
 		if i == chosen {
-			*row += ui.Clickable(fmt.Sprint("tab:", i), "\033[7m"+ui.Paint(" "+name+count+" ", str.Or(t.Style, "title"))+"\033[0m")
-			continue
+			chip = "\033[7m" + ui.Paint(" "+name+count+" ", str.Or(t.Style, strong)) + "\033[0m"
+		} else if !ui.Plain() {
+			chip = ui.On(chip, wide-1, ui.Chip)
 		}
-		text := " " + ui.Paint(name, str.Or(t.Style, "text"))
-		if count != "" {
-			text += ui.Paint(count, "dim")
-		}
-		*row += ui.Clickable(fmt.Sprint("tab:", i), text+" ")
+		rows[len(rows)-1] += ui.Clickable(fmt.Sprint("tab:", i), chip) + gap
 	}
 	return rows
 }
@@ -227,9 +217,7 @@ func (f Frame) about(title, text string) (rows []string, whole bool) {
 	}
 	in := f.Width - 4
 	title = str.Short(title, in-2)
-	box := f
-	box.Width = in
-	lines, whole := box.aboutLines(text)
+	lines, whole := f.aboutLines(text, in)
 	line := func(s string) string { return ui.Paint(s, "dim") }
 	rows = []string{line("┌─ ") + ui.Fit(title, in, f.Known, "title") + line(" "+strings.Repeat("─", f.Width-5-str.Size(title))+"┐")}
 	for _, l := range lines {
@@ -478,7 +466,7 @@ func (v *View) window(body []string, n, room int) []string {
 		}
 		if k == v.Step {
 			end = i
-			body[i] = ui.Tint(l+str.Spaces(n-str.Size(str.Clean(l))), 0, n)
+			body[i] = ui.Tint(l, 0, n)
 		}
 	}
 	if start := slices.Index(v.Steps, v.Step); v.Follow && start >= 0 {

@@ -80,7 +80,7 @@ func (p *Pane) askLines(n, height int) (lines []string) {
 		}
 		row := ui.Paint(mark, "accent") + ui.Paint(strconv.Itoa(i+1), "dim") + " " + ui.Paint(str.Short(o, max(4, n-5)), style)
 		if style != "" {
-			row = ui.Tint(row+str.Spaces(n-str.Size(str.Clean(row))), 0, n)
+			row = ui.Tint(row, 0, n)
 		}
 		rest = append(rest, ui.Clickable(fmt.Sprint("ask:", i), row))
 	}

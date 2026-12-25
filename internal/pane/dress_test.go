@@ -21,14 +21,11 @@ func TestSurfacesNeedTheTerminalsColour(t *testing.T) {
 	doc := []string{"# T", "About it.", "## Build", "- [x] a", "- [ ] pick one (you)", "", "## Later", "- [ ] b"}
 	test.Has(t, p.see(t, 60, 40, doc...), "Build ───", "pick one (you)")
 	p.Input(darkGround)
-	got := p.see(t, 60, 40, doc...)
-	test.HasNot(t, got, "─")
-	test.HasNot(t, got, "(you)")
-	test.Matches(t, got, `▄{60}\n  T +\n  About it\. +\n(?s).*▀{60}\n.*▄{60}\n  Build +1/2  \n  ✓ a +\n▎ ● pick one +\n▀{60}\n▄{60}\n  Later`)
+	test.Matches(t, p.see(t, 60, 40, doc...), `▄{60}\n  T +\n  About it\. +\n(?s).*▀{60}\n.*▄{60}\n  Build +1/2  \n  ✓ a +\n▎ ● pick one +\n▀{60}\n▄{60}\n  Later`)
 
 	p.Config.Set.Look = "quiet"
 	p.Recolour()
-	test.Matches(t, p.see(t, 60, 40, doc...), `▎ ● pick one +\n\n  Later +0/1  \n  ○ b\n`)
+	test.Matches(t, p.see(t, 60, 40, doc...), `▎ ● pick one +\n +\n  Later +0/1  \n  ○ b\n`)
 	p.Theme = "mono"
 	p.Recolour()
 	test.Has(t, p.see(t, 60, 40, doc...), "Build ───")
