@@ -91,7 +91,7 @@ func (p *Pane) askLines(n, height int) (lines []string) {
 	if cut := len(body) - max(1, room); cut > 0 {
 		body = append(body[:len(body)-cut], ui.Paint(fmt.Sprintf("… %d more lines, g shows them", cut), "warn"))
 	}
-	lines = []string{ui.Paint("The agent asks ", "warn") + ui.Rule(max(0, n-15))}
+	lines = []string{headMark + yoursMark + ui.Paint("The agent asks ", "warn") + ui.Rule(max(0, n-15))}
 	for i, l := range body {
 		if i == 0 && len(body) > 1 {
 			l = ui.Paint(l, "title")

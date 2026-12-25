@@ -71,7 +71,7 @@ func TestUnreadNotesSayWhetherAnyoneListens(t *testing.T) {
 func TestWhatTheWorkIsAboutStaysOnTop(t *testing.T) {
 	doc := []string{"# Save cards", "", "Cards can be saved without", "a charge.", "", "- [x] a", "## Later", "- [ ] b"}
 	f := Frame{Name: "n", Status: doc, Width: 30, Height: 24, View: &View{Tab: "Later"}}
-	want := "╭─ Save cards ───────────────╮\n│ Cards can be saved without │\n│ a charge.                  │\n╰────────────────────────────╯\n"
+	want := "┌─ Save cards ───────────────┐\n│ Cards can be saved without │\n│ a charge.                  │\n└────────────────────────────┘\n"
 	for _, tab := range []string{"Later", "All"} {
 		f.View.Tab = tab
 		got := test.StripAll(f.draw())

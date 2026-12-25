@@ -69,7 +69,7 @@ func nowLines(parts []status.Section, live []*checks.Entry, n int, known map[str
 			switch {
 			case mark == 'x':
 			case strings.Contains(l, "(you)"):
-				add(0, ui.Paint("●", "warn"), text, "", "warn")
+				add(0, yoursMark+ui.Paint("●", "warn"), spoken(text), "", "warn")
 			case mark == '~':
 				add(2, ui.Paint(spin, "warn"), text, s.Name, "title")
 			case mark == ' ' && !next:
@@ -118,9 +118,13 @@ func steps(doc []string, n int, known map[string]string, spin string, done bool)
 				icon, style = ui.Paint(spin, "warn"), "title"
 			}
 			if yours && l[at[2]] != 'x' {
-				icon, style = ui.Paint("●", "warn"), "warn"
+				icon, style = yoursMark+ui.Paint("●", "warn"), "warn"
 			}
-			body = append(body, touch(hung(icon, strings.TrimLeft(l[at[1]:], " "), n, known, style))...)
+			text := strings.TrimLeft(l[at[1]:], " ")
+			if style == "warn" {
+				text = spoken(text)
+			}
+			body = append(body, touch(hung(icon, text, n, known, style))...)
 		case strings.HasPrefix(l, "#"):
 			name, rest := strings.TrimLeft(l, "# "), doc[i+1:]
 			for k, x := range rest {
@@ -133,7 +137,7 @@ func steps(doc []string, n int, known map[string]string, spin string, done bool)
 			background = all == 0 && !strings.HasPrefix(strings.ToLower(name), "wait")
 			body = append(body, heading(name, ticked, all, n, known))
 		case yours:
-			body = append(body, touch(hung(ui.Paint("●", "warn"), strings.TrimPrefix(strings.TrimLeft(l, " "), "- "), n, known, "warn"))...)
+			body = append(body, touch(hung(yoursMark+ui.Paint("●", "warn"), spoken(strings.TrimPrefix(strings.TrimLeft(l, " "), "- ")), n, known, "warn"))...)
 		default:
 			style, hang := "", len(l)-len(strings.TrimLeft(l, " "))
 			if background {
@@ -153,9 +157,20 @@ func steps(doc []string, n int, known map[string]string, spin string, done bool)
 
 // hung wraps text beside an icon.
 func hung(icon, text string, n int, known map[string]string, style string) (rows []string) {
+	proof := false // from its mark on, the text is the step's proof
 	for i, row := range ui.Wrap(text, n-2, known, style, 0) {
+		before, after, here := strings.Cut(row, proofMark)
+		if proof {
+			row = ui.Paint(str.Clean(row), "dim")
+		} else if here {
+			proof, row = true, before+"\033[0m "+ui.Paint(str.Clean(after), "dim")
+		}
 		if i > 0 {
-			icon = " "
+			mark := ""
+			if strings.HasPrefix(icon, yoursMark) {
+				mark = yoursMark
+			}
+			icon = mark + " "
 		}
 		rows = append(rows, icon+" "+row)
 	}
@@ -164,6 +179,10 @@ func hung(icon, text string, n int, known map[string]string, style string) (rows
 
 // heading draws a section's name on a line that ends in how far it is.
 func heading(name string, done, all, n int, known map[string]string) string {
+	return headMark + headingText(name, done, all, n, known)
+}
+
+func headingText(name string, done, all, n int, known map[string]string) string {
 	count, style, tone := "", "title", "dim"
 	switch {
 	case all > 0 && done == all:

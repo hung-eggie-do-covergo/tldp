@@ -192,12 +192,16 @@ tldp.theme("mine", { extends = "gruvbox", dark = { bg = "#101014" } })
 | Setting | |
 | --- | --- |
 | `theme` | `terminal` (your terminal's own colours, the default), `tokyo-night`, `catppuccin`, `gruvbox`, `mono` |
+| `look` | `glass` (each section on its own card, the default), `quiet` (shaded headings only, fits more), `plain` (lines) |
 | `appearance` | light or dark, if your terminal doesn't report its background |
 | `side_by_side = true` | start reviews side by side |
 | `notify = false` | no notifications |
 | `old_after = 20` | show how old the steps are after 20 minutes, not 10; `0` never does |
 | `mouse = false` | leave the mouse to the terminal |
 | `updates = false` | don't ask GitHub once a day for a newer release |
+
+The cards are shades of your terminal's own background, so they fit any colours. A terminal that doesn't report its background
+or has no full colour gets `plain`, and so does the `mono` theme.
 
 `TLDP_HOME` moves the task folders (default `~/.agent_scratchpad`), and `TLDP_CONFIG` the config file.
 

@@ -4,6 +4,7 @@
 tldp.set{
   prefix = "ctrl+a",        -- the built-in keys move behind it: ctrl+a, then n
   theme = "gruvbox",        -- terminal, tokyo-night, catppuccin, gruvbox, mono, or your own
+  look = "glass",           -- cards; or quiet, plain
   appearance = "auto",      -- auto follows the terminal's background; or light, dark
   notify = true,            -- tell you when the agent needs you or a PR has news
   mouse = true,             -- click and scroll; false leaves the mouse to the terminal

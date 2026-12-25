@@ -84,8 +84,12 @@ var parts = regexp.MustCompile(`\x1b\]8;;[^\x1b]*\x1b\\|\x1b\[[\d;]*m|[\s\S]`)
 
 // Tint puts the hover colour behind columns from (included) to (not included).
 func Tint(line string, from, to int) string {
+	return behind(line, from, to, "\033["+InkOf["hover"]+"m")
+}
+
+func behind(line string, from, to int, code string) string {
 	var out strings.Builder
-	at, on, style, code := 0, false, "", "\033["+InkOf["hover"]+"m"
+	at, on, style := 0, false, ""
 	for _, p := range parts.FindAllString(line, -1) {
 		if p[0] != '\033' {
 			if in := from <= at && at < to; in != on {

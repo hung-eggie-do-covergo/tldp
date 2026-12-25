@@ -16,9 +16,9 @@ import (
 )
 
 type Settings struct {
-	Prefix, Theme, Appearance, Review  string
-	SideBySide, Notify, Mouse, Updates bool
-	OldAfter                           float64 // minutes without an edit; 0 is never
+	Prefix, Theme, Appearance, Review, Look string
+	SideBySide, Notify, Mouse, Updates      bool
+	OldAfter                                float64 // minutes without an edit; 0 is never
 }
 
 // Binding is a key sequence and what it does. A Lua function's action is "lua:" and its number.
@@ -69,7 +69,7 @@ func New(path string) *Config {
 }
 
 func (c *Config) defaults() {
-	c.Set = Settings{Theme: "terminal", Appearance: "auto", Review: "builtin", Notify: true, Mouse: true, Updates: true, OldAfter: 10}
+	c.Set = Settings{Theme: "terminal", Appearance: "auto", Look: "glass", Review: "builtin", Notify: true, Mouse: true, Updates: true, OldAfter: 10}
 	c.Themes, c.Actions, c.Keys = ui.BuiltinThemes(), append([]ui.Action{}, ui.Actions...), nil
 	c.calls, c.Runs, c.funcs = nil, map[string]int{}, nil
 }
@@ -132,7 +132,7 @@ func (c *Config) Title(action, other string) string {
 }
 
 func (c *Config) set(key string, v lua.LValue) error {
-	texts := map[string]*string{"prefix": &c.Set.Prefix, "theme": &c.Set.Theme, "appearance": &c.Set.Appearance, "review": &c.Set.Review}
+	texts := map[string]*string{"prefix": &c.Set.Prefix, "theme": &c.Set.Theme, "appearance": &c.Set.Appearance, "look": &c.Set.Look, "review": &c.Set.Review}
 	flags := map[string]*bool{"side_by_side": &c.Set.SideBySide, "notify": &c.Set.Notify, "mouse": &c.Set.Mouse, "updates": &c.Set.Updates}
 	if at, ok := texts[key]; ok {
 		s, ok := v.(lua.LString)
@@ -153,7 +153,7 @@ func (c *Config) set(key string, v lua.LValue) error {
 		}
 		c.Set.OldAfter = float64(n)
 	} else {
-		return fmt.Errorf("unknown setting %s; there are prefix, theme, appearance, review, side_by_side, notify, mouse, updates, old_after", key)
+		return fmt.Errorf("unknown setting %s; there are prefix, theme, appearance, look, review, side_by_side, notify, mouse, updates, old_after", key)
 	}
 	return nil
 }
@@ -177,7 +177,7 @@ func (c *Config) apply() error {
 	for _, x := range []struct {
 		name, value string
 		allowed     []string
-	}{{"appearance", c.Set.Appearance, []string{"auto", "light", "dark"}}, {"review", c.Set.Review, []string{"builtin", "editor", "tuicr"}}} {
+	}{{"appearance", c.Set.Appearance, []string{"auto", "light", "dark"}}, {"look", c.Set.Look, []string{"glass", "quiet", "plain"}}, {"review", c.Set.Review, []string{"builtin", "editor", "tuicr"}}} {
 		if !slices.Contains(x.allowed, x.value) {
 			return fmt.Errorf("%s must be one of %s", x.name, strings.Join(x.allowed, ", "))
 		}

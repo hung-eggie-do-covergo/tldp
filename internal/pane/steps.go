@@ -28,7 +28,7 @@ func numbered(doc []string, proofs map[string]status.Proof) []string {
 		}
 		out[i], _ = status.CutID(out[i])
 		if p, ok := proofs[s.ID]; ok {
-			out[i] = strings.TrimRight(out[i], " ") + str.Sep + p.Text(s.Done())
+			out[i] = strings.TrimRight(out[i], " ") + proofMark + "· " + p.Text(s.Done())
 		}
 		out[i] += "\x00" + strconv.Itoa(i)
 	}

@@ -7,23 +7,37 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
-func Rule(n int) string { return Paint(strings.Repeat("─", max(0, n)), "dim") }
+// Rule separates. Surfaces do that by themselves, so with them it is only space.
+func Rule(n int) string {
+	if !Plain() {
+		return str.Spaces(n)
+	}
+	return Paint(strings.Repeat("─", max(0, n)), "dim")
+}
 
 // Hint is a key and what it does, for the bar at the bottom.
 type Hint struct{ Key, Does string }
 
 // Bar draws key hints on one line; what doesn't fit is left out, the right side last.
 func Bar(left, right []Hint, n int) string {
+	pad := 2 // around a key that looks like one
+	if Plain() {
+		pad = 0
+	}
 	wide := func(items []Hint) (n int) {
 		for _, x := range items {
-			n += str.Size(x.Key) + str.Size(x.Does) + 1
+			n += str.Size(x.Key) + pad + str.Size(x.Does) + 1
 		}
 		return n + 3*max(0, len(items)-1)
 	}
 	draw := func(items []Hint) string {
 		out := []string{}
 		for _, x := range items {
-			text := Paint(x.Key, "title") + " " + Paint(x.Does, "dim")
+			key := Paint(x.Key, "title")
+			if !Plain() {
+				key = On(" "+key+" ", str.Size(x.Key)+pad, Cap)
+			}
+			text := key + " " + Paint(x.Does, "dim")
 			if canPress(x.Key) {
 				text = Clickable("key:"+x.Key, text)
 			}

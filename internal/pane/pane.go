@@ -413,14 +413,17 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		p.enter("")
 		p.say("the agent just changed that step, look again", 6)
 	}
-	foot := p.footer(n, height)
+	foot, asked := p.footer(n, height), n
+	if surfaces(n, height) {
+		asked -= 4
+	}
 	lead := p.lead
 	if p.home != "" {
 		lead = shownName(p.home)
 	}
 	lines := Frame{
 		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts.Proofs), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Everyone: p.D == store.Root, Busy: p.busy, Jobs: p.jobs,
-		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
+		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(asked, height-len(foot)-7),
 		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer,
 	}.draw()
 	if p.inMenu() {

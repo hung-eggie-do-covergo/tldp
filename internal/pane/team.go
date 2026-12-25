@@ -77,13 +77,17 @@ func (f Frame) teamLines() (body []string) {
 			steps = fmt.Sprintf("%d/%d", m.Done, m.All)
 		}
 		room := f.Width - pad - count - 6
-		row := ui.Paint(icon, tone) + " " + ui.Paint(str.Padded(str.Short(m.Name, pad), pad), "title") + "  " + ui.Paint(str.Padded(steps, count), "dim")
+		mark := ""
+		if len(m.Yours) > 0 || m.Who != nil && m.Who.State == "blocked" {
+			mark = yoursMark
+		}
+		row := mark + ui.Paint(icon, tone) + " " + ui.Paint(str.Padded(str.Short(m.Name, pad), pad), "title") + "  " + ui.Paint(str.Padded(steps, count), "dim")
 		if room > 3 {
 			row += "  " + ui.Paint(str.Short(str.Clean(text), room), style)
 		}
 		body = append(body, ui.Clickable(fmt.Sprint("step:", members+i), row))
 		if about := str.Or(m.About, m.Title); f.Everyone && about != m.Name {
-			body = append(body, ui.Clickable(fmt.Sprint("step:", members+i), "  "+ui.Paint(str.Short(about, f.Width-2), "dim")))
+			body = append(body, ui.Clickable(fmt.Sprint("step:", members+i), mark+"  "+ui.Paint(str.Short(about, f.Width-2), "dim")))
 		}
 	}
 	return

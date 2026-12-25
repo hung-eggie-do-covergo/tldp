@@ -76,6 +76,9 @@ func tabBar(tabs []Tab, chosen, n int) []string {
 			count = " " + t.Count
 		}
 		wide, room := str.Size(name+count)+2, n
+		if !ui.Plain() {
+			wide++ // the gap between chips
+		}
 		if len(rows) == 2 {
 			room-- // for the …
 		}
@@ -88,6 +91,14 @@ func tabBar(tabs []Tab, chosen, n int) []string {
 		}
 		used += wide
 		row := &rows[len(rows)-1]
+		if !ui.Plain() {
+			chip := ui.On(" "+ui.Paint(name, str.Or(t.Style, "text"))+ui.Paint(count, "dim")+" ", wide-1, ui.Chip)
+			if i == chosen {
+				chip = "\033[7m" + ui.Paint(" "+name+count+" ", str.Or(t.Style, "link")) + "\033[0m"
+			}
+			*row += ui.Clickable(fmt.Sprint("tab:", i), chip) + " "
+			continue
+		}
 		if i == chosen {
 			*row += ui.Clickable(fmt.Sprint("tab:", i), "\033[7m"+ui.Paint(" "+name+count+" ", str.Or(t.Style, "title"))+"\033[0m")
 			continue
@@ -168,8 +179,7 @@ func (f Frame) draw() []string {
 
 	doc, logs := status.CutLogs(f.Status)
 	rest, about := status.CutAbout(doc)
-	box, whole := f.about(status.Title(doc, f.Name), about)
-	head := f.head(doc, box)
+	head, whole := f.head(doc, about)
 	if whole {
 		doc = rest
 	}
@@ -179,10 +189,11 @@ func (f Frame) draw() []string {
 		doc, o.own = status.CutSection(doc, "Scheduled")
 	}
 	o.status, o.parts, o.logs = doc, status.Sections(doc), status.Sections(logs)
-	o.live, o.broken = f.live()
-	o.planned, o.doing = f.planned(o.own), f.doing()
-	o.team = f.teamLines()
-	o.now = nowLines(slices.Concat(o.parts, []status.Section{{"", o.own}, {"", f.wants()}}), f.Live, f.Width, f.Known, f.spin)
+	in := f.inner()
+	o.live, o.broken = in.live()
+	o.planned, o.doing = in.planned(o.own), in.doing()
+	o.team = in.teamLines()
+	o.now = nowLines(slices.Concat(o.parts, []status.Section{{"", o.own}, {"", f.wants()}}), f.Live, in.Width, f.Known, f.spin)
 
 	tabs := f.tabs(o)
 	f.View.offer(tabs)
@@ -190,7 +201,10 @@ func (f Frame) draw() []string {
 		head = append(head, tabBar(tabs, slices.Index(f.View.Tabs, f.View.Tab), f.Width)...)
 	}
 	if len(f.Asked) > 0 {
-		head = append(append(head, ""), f.Asked...)
+		if !f.surfaces() {
+			head = append(head, "")
+		}
+		head = append(head, f.dress(f.Asked)...)
 	}
 	foot := f.foot()
 	head = head[:min(len(head), max(1, f.Height-len(foot)))] // the keys, a note being typed and the menu always show
@@ -213,13 +227,11 @@ func (f Frame) about(title, text string) (rows []string, whole bool) {
 	}
 	in := f.Width - 4
 	title = str.Short(title, in-2)
-	lines := ui.Wrap(text, in, f.Known, "", 0)
-	if whole = len(lines) <= aboutRows; !whole {
-		lines = lines[:aboutRows]
-		lines[aboutRows-1] = ui.Fit(str.Clean(lines[aboutRows-1])+" …", in, f.Known, "")
-	}
+	box := f
+	box.Width = in
+	lines, whole := box.aboutLines(text)
 	line := func(s string) string { return ui.Paint(s, "dim") }
-	rows = []string{line("╭─ ") + ui.Fit(title, in, f.Known, "title") + line(" "+strings.Repeat("─", f.Width-5-str.Size(title))+"╮")}
+	rows = []string{line("┌─ ") + ui.Fit(title, in, f.Known, "title") + line(" "+strings.Repeat("─", f.Width-5-str.Size(title))+"┐")}
 	for _, l := range lines {
 		wide := 0
 		for _, ch := range str.Clean(l) {
@@ -227,12 +239,18 @@ func (f Frame) about(title, text string) (rows []string, whole bool) {
 		}
 		rows = append(rows, line("│ ")+l+str.Spaces(in-wide)+line(" │"))
 	}
-	return append(rows, line("╰"+strings.Repeat("─", f.Width-2)+"╯")), whole
+	return append(rows, line("└"+strings.Repeat("─", f.Width-2)+"┘")), whole
 }
 
 // head is the title, the agent and the progress.
-func (f Frame) head(doc, title []string) []string {
-	head := title
+func (f Frame) head(doc []string, about string) (head []string, whole bool) {
+	title, facts := status.Title(doc, f.Name), f.inner().state(doc)
+	if f.surfaces() {
+		head, whole = f.header(title, about, facts)
+	} else {
+		head, whole = f.about(title, about)
+		head = append(head, facts...)
+	}
 	if f.Lead != "" && f.Height > 12 {
 		mark, does := "↑ led by "+f.Lead, "do:lead"
 		if f.Over {
@@ -240,6 +258,11 @@ func (f Frame) head(doc, title []string) []string {
 		}
 		head = append([]string{ui.Clickable(does, ui.Paint(str.Short(mark, f.Width), "accent"))}, head...)
 	}
+	return
+}
+
+// state is how the agent is doing, and how far it is.
+func (f Frame) state(doc []string) (head []string) {
 	if f.Who != nil {
 		who := *f.Who
 		if f.Doing != "" {
@@ -256,9 +279,13 @@ func (f Frame) head(doc, title []string) []string {
 
 // progress is the bar, the count, and what fits beside it.
 func (f Frame) progress(done, all, mine int) string {
-	long := max(5, min(24, f.Width-12))
+	most, track := 24, ui.Paint("━", "dim")
+	if !ui.Plain() {
+		most, track = 52, ui.Edge("━", 1, ui.Track)
+	}
+	long := max(5, min(most, f.Width-26), min(24, f.Width-12))
 	full, count := long*done/all, fmt.Sprintf(" %d/%d", done, all)
-	line := ui.Paint(strings.Repeat("━", full), "good") + ui.Paint(strings.Repeat("━", long-full), "dim") + count
+	line := ui.Paint(strings.Repeat("━", full), "good") + strings.Repeat(track, long-full) + count
 	used := long + str.Size(count)
 	if mine > 0 && long+20 < f.Width {
 		line += ui.Paint(str.Sep, "dim") + ui.Paint(fmt.Sprintf("%d for you", mine), "warn")
@@ -333,7 +360,7 @@ func (f Frame) doing() []string {
 		return nil
 	}
 	lines := hung(ui.Paint(f.spin, "warn"), str.Short(f.Doing, max(8, f.Width-20)), f.Width, nil, "title")
-	lines[0] += ui.Paint("  not in the list", "dim")
+	lines[0] = looseMark + lines[0] + ui.Paint("  not in the list", "dim")
 	return lines
 }
 
@@ -417,12 +444,13 @@ func (o overview) choose(tab string, done int) (above, doc []string, _ int) {
 
 // body puts the steps under what is above them. When that is too long, finished ones become a count.
 func (f Frame) body(above, status []string, done, room int) []string {
-	body := slices.Concat(above, []string{""}, steps(status, f.Width, f.Known, f.spin, true))
+	in := f.inner()
+	body := f.dress(slices.Concat(above, []string{""}, steps(status, in.Width, f.Known, f.spin, true)))
 	if len(body) <= room || done == 0 || f.View.All {
 		return body
 	}
 	count := ui.Clickable("do:done", ui.Paint(ui.Icons["good"], "good")+" "+ui.Paint(fmt.Sprintf("%d done", done), "dim"))
-	return slices.Concat(above, []string{"", count}, steps(status, f.Width, f.Known, f.spin, false))
+	return f.dress(slices.Concat(above, []string{"", looseMark + count}, steps(status, in.Width, f.Known, f.spin, false)))
 }
 
 // offer updates the tabs there are. A chosen one that is gone falls back to All.

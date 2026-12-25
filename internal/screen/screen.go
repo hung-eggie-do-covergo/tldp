@@ -41,6 +41,7 @@ type Screen struct {
 	Config  *config.Config
 	Theme   string
 	Dark    bool
+	ground  []float64 // the terminal's background, once it has said
 }
 
 func (s *Screen) SetUp(c *config.Config) {
@@ -57,7 +58,14 @@ func (s *Screen) IsDark() bool {
 	return s.Dark
 }
 
-func (s *Screen) Recolour() { s.Config.Themes.Use(s.Theme, s.IsDark()) }
+func (s *Screen) Recolour() {
+	s.Config.Themes.Use(s.Theme, s.IsDark())
+	look := s.Config.Set.Look
+	if s.Theme == "mono" {
+		look = "plain"
+	}
+	ui.SetLook(look, s.ground)
+}
 
 var (
 	background = regexp.MustCompile(`\x1b\]11;rgb:([0-9a-fA-F]+)/([0-9a-fA-F]+)/([0-9a-fA-F]+)(?:\x07|\x1b\\)`)
@@ -67,13 +75,15 @@ var (
 func (s *Screen) Input(text string) {
 	text, s.held = s.held+text, ""
 	for _, m := range background.FindAllStringSubmatch(text, -1) { // the answer to "what is your background colour?"
-		light := 0.0
+		light, ground := 0.0, []float64{}
 		for i, weight := range []float64{0.299, 0.587, 0.114} {
 			v, _ := strconv.ParseUint(m[i+1], 16, 64)
-			light += weight * float64(v) / float64(uint64(1)<<(4*len(m[i+1]))-1)
+			part := float64(v) / float64(uint64(1)<<(4*len(m[i+1]))-1)
+			light += weight * part
+			ground = append(ground, 255*part)
 		}
-		if dark := light < 0.5; dark != s.Dark {
-			s.Dark = dark
+		if !slices.Equal(ground, s.ground) {
+			s.Dark, s.ground = light < 0.5, ground
 			s.Recolour()
 		}
 	}

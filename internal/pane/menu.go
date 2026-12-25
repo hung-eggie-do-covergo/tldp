@@ -192,9 +192,13 @@ func (p *Pane) coverWithMenu(lines []string, n, height int) {
 		top = height - len(box)
 	}
 	top = max(0, top)
+	bare := strings.NewReplacer("┌", " ", "┐", " ", "└", " ", "┘", " ", "├", " ", "┤", " ", "│", " ", "─", " ")
 	for i, l := range box[:min(len(box), len(lines)-top)] {
 		if !strings.Contains(l, ui.ZoneMark) {
 			l = ui.Clickable("none", l) // a click between the rows must not close the box
+		}
+		if !ui.Plain() {
+			l = ui.On(bare.Replace(l), wide, ui.Cap)
 		}
 		lines[top+i] = str.Spaces((n-wide)/2) + l
 	}
@@ -216,7 +220,7 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 	} else if p.mode == "agents" {
 		name = " Agents "
 	}
-	out := []string{ui.Paint("╭─", "dim") + ui.Paint(name, "title") + ui.Paint(strings.Repeat("─", wide-3-str.Size(name))+"╮", "dim")}
+	out := []string{ui.Paint("┌─", "dim") + ui.Paint(name, "title") + ui.Paint(strings.Repeat("─", wide-3-str.Size(name))+"┐", "dim")}
 	if typed := str.Last(p.text, inner-3); typed != "" {
 		out = append(out, menuLine(ui.Paint("› ", "accent")+typed+ui.Paint("▏", "accent"), 3+str.Size(typed), inner))
 	} else {
@@ -233,7 +237,7 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 	}
 	out = append(out, listed[start:min(len(listed), start+room)]...)
 	out = append(out, about...)
-	return append(out, ui.Paint("╰"+strings.Repeat("─", wide-2)+"╯", "dim")), wide
+	return append(out, ui.Paint("└"+strings.Repeat("─", wide-2)+"┘", "dim")), wide
 }
 
 // menuRows draws the rows with their group headings, and says on which line the chosen one is.

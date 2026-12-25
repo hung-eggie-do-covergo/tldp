@@ -222,6 +222,12 @@ func (r *Reviewer) Lines(n, height, tick int) []string {
 	if side == 0 && len(r.names) > 1 && height > 12 {
 		head = slices.Insert(head, 1, r.fileBar(n))
 	}
+	if !ui.Plain() {
+		for i := range head[:len(head)-1] {
+			head[i] = ui.On(head[i], n, ui.Raised)
+		}
+		head[len(head)-1] = ui.Edge("▀", n, ui.Raised)
+	}
 	foot := r.footer(n)
 	room := max(1, height-len(head)-len(foot))
 	r.page = max(1, room-2)
