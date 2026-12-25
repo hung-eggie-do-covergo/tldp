@@ -192,6 +192,42 @@ func TestAnAgentThatStopsWithStepsLeftIsReminded(t *testing.T) {
 	test.Has(t, x.end(p), "SHOP-1")
 }
 
+func TestAnAgentIsToldOnceWhenItsStepsAreOlderThanYourMessage(t *testing.T) {
+	x := newTool(t)
+	x.value(`{"result":{"pane":{"agent":"a","agent_status":"idle"}}}`)
+	script(filepath.Join(x.tmp, "herdr"), "#!/bin/sh\ncat "+x.tmp+"/value\n")
+	for k, v := range map[string]string{"HERDR_PANE_ID": "w1:p1", "HERDR_SOCKET_PATH": "/none", "TLDP_REST": "1", "CLAUDE_CODE_SESSION_ID": "s-1", "CLAUDE_CONFIG_DIR": x.tmp} {
+		x.set(k, v)
+	}
+	log := filepath.Join(x.tmp, "projects/x/s-1.jsonl")
+	os.MkdirAll(filepath.Dir(log), 0o755)
+	wrote := func(row string) {
+		f, _ := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		fmt.Fprintf(f, row+"\n", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
+		f.Close()
+	}
+	quiet := func(p *running, why string) {
+		t.Helper()
+		if time.Sleep(900 * time.Millisecond); !p.alive() {
+			t.Fatalf("told %s: %s", why, x.end(p))
+		}
+	}
+	typed := `{"type":"user","timestamp":%q,"origin":{"kind":"human"},"message":{"content":"and the help page"}}`
+	wrote(typed)
+	time.Sleep(20 * time.Millisecond)
+	store.Replace(filepath.Join(x.d, "STATUS.md"), "# T\n[~] Apple reviews it\n")
+	p := x.start("wait", "p")
+	quiet(p, "about a message it had seen")
+	wrote(`{"type":"user","timestamp":%q,"origin":{"kind":"task-notification"},"message":{"content":"done"}}`)
+	quiet(p, "about a message from a command")
+	wrote(typed)
+	test.Has(t, x.end(p), "The user wrote to you after your last edit")
+	p = x.start("wait", "p")
+	quiet(p, "twice about one message")
+	wrote(`{"type":"attachment","timestamp":%q,"attachment":{"type":"queued_command","origin":{"kind":"human"}}}`)
+	test.Has(t, x.end(p), "The user wrote to you after your last edit")
+}
+
 func TestAChangeBeforeAnyoneWatchesIsReported(t *testing.T) {
 	x := newTool(t)
 	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\nabout\n[~] build\n")

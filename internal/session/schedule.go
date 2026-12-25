@@ -27,6 +27,7 @@ type Job struct {
 
 // Schedule follows Claude Code's record of a session, reading only what was added since last time.
 type Schedule struct {
+	Told          time.Time // when the human last wrote to the agent
 	session, file string
 	at            int64
 	asked         map[string]askedJob
@@ -72,7 +73,7 @@ func (s *Schedule) Read(session string, now time.Time) []Job {
 		if len(files) == 0 {
 			return nil
 		}
-		*s, size = Schedule{session, files[0], 0, map[string]askedJob{}, map[string]*Job{}}, -1
+		*s, size = Schedule{session: session, file: files[0], asked: map[string]askedJob{}, jobs: map[string]*Job{}}, -1
 	}
 	if size == s.at { // nothing new
 	} else if f, err := os.Open(s.file); err == nil {
@@ -111,7 +112,7 @@ func (s *Schedule) Read(session string, now time.Time) []Job {
 }
 
 func (s *Schedule) line(line []byte) {
-	wanted := bytes.Contains(line, []byte(`"scheduled_task_fire"`)) || bytes.Contains(line, []byte(`"Cron`)) || bytes.Contains(line, []byte(`"ScheduleWakeup"`))
+	wanted := bytes.Contains(line, []byte(`"origin":{"kind":"human"}`)) || bytes.Contains(line, []byte(`"scheduled_task_fire"`)) || bytes.Contains(line, []byte(`"Cron`)) || bytes.Contains(line, []byte(`"ScheduleWakeup"`))
 	for id := range s.asked {
 		wanted = wanted || bytes.Contains(line, []byte(id))
 	}
@@ -122,11 +123,16 @@ func (s *Schedule) line(line []byte) {
 		Type, Subtype, TaskID, TaskKind, Timestamp string
 		Message                                    struct{ Content json.RawMessage }
 		ToolUseResult                              json.RawMessage
+		Origin                                     struct{ Kind string }
+		Attachment                                 struct{ Origin struct{ Kind string } } // written while the agent was busy
 	}
 	if json.Unmarshal(line, &row) != nil {
 		return
 	}
 	at, _ := time.Parse(time.RFC3339, row.Timestamp)
+	if row.Origin.Kind == "human" || row.Attachment.Origin.Kind == "human" {
+		s.Told = at
+	}
 	if row.Subtype == "scheduled_task_fire" {
 		if row.TaskKind == "loop" {
 			delete(s.jobs, wakeup)

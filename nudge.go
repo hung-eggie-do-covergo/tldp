@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ import (
 // How long the agent has to be idle before it is reminded, and how often to look. The human may be reading its answer.
 var restFor, restLook = 5 * time.Minute, 15 * time.Second
 
-// rest notices an agent that stopped with steps left that nothing will wake it for.
+// rest notices an agent that stopped with a list that is behind, or with steps left that nothing will wake it for.
 type rest struct {
 	who          *mux.Who
 	idle, looked time.Time
@@ -24,7 +25,7 @@ type rest struct {
 
 const reminded = "?" // it was just reminded: what it leaves open next is on purpose
 
-// reminder gives what to tell the agent, or "". It comes once, and again only after more steps were ticked.
+// reminder gives what to tell the agent, or "". It comes once, and again only after the human wrote or more steps were ticked.
 func (r *rest) reminder(d string) string {
 	if time.Since(r.looked) < restLook {
 		return ""
@@ -45,13 +46,18 @@ func (r *rest) reminder(d string) string {
 		return ""
 	}
 	f, doc := filepath.Join(d, ".reminded"), status.Read(d)
+	jobs := r.plan.Read(at.Session, time.Now())
+	if r.plan.Told.After(edited(filepath.Join(d, "STATUS.md"))) && r.plan.Told.After(edited(f)) {
+		return "(From tldp, not a note.) The user wrote to you after your last edit of STATUS.md. Compare the whole file with what they asked for\n" +
+			"and what you did since: add what is missing as steps, also when it is done, and tick what is over. If it is right as it is, leave it.\n"
+	}
 	ticked, told := status.Ticked(doc)+".", store.Read(f)
 	if told == reminded {
 		store.Write(f, ticked)
 		return ""
 	}
 	if told == ticked || !status.Unowned(doc) || store.Watching(d) ||
-		len(session.StillPlanned(r.plan.Read(at.Session, time.Now()), r.who, time.Now())) > 0 {
+		len(session.StillPlanned(jobs, r.who, time.Now())) > 0 {
 		return ""
 	}
 	text := "(From tldp, not a note.) You stopped, no step is marked [~], and these lines of STATUS.md are still open:\n" + status.StillOpen(doc) +
@@ -60,6 +66,13 @@ func (r *rest) reminder(d string) string {
 		text += "Nothing listens to " + strings.Join(unheard, ", ") + ": start `tldp changed " + filepath.Base(d) + "` in the background.\n"
 	}
 	return text
+}
+
+func edited(path string) (at time.Time) {
+	if info, err := os.Stat(path); err == nil {
+		at = info.ModTime()
+	}
+	return
 }
 
 // unheard gives the checks that can still change.
