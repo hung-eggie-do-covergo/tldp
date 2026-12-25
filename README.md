@@ -132,7 +132,7 @@ comments still wake the agent. `"editor"` opens the diff in your `$EDITOR`.
 
 **[The guide](docs/guide.md)** covers review, tabs, configuration, what works in which terminal, and safety.
 
-<a href="https://satchelmd.app"><img src="docs/satchel.png" alt="Used in the development of satchel.md" width="225"></a>
+<a href="https://satchelmd.app/?from=tldp"><img src="docs/satchel.png" alt="Used in the development of satchel.md" width="225"></a>
 
 <sub>The first GIF is a real Claude Code session, sped up, on a made-up project with a stand-in for GitHub. The others show the
 real tool with a scripted agent. Checks run more often than they normally do. [Apache 2.0](LICENSE) licence.</sub>
