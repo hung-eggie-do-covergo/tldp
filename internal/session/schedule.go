@@ -63,17 +63,21 @@ func (s *Schedule) Read(session string, now time.Time) []Job {
 	if !ID.MatchString(session) {
 		return nil
 	}
-	info, err := os.Stat(s.file)
-	if session != s.session || err != nil || info.Size() < s.at {
+	size := int64(-1)
+	if info, err := os.Stat(s.file); err == nil {
+		size = info.Size()
+	}
+	if session != s.session || size < s.at {
 		files := Files(session)
 		if len(files) == 0 {
 			return nil
 		}
-		*s = Schedule{session, files[0], 0, map[string]askedJob{}, map[string]*Job{}}
+		*s, size = Schedule{session, files[0], 0, map[string]askedJob{}, map[string]*Job{}}, -1
 	}
-	if f, err := os.Open(s.file); err == nil {
+	if size == s.at { // nothing new
+	} else if f, err := os.Open(s.file); err == nil {
 		f.Seek(s.at, io.SeekStart)
-		lines := bufio.NewReaderSize(f, 1<<20)
+		lines := bufio.NewReaderSize(f, 1<<16)
 		for {
 			line, err := lines.ReadBytes('\n')
 			if err != nil { // a half-written line is read next time
