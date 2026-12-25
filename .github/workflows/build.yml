@@ -17,7 +17,8 @@ jobs:
       - run: command -v tmux || if [ "$RUNNER_OS" = macOS ]; then brew install tmux; else sudo apt-get update && sudo apt-get install -y tmux; fi
       - run: go vet -composites=false ./... # short literals such as Key{"a", "a"} are fine here
       - run: go test ./...
-  test-macos: # a release doesn't wait for this one: GitHub's Macs can take long to start
+  test-macos: # not on pushes: GitHub often has no Mac free, and the cancelled job marks the commit as failed
+    if: github.event_name == 'pull_request'
     runs-on: macos-latest
     steps: *test
   release:
