@@ -2,16 +2,62 @@ package pane
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
+	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
+	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/test"
+	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
+
+func TestAnIdleAgentStillMoves(t *testing.T) {
+	p, seen := testPane(t), map[string]bool{}
+	p.who = &mux.Who{State: "idle", Name: "a"}
+	for tick := 0; tick < 12; tick++ {
+		seen[test.StripAll(p.draw([]string{"# T"}, 60, 20, tick))] = true
+	}
+	test.Equal(t, len(seen), 3)
+}
+
+func TestStaleStepsAndMissedChecksShow(t *testing.T) {
+	p := testPane(t)
+	at := filepath.Join(p.D, "STATUS.md")
+	raw := func(wide int) string {
+		p.facts.Age = status.StepsAge(p.D)
+		return strings.Join(p.draw(str.Lines(store.Read(at)), wide, 30, 0), "\n")
+	}
+	draw := func() string { return test.Strip(raw(60)) }
+	store.Write(at, "# T\n[~] a\n")
+	test.HasNot(t, draw(), "updated")
+	old := time.Now().Add(-3 * time.Hour)
+	os.Chtimes(at, old, old)
+	test.Has(t, draw(), "0/1 · updated 3h ago")
+	test.HasNot(t, raw(60), ui.Paint("updated 3h ago", "warn"))
+	p.who = &mux.Who{State: "working", Name: "a"}
+	test.Has(t, raw(60), ui.Paint("updated 3h ago", "warn"))
+	store.Write(at, "# T\n[~] a\n[ ] b (you)\n")
+	recent := time.Now().Add(-12 * time.Minute)
+	os.Chtimes(at, recent, recent)
+	test.Has(t, test.Strip(raw(50)), "0/2 · 1 for you · 12m old") // no room for more
+	for minutes, shown := range map[float64]bool{0: false, 5: true, 20: false} {
+		p.Config.Set.OldAfter = minutes
+		test.Equal(t, strings.Contains(draw(), "updated 12m ago"), shown)
+	}
+	p.Config.Set.OldAfter = 10
+	store.Write(at, "# T\n[x] a\n")
+	os.Chtimes(at, old, old)
+	test.HasNot(t, draw(), "updated")
+	p.who, p.facts.Heard, p.facts.Blind = &mux.Who{State: "idle", Name: "a"}, true, true
+	test.Has(t, draw(), "hears notes, not checks")
+}
 
 const prA = "tldp pr-state acme/api#38"
 
@@ -54,10 +100,6 @@ func TestFramesFitEverySize(t *testing.T) {
 	test.Matches(t, test.Strip(f[1]), " 1/3$")
 	test.Has(t, test.StripAll(f), "\n  changes requested · merge conflicts · 12 checks failed · 3 open threads · 5s ago\n")
 	Frame{Name: "n", Facts: Facts{Known: checks.Owners(d)}, Width: 40, Height: 20}.draw()
-}
-
-func entry(label, cmd, val string) *checks.Entry {
-	return &checks.Entry{Label: label, Cmd: cmd, Val: &val}
 }
 
 func TestUnreadNotesSayWhetherAnyoneListens(t *testing.T) {

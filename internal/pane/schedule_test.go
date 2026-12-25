@@ -10,6 +10,22 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/test"
 )
 
+func TestScheduledIsOneTab(t *testing.T) {
+	p := testPane(t)
+	p.jobs = []session.Job{{ID: "1", Text: "check the deploy", Next: time.Now().Add(time.Hour)}}
+	status := []string{"# T", "[ ] a", "## Scheduled", "- then tell QA (you)", "## Later", "- b"}
+	screen := test.StripAll(p.draw(status, 60, 30, 0))
+	test.Equal(t, strings.Count(screen, "Scheduled"), 2) // the tab and the heading
+	test.Has(t, screen, "check the deploy")
+	test.Has(t, screen, "then tell QA")
+	p.view.Tab = "Scheduled"
+	screen = test.StripAll(p.draw(status, 60, 30, 0))
+	test.Has(t, screen, "then tell QA")
+	test.HasNot(t, screen, "- b")
+	p.jobs, p.view.Tab = nil, "Scheduled" // nothing planned: an ordinary section
+	test.Has(t, test.StripAll(p.draw(status, 60, 30, 0)), "then tell QA")
+}
+
 func TestThePaneShowsTheSchedule(t *testing.T) {
 	p := testPane(t)
 	at := time.Now()

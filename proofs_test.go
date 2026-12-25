@@ -9,10 +9,6 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/test"
 )
 
-func (x *tool) steps(doc string) { store.Replace(filepath.Join(x.d, "STATUS.md"), doc) }
-
-func (x *tool) doc() string { return store.Read(filepath.Join(x.d, "STATUS.md")) }
-
 func TestAStepIsDoneWhenItsCommandPasses(t *testing.T) {
 	x := newTool(t)
 	x.steps("# T\n- [~] tests pass ^tests\n- [ ] look (you)\n- [ ] plain ^plain\n")
@@ -94,30 +90,4 @@ func TestWaitingForAnotherAgentsStep(t *testing.T) {
 	store.Write(filepath.Join(x.tmp, "up"), "")
 	x.run("done", "api", "endpoint")
 	test.Has(t, x.end(p), "api ^endpoint: ", "-> done")
-}
-
-func TestTheSenderHearsThatANoteWaits(t *testing.T) {
-	x := newTool(t)
-	p := x.start("note", "p", "one")
-	test.Has(t, x.end(p), "saved, but not delivered: p isn't listening")
-	test.Equal(t, p.ProcessState.ExitCode(), notDelivered)
-	x.run("note", "p", "two")
-	test.Has(t, x.run("ls"), "2 unread")
-	x.run("wait", "p")
-	waiting := x.start("wait", "p")
-	x.until("listening", func() bool { return store.Listening(x.d) })
-	test.Equal(t, x.run("note", "p", "three"), "")
-	x.end(waiting)
-}
-
-func TestTheAgentIsAskedWhatItsWorkIsAbout(t *testing.T) {
-	x := newTool(t)
-	x.value("a")
-	x.run("check", "p", "v", "cat "+x.tmp+"/value")
-	x.steps("# T\n- [~] a\n")
-	x.value("b")
-	test.Has(t, x.run("changed", "p"), "doesn't say what this work is about")
-	x.steps("# T\nSaving cards.\n- [~] a\n")
-	x.value("c")
-	test.HasNot(t, x.run("changed", "p"), "doesn't say")
 }

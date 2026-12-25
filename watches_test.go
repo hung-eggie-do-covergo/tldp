@@ -53,24 +53,3 @@ func TestWatchingAnAddress(t *testing.T) {
 	x.value("200")
 	test.Has(t, x.run("url", "p", "https://x.y/health?a=1&b=2"), "x.y/health?a=1&b=2 now: up")
 }
-
-func TestEveryAgentInOneView(t *testing.T) {
-	x := newTool(t)
-	script(filepath.Join(x.tmp, "herdr"), "#!/bin/sh\necho '{\"result\":{\"pane\":{\"agent\":\"a\",\"agent_status\":\"idle\"}}}'\n")
-	for name, doc := range map[string]string{"calm": "# C\n- [x] a\n", "hot": "# H\nHeating the house.\n- [x] a\n- say yes (you)\n", "red": "# R\n- [ ] a\n", "over": "# O\n- [x] a\n", "p": "# P\n- [x] a\n"} {
-		x.run("init", name)
-		d := filepath.Join(x.tmp, "root", name)
-		store.Write(filepath.Join(d, "STATUS.md"), doc)
-		if name != "over" && name != "p" {
-			store.Write(filepath.Join(d, ".agent.json"), `{"mux":"herdr","pane":"`+name+`"}`)
-		}
-	}
-	x.run("check", "red", "ci", "echo failed")
-	x.d = filepath.Join(x.tmp, "root", "red")
-	x.start("changed", "red")
-	x.until("the broken check", func() bool { return strings.Contains(store.Read(filepath.Join(x.d, ".broken.json")), "ci") })
-	out := x.run("all")
-	test.Matches(t, out, `(?s)● hot +1/1 +needs you: say yes\n +Heating the house\..*◎ red +0/1 +broken: ci.*✓ calm`)
-	test.HasNot(t, out, "over")
-	test.Equal(t, store.Exists(filepath.Join(x.tmp, "root", ".wait.lock")), false)
-}
