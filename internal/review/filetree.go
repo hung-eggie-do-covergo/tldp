@@ -153,16 +153,19 @@ func (r *Reviewer) moveFiles() {
 
 // held says how many comments a file has, such as " (2)".
 func (r *Reviewer) held(f string) string {
-	n := 0
+	if n := r.about(f); n > 0 {
+		return fmt.Sprintf(" (%d)", n)
+	}
+	return ""
+}
+
+func (r *Reviewer) about(f string) (n int) {
 	for _, c := range r.comments {
 		if c.File == f {
 			n++
 		}
 	}
-	if n == 0 {
-		return ""
-	}
-	return fmt.Sprintf(" (%d)", n)
+	return
 }
 
 // visit remembers the files looked at, last first.

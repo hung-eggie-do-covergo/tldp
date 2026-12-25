@@ -2,6 +2,7 @@ package review
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/config"
 	"github.com/hung-eggie-do-covergo/tldp/internal/git"
@@ -40,10 +41,7 @@ func newPicker(d string, trees []*git.Tree) *Picker {
 
 func (p *Picker) Typed(keys []ui.Key) {
 	for _, k := range keys {
-		number := 0
-		if len(k.Name) == 1 && k.Name[0] >= '0' && k.Name[0] <= '9' {
-			number = int(k.Name[0] - '0')
-		}
+		number, _ := strconv.Atoi(k.Name)
 		switch {
 		case p.Over:
 			return

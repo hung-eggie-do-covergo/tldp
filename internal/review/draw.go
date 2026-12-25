@@ -76,13 +76,7 @@ func (r *Reviewer) draw(x Line, n int, here, picked bool) (lines []string) {
 		mark, tone, inside, room := ui.Paint("▾", "dim"), "title", "", n-20
 		if r.folded[c.File] {
 			mark = ui.Paint("▸", "dim")
-			held := 0
-			for _, x := range r.comments {
-				if x.File == c.File {
-					held++
-				}
-			}
-			if held > 0 {
+			if held := r.about(c.File); held > 0 {
 				inside, room = ui.Paint("  "+str.Plural(held, "comment"), "warn"), room-14
 			}
 		}
@@ -102,6 +96,7 @@ func (r *Reviewer) draw(x Line, n int, here, picked bool) (lines []string) {
 	return
 }
 
+// piece is text, and how many columns it takes.
 type piece struct {
 	text string
 	wide int

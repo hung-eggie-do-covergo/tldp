@@ -6,6 +6,7 @@ import (
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/screen/screentest"
 	"github.com/hung-eggie-do-covergo/tldp/internal/test"
+	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
 func filesReview(t *testing.T, names ...string) (*Reviewer, func() *Reviewer) {
@@ -111,4 +112,13 @@ func TestFindingAFile(t *testing.T) {
 	test.Equal(t, []string{r.mode, r.file()}, []string{"", "internal/ui/theme.go"})
 	find("q") // q is typed, not close
 	test.Equal(t, r.Over, false)
+}
+
+func TestTheWheelStopsAtTheFirstFileFound(t *testing.T) {
+	r, _ := filesReview(t, "a.go", "b.go")
+	r.see(t, 90, 30)
+	r.Input("f")
+	r.Pointed(ui.Mouse{Kind: "wheel", By: -3})
+	r.Input("\r") // before the next drawing
+	test.Equal(t, r.mode, "")
 }

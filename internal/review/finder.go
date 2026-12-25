@@ -25,6 +25,16 @@ func lower(s string) []rune {
 	return out
 }
 
+// nameAt is where the file's name begins in its path.
+func nameAt(path []rune) (base int) {
+	for i, ch := range path {
+		if ch == '/' {
+			base = i + 1
+		}
+	}
+	return
+}
+
 func indexOf(in, what []rune, from int) int {
 	for i := from; i+len(what) <= len(in); i++ {
 		if slices.Equal(in[i:i+len(what)], what) {
@@ -85,12 +95,7 @@ func (r *Reviewer) hits() (out []hit) {
 			continue
 		}
 		path, all := lower(str.Clean(f)), true
-		base := 0
-		for i, ch := range path {
-			if ch == '/' {
-				base = i + 1
-			}
-		}
+		base := nameAt(path)
 		for _, w := range words {
 			score, ok := match(lower(w), path, base, h.at)
 			h.score, all = h.score+score, all && ok
@@ -155,12 +160,7 @@ func (r *Reviewer) drawHit(h hit, n int, here bool) string {
 	added, gone := fmt.Sprintf("  +%d", sum[0]), fmt.Sprintf(" -%d", sum[1])
 	path := []rune(str.Clean(f))
 	cut := max(0, len(path)-max(4, n-4-str.Size(held+added+gone)))
-	base := 0
-	for i, ch := range path {
-		if ch == '/' {
-			base = i + 1
-		}
-	}
+	base := nameAt(path)
 	tone := func(i int) string {
 		switch {
 		case h.at[i]:

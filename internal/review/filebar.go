@@ -10,12 +10,6 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
-// chip is a file in the bar: how it is drawn, and how wide that is.
-type chip struct {
-	text string
-	wide int
-}
-
 // labels gives each file its shortest name that no other file has.
 func labels(files []string) []string {
 	out := make([]string, len(files))
@@ -31,7 +25,7 @@ func labels(files []string) []string {
 	return out
 }
 
-func (r *Reviewer) chip(i int, label string, room int) chip {
+func (r *Reviewer) chip(i int, label string, room int) piece {
 	f, edge, mark, tone := r.names[i], " ", "", "text"
 	if r.done(f) {
 		mark, tone = ui.Icons["good"]+" ", "dim"
@@ -42,14 +36,14 @@ func (r *Reviewer) chip(i int, label string, room int) chip {
 	held := r.held(f)
 	label = str.Last(str.Clean(label), max(4, room-1-str.Size(mark)-str.Size(held)))
 	text := ui.Paint(edge, "accent") + ui.Paint(mark, "good") + ui.Paint(label, tone) + ui.Paint(held, "warn")
-	return chip{ui.Clickable(fmt.Sprint("file:", i), text), str.Size(edge + mark + label + held)}
+	return piece{ui.Clickable(fmt.Sprint("file:", i), text), str.Size(edge + mark + label + held)}
 }
 
 // fileBar is one line with the files around the current one, and how many are left out on each side.
 func (r *Reviewer) fileBar(n int) string {
 	const gap, more = 1, 6 // more: room for a count at one end
-	chips, all := []chip{}, -gap
-	for i, label := range labels(r.names) {
+	chips, all := []piece{}, -gap
+	for i, label := range r.labels {
 		c := r.chip(i, label, n-2*more)
 		chips, all = append(chips, c), all+c.wide+gap
 	}
@@ -95,6 +89,6 @@ func (r *Reviewer) open(i int) {
 	r.mode, r.mark = "", -1
 	r.reveal(f)
 	r.build()
-	r.at = max(0, slices.IndexFunc(r.rows, func(x Line) bool { return isFile(x) && x.Change.File == f }))
+	r.at = max(0, r.header(f))
 	r.top = r.at
 }

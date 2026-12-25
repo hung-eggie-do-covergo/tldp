@@ -26,7 +26,8 @@ type Reviewer struct {
 	comments      []*Comment
 	seen          map[string]string
 
-	names  []string // the files, in the diff's order
+	names  []string // the files, sorted
+	labels []string // their short names
 	files  map[string][]*git.Change
 	hash   map[string]string
 	count  map[string][2]int
@@ -84,6 +85,7 @@ func (r *Reviewer) read() {
 		r.files[c.File] = append(r.files[c.File], c)
 	}
 	slices.Sort(r.names) // new files too, which come last in the diff
+	r.labels = labels(r.names)
 	for f, changes := range r.files {
 		sum, n := sha1.New(), [2]int{}
 		for i, c := range changes {

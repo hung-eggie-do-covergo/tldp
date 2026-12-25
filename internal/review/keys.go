@@ -27,7 +27,7 @@ func (r *Reviewer) Pointed(e ui.Mouse) {
 		} else if e.Kind == "click" {
 			r.mode = ""
 		} else if e.Kind == "wheel" {
-			r.pick += e.By / 3
+			r.pick = max(0, r.pick+e.By/3)
 		}
 		return
 	}
@@ -116,12 +116,7 @@ func (r *Reviewer) search(step int) {
 				}
 			}
 		}
-		for _, t := range texts {
-			if strings.Contains(strings.ToLower(t), find) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(texts, func(t string) bool { return strings.Contains(strings.ToLower(t), find) })
 	}
 	if r.jump(step, has) {
 		return
@@ -204,6 +199,11 @@ func (r *Reviewer) typing(k ui.Key) bool {
 func (r *Reviewer) ask(about *Comment) { r.mode, r.editing, r.text = "write", about, about.Text }
 
 func isFile(x Line) bool { return x.Change != nil && x.Change.Kind == "file" }
+
+// header is the row a file begins on, or -1.
+func (r *Reviewer) header(f string) int {
+	return slices.IndexFunc(r.rows, func(x Line) bool { return isFile(x) && x.Change.File == f })
+}
 
 func (r *Reviewer) press(key string) {
 	x, f, end := r.row(), r.file(), len(r.rows)-1
@@ -316,7 +316,7 @@ func (r *Reviewer) toggle(f string, reviewed bool) {
 		r.peek = ""
 	}
 	r.keep()
-	if at := slices.IndexFunc(r.rows, func(x Line) bool { return isFile(x) && x.Change.File == f }); at >= 0 {
+	if at := r.header(f); at >= 0 {
 		r.at = at
 	}
 	if reviewed && fold {
