@@ -16,6 +16,11 @@ when its background commands end, such as Claude Code.
   idle: tmux, herdr or Rex.
 - `tldp changed NAME` ends when a check changes. After a merge, or when the steps look old, it lists the open lines too.
 
+A note that is saved while nothing listens gives `tldp note` exit code 3, so the sender knows. The pane counts the unread ones.
+
+Apart from PRs and your own commands, tl;dp can watch a branch (`tldp ci`), a GitHub deployment (`tldp deploy`) and whether an
+address answers (`tldp url`).
+
 Checks run every minute, and the first line of output is the value. A single failed run, such as a network error, is ignored.
 
 If the agent isn't listening, `p` pokes it: that types a line into its terminal. It never does so while the agent is asking
@@ -64,6 +69,29 @@ lines left out: `g` shows them all.
 When nobody has edited the steps for 10 minutes (`old_after` changes that), the progress line says how old they are. It turns yellow while the agent is
 working, because then they should have moved.
 
+### Proof
+
+A step can have a proof. It is then done when the proof passes, not when the agent says so. The step ends in an id, which the
+pane hides:
+
+```markdown
+- [ ] Tests pass ^tests
+- [ ] The PR is merged ^merged
+```
+
+```bash
+tldp prove NAME tests 'go test ./...'            # a command: exit code 0 is a pass
+tldp prove NAME merged --check 'api#7' merged    # a check: the step ticks itself when it says this
+tldp done NAME tests                             # runs the command, and ticks the step if it passes
+```
+
+- The pane shows the proof next to the step, and when it passed. A proof that was replaced says "changed".
+- If the agent ticks the step without a pass, tl;dp unticks it and tells the agent.
+- Your own tick or untick with `x` outweighs the proof. The step then says "your word" or "you unticked it".
+- A command runs only when someone runs `tldp done`, in the folder where `tldp prove` was run. A pass is from that moment: it
+  isn't run again when the code changes.
+- The agent picks the command, so look at it: `true` would pass too.
+
 ## Leading agents
 
 For an agent that delegates to others, each in its own terminal. Any agent that can run a command can do both parts, and the
@@ -89,6 +117,13 @@ The lead's pane then lists its agents with their progress, what they are on and 
 **What the lead hears.** `tldp changed` wakes it when an agent finishes, stops with steps left, exits or needs you, and not for
 ordinary progress. When you change an agent's steps, or send it a note or a review, the lead gets a note about that too.
 `tldp team LEAD` prints how all of them are doing.
+
+**When one needs another.** `tldp after WEB API endpoint` wakes the agent WEB when API's step ending in `^endpoint` is done. If
+that step has a proof, done means proved.
+
+**All of them.** `tldp all` shows every agent on this machine, whoever leads it: first those that need you, then those with a
+broken check, then those with unread notes. It works like a lead's pane, and `space` has the same menu. Agents that have exited
+with nothing left open are left out. In tmux, "seems to ask you something" is read off the agent's screen; Rex and herdr report it.
 
 Agents that Claude Code runs inside its own session have no terminal, so they aren't listed.
 

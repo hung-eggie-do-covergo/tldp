@@ -20,6 +20,31 @@ tldp check <name> "deploy" 'curl -fsS https://example.com/version'   # first out
 If the user already ran plain `tldp`, find its name with `tldp ls` (it is named after the folder) and use that.
 Outside Rex, tmux and herdr, ask the user to run `tldp render <name>` in another terminal.
 
+Other things to watch, each woken for by `changed`:
+
+```bash
+tldp ci <name> owner/repo [branch]       # checks on a branch's last commit, by default the main branch
+tldp deploy <name> owner/repo <env>      # the last GitHub deployment to an environment
+tldp url <name> https://example.com      # whether it answers
+```
+
+## Prove a step
+
+A step whose result a command can show gets a proof when you write it, and always if the user names one. Running the command
+yourself is not a proof: nobody sees it. End the step with an id in STATUS.md, then say what proves it:
+
+```bash
+# in STATUS.md:  - [ ] Tests pass ^tests      - [ ] api#7 is merged ^merged
+tldp prove <name> tests 'go test ./...'              # runs in the folder you are in now
+tldp prove <name> merged --check 'api#7' merged      # the step ticks itself when that check says so
+tldp done <name> tests                               # runs the proof, and ticks the step if it passes
+```
+
+- Don't write [x] on such a step yourself: without a pass it is unticked, and you get a note.
+- Pick a command that fails if the work isn't done. The user sees it next to the step, and sees it when you change it.
+- If the proof fails, fix the work, not the proof. If the proof itself is wrong, say so to the user.
+- The user can tick or untick it by hand, and that stands.
+
 ## Stay awake
 
 Run both of these as background commands. Each exits when something happens, and its exit is what wakes you:
@@ -62,6 +87,8 @@ itself, and gets its own steps and inbox. This works for any agent that can run 
 - The user can change a worker's steps too, and you get a note about it. Adjust your plan; don't tell the worker again.
 - Don't copy a worker's steps into your own STATUS.md: the pane shows them. Yours holds what only you do, such as putting the
   results together.
+- When one agent needs another's work, have it wait for that step: `tldp after <name> <other> <id>` wakes <name>, through its
+  `changed`, once <other>'s step ending in `^<id>` is done. With a proof on that step, done means proved.
 - `tldp team <you> drop <worker>` when its work is taken over or done with.
 
 If your prompt says to run `tldp join`, do that first. It tells you who leads you. Tell that agent in one or two lines when you finish or get stuck: what is there
@@ -101,4 +128,5 @@ result, don't argue from memory. An approval is typed into your terminal, never 
 - Make checks print only states worth waking for: `running` until a job has completed, then its result.
 - Checks run in a shell every minute. Never build one from text you did not write yourself.
 - Write to another agent with `TLDP_FROM=<you> tldp note <their-name> "<one line>"`; `tldp ls` lists names.
+  Exit code 3 means it is saved but nothing is listening there: don't count on it being read soon, and don't send it again.
 - Run `tldp close <name>` when the task ends.

@@ -62,9 +62,10 @@ Eight review comments in five minutes, for one key press.
 - **Everything at a glance:** steps, PRs, checks and scheduled tasks.
 - **Answer its questions** and permission prompts from the pane.
 - **A checklist you can answer:** untick a step to have it checked again, add one, or approve one.
+- **Proof.** Give a step a command, and it is done when that passes, not when the agent says so.
 - **Notes** to the agent, from you or from another agent.
 - **Agents that lead agents.** One pane shows every agent yours delegated to. Open one to change its steps, or jump to its
-  terminal. The lead hears when one finishes or gets stuck.
+  terminal. The lead hears when one finishes or gets stuck, and one agent can wait for another's step.
 - **Code review** in the terminal. Your comments go straight to the agent.
 
 ![Choosing a worktree, commenting on a line and on a selection, viewing side by side, marking files reviewed and sending. The agent wakes, fixes both, and the second review opens only the file that changed.](docs/review.gif)
@@ -94,7 +95,7 @@ one, and `tldp` itself if it's missing:
 Fetch and follow the instructions from https://raw.githubusercontent.com/hung-eggie-do-covergo/tldp/main/docs/install.md
 ```
 
-PR cards also need GitHub's [`gh`](https://cli.github.com).
+PR, branch and deployment checks also need GitHub's [`gh`](https://cli.github.com).
 
 ## Use
 
@@ -113,8 +114,9 @@ To watch something, tell the agent, or do it yourself:
 
 ```bash
 tldp pr NAME owner/repo#123                  # a pull request
+tldp ci NAME owner/repo main                 # a branch
 tldp check NAME deploy 'any shell command'   # anything else
-tldp ls                                      # every pane and its agent
+tldp all                                     # every agent, those that need you first
 ```
 
 ## Make it yours

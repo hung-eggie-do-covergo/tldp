@@ -117,3 +117,10 @@ func TestTheSenderHearsThatANoteWaits(t *testing.T) {
 	test.Equal(t, p.ProcessState.ExitCode(), 0)
 	x.end(waiting)
 }
+
+func TestAWatchWithoutStepsSaysSo(t *testing.T) {
+	x := newTool(t)
+	test.Has(t, x.run("check", "p", "ci", "echo ok"), "ci now: ok\n", "STATUS.md has no steps yet")
+	x.steps("# T\n- [ ] a\n")
+	test.Equal(t, x.run("check", "p", "ci", "echo ok"), "ci now: ok\n")
+}
