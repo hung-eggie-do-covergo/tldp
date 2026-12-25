@@ -62,7 +62,7 @@ func (r *record) tool(name, input, answer string) {
 }
 
 func (r *record) create(id, cron, prompt string, recurring bool, next time.Time) {
-	r.tool("CronCreate", fmt.Sprintf(`{"cron":%q,"prompt":%q,"recurring":%v}`, cron, prompt, recurring), fmt.Sprintf(`{"id":%q,"recurring":%v,"nextFireAt":%d}`, id, recurring, next.UnixMilli()))
+	r.tool("CronCreate", fmt.Sprintf(`{"cron":%q,"prompt":%q,"recurring":%v}`, cron, prompt, recurring), fmt.Sprintf(`{"id":%q,"recurring":%v,"nextFireAt":%d.5}`, id, recurring, next.UnixMilli()))
 }
 
 func (r *record) planned(now time.Time) string {
@@ -99,11 +99,13 @@ func TestAHalfWrittenLineIsReadLater(t *testing.T) {
 
 func TestRepeatingJobsMoveOnAndExpire(t *testing.T) {
 	r := newRecord(t)
-	r.create("r", "0 * * * *", "poll", true, noon.Add(time.Hour+7*time.Minute)) // runs 7 minutes late each time
+	r.create("r", "0 * * * *", "poll", true, noon.Add(time.Hour+7*time.Minute))
 	test.Equal(t, r.planned(noon), "r 4 13:07")
 	r.add(`{"type":"system","subtype":"scheduled_task_fire","taskId":"r"}` + "\n")
 	test.Equal(t, r.planned(noon.Add(65*time.Minute)), "r 4 13:07")
-	test.Equal(t, r.planned(noon.Add(70*time.Minute)), "r 4 14:07")
+	test.Equal(t, r.planned(noon.Add(70*time.Minute)), "r 4 14:00")
+	r.tool("CronList", `{}`, fmt.Sprintf(`{"jobs":[{"id":"r","nextFireAt":%d.0234}]}`, noon.Add(2*time.Hour+5*time.Minute).UnixMilli()))
+	test.Equal(t, r.planned(noon.Add(70*time.Minute)), "r 4 14:05")
 	test.Equal(t, r.planned(noon.Add(31*24*time.Hour)), "")
 }
 

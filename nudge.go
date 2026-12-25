@@ -47,6 +47,9 @@ func (r *rest) reminder(d string) string {
 	}
 	f, doc := filepath.Join(d, ".reminded"), status.Read(d)
 	jobs := r.plan.Read(at.Session, time.Now())
+	if time.Since(r.plan.Told) < restFor { // a short answer can fall between two looks
+		return ""
+	}
 	if r.plan.Told.After(edited(filepath.Join(d, "STATUS.md"))) && r.plan.Told.After(edited(f)) {
 		return "(From tldp, not a note.) The user wrote to you after your last edit of STATUS.md. Compare the whole file with what they asked for\n" +
 			"and what you did since: add what is missing as steps, also when it is done, and tick what is over. If it is right as it is, leave it.\n"

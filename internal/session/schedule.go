@@ -21,7 +21,6 @@ type Job struct {
 	ID, Text  string
 	Cron      string // empty for a job that runs once
 	Next      time.Time
-	late      time.Duration // how long after its cron time it runs
 	expiresAt time.Time
 }
 
@@ -47,8 +46,8 @@ const wakeup = "wakeup" // a session has at most one of these
 type planned struct {
 	ID, Cron, Prompt string
 	Recurring        *bool
-	NextFireAt       int64
-	ScheduledFor     *int64
+	NextFireAt       float64 // milliseconds, sometimes with a fraction
+	ScheduledFor     *float64
 	Jobs             *[]planned
 }
 
@@ -92,8 +91,8 @@ func (s *Schedule) Read(session string, now time.Time) []Job {
 	found := []Job{}
 	for id, j := range s.jobs {
 		if j.Cron != "" {
-			if !j.Next.After(now) {
-				j.Next = cronNext(j.Cron, now.Add(-j.late)).Add(j.late)
+			if !j.Next.After(now) { // Claude Code runs it up to half an hour later, each time differently
+				j.Next = cronNext(j.Cron, now)
 			}
 			if j.Next.IsZero() || j.Next.After(j.expiresAt) {
 				delete(s.jobs, id)
@@ -167,12 +166,9 @@ func (s *Schedule) line(line []byte) {
 func (s *Schedule) answered(a askedJob, got planned, at time.Time) {
 	switch {
 	case a.Name == "CronCreate" && got.ID != "" && got.NextFireAt > 0:
-		j := &Job{ID: got.ID, Text: a.Input.Prompt, Next: time.UnixMilli(got.NextFireAt)}
+		j := &Job{ID: got.ID, Text: a.Input.Prompt, Next: time.UnixMilli(int64(got.NextFireAt))}
 		if isTrue(got.Recurring, isTrue(a.Input.Recurring, true)) {
 			j.Cron, j.expiresAt = a.Input.Cron, at.Add(30*24*time.Hour)
-			if on := cronNext(j.Cron, at); !on.IsZero() {
-				j.late = j.Next.Sub(on)
-			}
 		}
 		s.jobs[got.ID] = j
 	case a.Name == "CronDelete":
@@ -181,6 +177,9 @@ func (s *Schedule) answered(a askedJob, got planned, at time.Time) {
 		listed := map[string]bool{wakeup: true}
 		for _, x := range *got.Jobs {
 			listed[x.ID] = true
+			if j := s.jobs[x.ID]; j != nil && x.NextFireAt > 0 {
+				j.Next = time.UnixMilli(int64(x.NextFireAt))
+			}
 		}
 		for id := range s.jobs {
 			if !listed[id] {
@@ -190,7 +189,7 @@ func (s *Schedule) answered(a askedJob, got planned, at time.Time) {
 	case a.Name == "ScheduleWakeup" && got.ScheduledFor != nil:
 		delete(s.jobs, wakeup)
 		if *got.ScheduledFor > 0 {
-			s.jobs[wakeup] = &Job{ID: wakeup, Text: str.Or(a.Input.Reason, a.Input.Prompt), Next: time.UnixMilli(*got.ScheduledFor)}
+			s.jobs[wakeup] = &Job{ID: wakeup, Text: str.Or(a.Input.Reason, a.Input.Prompt), Next: time.UnixMilli(int64(*got.ScheduledFor))}
 		}
 	}
 }
