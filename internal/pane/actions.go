@@ -88,11 +88,18 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 		}
 	case "clear_done":
 		p.clearDone()
+	case "upgrade":
+		p.lend("upgrade")
 	case "theme":
 		p.useTheme(arg(args, "name"))
 	case "go", "poke", "review":
 		p.doWithAgent(action)
 	}
+}
+
+// lend gives the terminal to one of our own commands, and then says what came of it.
+func (p *Pane) lend(command ...string) {
+	p.Lent, p.Back = cli.OwnCommand(command...), func(said string) { p.say(said, 6) }
 }
 
 func (p *Pane) doWithAgent(action string) {
@@ -105,7 +112,7 @@ func (p *Pane) doWithAgent(action string) {
 	case "go":
 		p.say(mux.GoTo(at), 6)
 	case "review":
-		p.Lent, p.Back = cli.OwnCommand("review", p.name), func(said string) { p.say(said, 6) }
+		p.lend("review", p.name)
 	case "poke":
 		if p.facts.Heard {
 			p.say("the agent is listening, a note wakes it", 6)

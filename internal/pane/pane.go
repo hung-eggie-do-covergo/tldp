@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
+	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
 	"github.com/hung-eggie-do-covergo/tldp/internal/config"
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
@@ -50,6 +51,8 @@ type Pane struct {
 	member    string // the delegated agent the human is on
 	lead      string // who leads this agent
 	lookNow   chan bool
+	program   program
+	renew     bool // it ends to restart as a new version
 
 	home     string // the pane's own name, while it shows another agent's
 	homeLive []*checks.Entry
@@ -60,7 +63,7 @@ type Pane struct {
 
 func New(name string) *Pane {
 	p := &Pane{name: name, D: store.Folder(name, true), again: make(chan bool, 1), lookNow: make(chan bool, 1), lastAlert: map[string]time.Time{}}
-	p.Page, p.lead = p, team.Lead(p.D)
+	p.Page, p.lead, p.program = p, team.Lead(p.D), thisProgram()
 	p.configure()
 	return p
 }
@@ -195,7 +198,11 @@ func (p *Pane) watch() {
 			}
 			jobs = session.StillPlanned(plan.Read(at.Session, time.Now()), who, time.Now())
 		}
+		renewed := p.program.replaced()
 		p.Mu.Lock()
+		if renewed && p.atRest() && !p.Over {
+			p.renew, p.Over = true, true
+		}
 		if p.D != d { // the human went to another agent meanwhile
 			p.Mu.Unlock()
 			continue
@@ -423,5 +430,7 @@ func (p *Pane) Lines(n, height, tick int) []string {
 func (p *Pane) Run() {
 	go proc.Guard(p.poll)
 	go proc.Guard(p.watch)
-	p.Loop()
+	if p.Loop(); p.renew {
+		cli.Check(p.restart())
+	}
 }

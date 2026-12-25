@@ -187,5 +187,5 @@ func Lend(cmd []string, quit chan os.Signal) string {
 	if said := store.Read(f); said != "" || err == nil {
 		return said
 	}
-	return cmd[len(cmd)-2] + " stopped: " + err.Error()
+	return "that command stopped: " + err.Error()
 }

@@ -1,0 +1,95 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/test"
+)
+
+func TestVersionNumbers(t *testing.T) {
+	test.Equal(t, number("v0.4.10-3-g1a2b3c-dirty"), []int{0, 4, 10})
+	for _, v := range []string{"dev", "1a2b3c4", ""} {
+		test.Equal(t, number(v) == nil, true)
+	}
+}
+
+// released puts a real build of tldp in a home of its own, and a script that stands in for v9.9.9 on the download page.
+func released(x *tool, version string) (home, bin, page string) {
+	home, page = filepath.Join(x.tmp, "home"), filepath.Join(x.tmp, "page")
+	bin = filepath.Join(home, ".local", "bin", "tldp")
+	for _, d := range []string{filepath.Dir(bin), page, filepath.Join(home, ".claude"), filepath.Join(home, ".agents/skills/tldp")} {
+		os.MkdirAll(d, 0o755)
+	}
+	store.Write(filepath.Join(home, ".agents/skills/tldp/SKILL.md"), "old")
+	curl, _ := exec.LookPath("curl")
+	script(filepath.Join(x.tmp, "curl"), "#!/bin/sh\ncase $1 in *I) echo https://x.y/releases/tag/v9.9.9 ;; *) exec "+curl+` "$@" ;; esac`+"\n")
+	script(filepath.Join(page, "tldp"), "#!/bin/sh\ncase $1 in --version) echo tldp v9.9.9 ;; skill) echo new skill ;; render) echo I am new, for $2; sleep 60 ;; esac\n")
+	x.sh("go build -ldflags '-X main.version=" + version + "' -o " + mux.Quote(bin) + " .")
+	x.sh("cd " + mux.Quote(page) + ` && for s in darwin linux; do for a in arm64 amd64; do tar -czf tldp-$s-$a.tar.gz tldp; done; done
+		if command -v sha256sum; then sha256sum *.gz; else shasum -a 256 *.gz; fi | grep gz > checksums.txt`)
+	x.set("HOME", home)
+	x.set("PATH", filepath.Dir(bin)+":"+x.tmp+":"+os.Getenv("PATH"))
+	x.set("PREFIX", "/nowhere") // it stays where it is
+	x.set("TLDP_FROM_URL", "file://"+page)
+	return
+}
+
+func (x *tool) sh(command string) string {
+	x.Helper()
+	cmd := exec.Command("sh", "-c", command)
+	cmd.Env = append(os.Environ(), x.env...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		x.Fatalf("%s: %s", err, out)
+	}
+	return string(out)
+}
+
+func TestUpgrading(t *testing.T) {
+	x := newTool(t)
+	home, bin, page := released(x, "v0.1.0")
+	sums := filepath.Join(page, "checksums.txt")
+	good := store.Read(sums)
+	store.Write(sums, "0000  tldp-darwin-arm64.tar.gz\n0000  tldp-darwin-amd64.tar.gz\n0000  tldp-linux-arm64.tar.gz\n0000  tldp-linux-amd64.tar.gz\n")
+	test.Has(t, x.sh(mux.Quote(bin)+" upgrade 2>&1 || true"), "the upgrade failed: ", "does not match its checksum")
+	test.Equal(t, x.sh(mux.Quote(bin)+" --version"), "tldp v0.1.0\n")
+
+	store.Write(sums, good)
+	test.Has(t, x.sh(mux.Quote(bin)+" upgrade"), "upgraded to v9.9.9")
+	test.Equal(t, x.sh(mux.Quote(bin)+" --version"), "tldp v9.9.9\n")
+	for _, at := range []string{".claude", ".agents"} {
+		test.Equal(t, store.Read(filepath.Join(home, at, "skills/tldp/SKILL.md")), "new skill\n")
+	}
+	test.Equal(t, store.Exists(filepath.Join(home, ".config/opencode")), false)
+	test.Has(t, x.run("upgrade"), "built without a version") // the tests' own build
+}
+
+func TestAnUpToDateToolStays(t *testing.T) {
+	x := newTool(t)
+	_, bin, _ := released(x, "v9.9.9-2-gabc")
+	test.Has(t, x.sh(mux.Quote(bin)+" upgrade"), "up to date")
+	test.Equal(t, x.sh(mux.Quote(bin)+" --version"), "tldp v9.9.9-2-gabc\n")
+}
+
+func TestTmuxUpgradingFromTheMenu(t *testing.T) {
+	x := newTmux(t)
+	_, bin, _ := released(x.tool, "v0.1.0")
+	cmd := "env"
+	for _, e := range x.env {
+		cmd += " " + mux.Quote(e)
+	}
+	view := x.agent
+	x.tmux("respawn-pane", "-k", "-t", view, cmd+" "+mux.Quote(bin)+" render p")
+	x.shows(view, "space menu")
+	x.tmux("send-keys", "-t", view, "Space")
+	x.shows(view, "type to search")
+	x.tmux("send-keys", "-t", view, "upgrade")
+	x.shows(view, "Installs the latest release")
+	x.tmux("send-keys", "-t", view, "Enter")
+	x.shows(view, "I am new, for p") // the same terminal, without closing it
+}

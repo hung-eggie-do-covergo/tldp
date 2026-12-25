@@ -23,15 +23,18 @@ main() {
 	trap 'rm -rf "$tmp"' EXIT
 	curl -fsSL -o "$tmp/$file" "$from/$file"
 	curl -fsSL -o "$tmp/all" "$from/checksums.txt"
-	grep " $file\$" "$tmp/all" > "$tmp/sum" || { echo "no checksum for $file" >&2; exit 1; }
-	(cd "$tmp" && if command -v sha256sum > /dev/null; then sha256sum -c sum; else shasum -a 256 -c sum; fi) > /dev/null ||
-		{ echo "$file does not match its checksum, nothing installed" >&2; exit 1; }
+	want=$(grep " $file\$" "$tmp/all" | cut -d ' ' -f 1)
+	got=$(if command -v sha256sum > /dev/null; then sha256sum "$tmp/$file"; else shasum -a 256 "$tmp/$file"; fi | cut -d ' ' -f 1)
+	if [ -z "$want" ] || [ "$got" != "$want" ]; then echo "$file does not match its checksum, nothing installed" >&2; exit 1; fi
 	tar -xzf "$tmp/$file" -C "$tmp"
 
 	mkdir -p "$bin"
 	install -m 755 "$tmp/tldp" "$bin/tldp.new"
 	mv "$bin/tldp.new" "$bin/tldp"
 	if [ -d "$HOME/.claude" ]; then mkdir -p "$skill" && "$bin/tldp" skill > "$skill/SKILL.md"; fi
+	for other in "$HOME/.agents/skills/tldp/SKILL.md" "$HOME/.config/opencode/skills/tldp/SKILL.md"; do
+		if [ -f "$other" ]; then "$bin/tldp" skill > "$other"; fi
+	done
 	echo "installed $("$bin/tldp" --version) in $bin"
 	echo "for another agent than Claude Code: https://github.com/hung-eggie-do-covergo/tldp#set-up-your-agent"
 	case ":$PATH:" in *":$bin:"*) ;; *) echo "add $bin to your PATH to use it" ;; esac
