@@ -13,12 +13,17 @@ It sits beside Claude Code, or another coding agent, in tmux, herdr or Rex. You 
 
 ## Why
 
+**The model has never been the bottleneck.**
+
+As LLMs get better and better, the bottleneck keeps moving away from the strength of the model, and toward how much a human
+mind can take in during review.
+
 Ever had your agent come at you with a wall of text, and all you could think was "tl;dr"?
 
 You asked for one small change. You got a plan, a play-by-play, a summary and a summary of the summary. Somewhere in there
 was a question for you. You scrolled past it, and the agent sat waiting while you got a coffee.
 
-It's not just you. People working with coding agents [tune out as the task goes on](https://arxiv.org/abs/2603.14225), and
+People working with coding agents [tune out as the task goes on](https://arxiv.org/abs/2603.14225), and
 [longer answers only feel more convincing](https://arxiv.org/abs/2401.13835).
 
 So tl;dp shows what is done, what is running and what needs you, and gives you a poke when it's your turn.
