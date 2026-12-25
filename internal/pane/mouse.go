@@ -8,8 +8,7 @@ import (
 )
 
 func (p *Pane) Clickable(does string) bool {
-	menu := p.mode == "panel" || p.mode == "theme" || p.mode == "agents"
-	return ui.Always(does) || p.mode == "" || p.mode == "ask" && strings.HasPrefix(does, "ask:") || menu && strings.HasPrefix(does, "row:")
+	return ui.Always(does) || p.mode == "" || p.mode == "ask" && strings.HasPrefix(does, "ask:") || p.inMenu() && strings.HasPrefix(does, "row:")
 }
 
 func (p *Pane) Pointed(e ui.Mouse) {
@@ -17,7 +16,7 @@ func (p *Pane) Pointed(e ui.Mouse) {
 	answer := e.Number("ask")
 	action, does := strings.CutPrefix(e.Does, "do:")
 	switch {
-	case p.mode == "panel" || p.mode == "theme" || p.mode == "agents":
+	case p.inMenu():
 		switch {
 		case e.Kind == "wheel" && e.By < 0:
 			p.write(ui.Key{Name: "up"}, false)
@@ -47,7 +46,7 @@ func (p *Pane) Pointed(e ui.Mouse) {
 		p.view.Scroll = max(0, min(p.view.Scroll+e.By, p.view.Most))
 	case e.Kind != "click" || p.mode != "":
 	case tab >= 0 && tab < len(p.view.Tabs):
-		p.view.Tab, p.view.Scroll, p.step, p.member = p.view.Tabs[tab], 0, nil, ""
+		p.switchTab(tab, true)
 	case does:
 		p.do(action, nil)
 	case step >= members:

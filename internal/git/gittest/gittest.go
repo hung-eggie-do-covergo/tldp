@@ -47,7 +47,7 @@ func New(t *testing.T) *Repo {
 	tmp, _ := filepath.EvalSymlinks(store.Root)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(tmp, "claude"))
 	x := &Repo{t, d, tmp, Make(t, filepath.Join(tmp, "shop")), filepath.Join(tmp, "wt"), time.Now().Add(-10 * time.Minute), false}
-	store.Save(filepath.Join(d, ".agent.json"), mux.Place{Pane: "1", Cwd: tmp, Session: "s-1"})
+	store.Save(filepath.Join(d, ".agent.json"), mux.Place{Mux: "rex", Pane: "1", Cwd: tmp, Session: "s-1"})
 	Do(t, x.Repo, "worktree", "add", "-q", "-b", "export", x.Wt)
 	return x
 }

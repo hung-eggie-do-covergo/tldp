@@ -2,6 +2,7 @@
 package str
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
@@ -81,12 +82,8 @@ func Spaces(n int) string { return strings.Repeat(" ", max(0, n)) }
 
 func Padded(s string, n int) string { return s + Spaces(n-Size(s)) }
 
-func Or(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
-}
+// Or gives the first that isn't empty.
+func Or(all ...string) string { return cmp.Or(all...) }
 
 // Fold breaks plain text at spaces into rows of n characters.
 func Fold(s string, n int) (rows []string) {

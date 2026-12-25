@@ -20,9 +20,9 @@ func leadPane(t *testing.T) (*Pane, func() string) {
 	store.Write(filepath.Join(p.D, "STATUS.md"), "# Checkout\n- [~] plan it\n")
 	rows := ""
 	for name, doc := range map[string]string{"api": "# Endpoint\n- [x] schema\n- [~] handler\n- [ ] tests\n", "web": "# Page\n- [ ] deploy it (you)\n"} {
-		os.Mkdir(folder(name), 0o755)
-		store.Write(filepath.Join(folder(name), "STATUS.md"), doc)
-		store.Write(filepath.Join(folder(name), ".lead"), "p\n")
+		os.Mkdir(store.Dir(name), 0o755)
+		store.Write(filepath.Join(store.Dir(name), "STATUS.md"), doc)
+		store.Write(filepath.Join(store.Dir(name), ".lead"), "p\n")
 		rows += name + "\t" + checks.MemberCmd(name) + "\n"
 	}
 	store.Write(filepath.Join(p.D, "checks.tsv"), rows)
@@ -51,22 +51,22 @@ func TestOpeningAnAgentHereAndGoingBack(t *testing.T) {
 	p.keys("\r")
 	test.Has(t, see(), "‹ p / api", "Endpoint", "tests", "esc back to p")
 	p.keys("j", "j", "a", "docs", "\r") // the same keys as in its own pane
-	test.Has(t, store.Read(filepath.Join(folder("api"), "STATUS.md")), "- [~] handler\n- [ ] docs\n")
-	test.Has(t, store.Read(filepath.Join(folder("api"), "INBOX.md")), `I added "docs" right after "handler"`)
-	test.Has(t, store.Read(filepath.Join(folder("p"), "INBOX.md")), "About your agent api", `I added "docs"`)
+	test.Has(t, store.Read(filepath.Join(store.Dir("api"), "STATUS.md")), "- [~] handler\n- [ ] docs\n")
+	test.Has(t, store.Read(filepath.Join(store.Dir("api"), "INBOX.md")), `I added "docs" right after "handler"`)
+	test.Has(t, store.Read(filepath.Join(store.Dir("p"), "INBOX.md")), "About your agent api", `I added "docs"`)
 	see()
 	p.keys("\x1b", "\x1b")
 	test.Equal(t, []string{p.name, p.home}, []string{"p", ""})
 	test.Has(t, see(), "Checkout")
 	p.keys("n", "hi", "\r") // a note to the lead itself is told to nobody else
-	test.Equal(t, strings.Count(store.Read(filepath.Join(folder("p"), "INBOX.md")), "About your agent"), 1)
+	test.Equal(t, strings.Count(store.Read(filepath.Join(store.Dir("p"), "INBOX.md")), "About your agent"), 1)
 }
 
 func TestFindingAnAgent(t *testing.T) {
 	p, see := leadPane(t)
 	went := ""
 	test.Swap(t, &mux.GoTo, func(at *mux.Place) string { went = at.Pane; return "" })
-	store.Save(filepath.Join(folder("web"), ".agent.json"), mux.Place{Mux: "rex", Pane: "w-1"})
+	store.Save(filepath.Join(store.Dir("web"), ".agent.json"), mux.Place{Mux: "rex", Pane: "w-1"})
 	see()
 	p.keys("f")
 	test.Has(t, see(), "Agents", "api", "web", "enter go to it", "tab see it here")
@@ -99,4 +99,16 @@ func TestRemovingAStep(t *testing.T) {
 	p.keys("X", "not needed", "\r")
 	test.Equal(t, file(), strings.Replace(plan, "- [x] make it\n  - [x] small part\n  more about it\n", "", 1))
 	test.Has(t, inbox(), `I removed "make it" (Build)`, "Why: not needed", "leave the result as it is")
+}
+
+func TestTheLeadsChecksKeepTheirAgeMeanwhile(t *testing.T) {
+	p, _ := leadPane(t)
+	round := func(val string) []checks.Result { return []checks.Result{{checks.Check{"ci", "x"}, val, "", 0}} }
+	p.Took(round("running"))
+	p.Took(round("passed"))
+	since := p.live[0].Since
+	p.show("api")
+	p.homeLive = p.settle(p.home, p.homeLive, round("passed"))
+	p.show("p")
+	test.Equal(t, since > 0 && p.live[0].Since == since, true)
 }

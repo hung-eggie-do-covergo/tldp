@@ -72,10 +72,7 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 	case "back":
 		p.show(p.home)
 	case "refresh":
-		select {
-		case p.again <- true:
-		default:
-		}
+		hurry(p.again)
 	case "done":
 		p.view.All = !p.view.All
 	case "reload":
@@ -100,7 +97,7 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 
 func (p *Pane) doWithAgent(action string) {
 	at := mux.AgentAt(p.D)
-	if at == nil || at.Mux == "" {
+	if at == nil {
 		p.say("no agent linked: run tldp link in its terminal", 6)
 		return
 	}
@@ -110,7 +107,7 @@ func (p *Pane) doWithAgent(action string) {
 	case "review":
 		p.Lent, p.Back = cli.OwnCommand("review", p.name), func(said string) { p.say(said, 6) }
 	case "poke":
-		if p.heard {
+		if p.facts.Heard {
 			p.say("the agent is listening, a note wakes it", 6)
 			return
 		}
@@ -152,8 +149,8 @@ func (p *Pane) useTheme(name string) {
 
 // runLua calls a function of init.lua with what it may want to know.
 func (p *Pane) runLua(number int, args map[string]any) {
-	facts := map[string]any{"name": p.name, "dir": p.D, "cwd": "", "agent": "", "state": "", "listening": p.heard}
-	if at := mux.AgentAt(p.D); at != nil && at.Mux != "" {
+	facts := map[string]any{"name": p.name, "dir": p.D, "cwd": "", "agent": "", "state": "", "listening": p.facts.Heard}
+	if at := mux.AgentAt(p.D); at != nil {
 		facts["cwd"] = at.Cwd
 	}
 	if p.who != nil {
@@ -190,9 +187,9 @@ func (p *Pane) send(text string) {
 		p.say("the note was not saved: "+err.Error(), 15)
 		return
 	}
-	p.heard = heard
+	p.facts.Heard, p.facts.Unread = heard, true
 	said := "saved, but the agent isn't listening"
-	if p.heard {
+	if p.facts.Heard {
 		said = "sent, the agent is waking up"
 	} else if key := p.Config.KeyOf("poke"); p.who != nil && key != "" {
 		said += ": " + key + " pokes it"

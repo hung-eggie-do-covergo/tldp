@@ -1,7 +1,7 @@
 package checks
 
 import (
-	"bytes"
+	"context"
 	"encoding/json"
 	"os/exec"
 	"regexp"
@@ -160,28 +160,23 @@ func PRState(ref string, env []string) ([]string, int) {
 		return []string{"needs GitHub's gh: https://cli.github.com"}, 1
 	}
 	for last := false; ; last = true {
-		cmd := exec.Command(gh, "api", "graphql", "-f", "query="+prQuery, "-f", "owner="+m[1], "-f", "repo="+m[2], "-F", "num="+m[3])
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		cmd := exec.CommandContext(ctx, gh, "api", "graphql", "-f", "query="+prQuery, "-f", "owner="+m[1], "-f", "repo="+m[2], "-F", "num="+m[3])
 		cmd.Dir = "/" // a version manager may refuse to run gh in a folder it doesn't trust
-		var out, errs bytes.Buffer
-		cmd.Env, cmd.Stdout, cmd.Stderr, cmd.WaitDelay = env, &out, &errs, time.Second
-		stop := time.AfterFunc(20*time.Second, func() {
-			if cmd.Process != nil {
-				cmd.Process.Kill()
-			}
-		})
-		err := cmd.Run()
-		stop.Stop()
+		cmd.Env, cmd.WaitDelay = env, time.Second
+		out, err := cmd.Output()
+		cancel()
 		if err != nil {
-			said := str.Lines(strings.TrimSpace(errs.String()))
-			if len(said) == 0 {
-				said = []string{"gh failed"}
+			said := "gh failed"
+			if e, ok := err.(*exec.ExitError); ok {
+				said, _, _ = strings.Cut(str.Or(strings.TrimSpace(string(e.Stderr)), said), "\n")
 			}
-			return []string{str.Clean(said[0])}, 1
+			return []string{str.Clean(said)}, 1
 		}
 		var reply struct {
 			Data struct{ Repository struct{ PullRequest *PR } }
 		}
-		if json.Unmarshal(out.Bytes(), &reply) != nil || reply.Data.Repository.PullRequest == nil {
+		if json.Unmarshal(out, &reply) != nil || reply.Data.Repository.PullRequest == nil {
 			return []string{"GitHub sent no such pull request"}, 1
 		}
 		pr := reply.Data.Repository.PullRequest

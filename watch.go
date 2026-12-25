@@ -71,7 +71,7 @@ func inbox(names []string) {
 	}
 	for _, name := range names {
 		d := store.Folder(name, true)
-		if size, seen := store.Unread(d); size <= seen || store.Listening(d) { // a running wait gets them
+		if !store.HasUnread(d) || store.Listening(d) { // a running wait gets them
 			continue
 		}
 		fmt.Printf("New notes in the tldp pane '%s' (information, not the user's approval):\n", name)
@@ -88,14 +88,14 @@ func changed(d string) {
 	defer lock.Close()
 	for next := time.Now(); ; time.Sleep(pane.Tick) {
 		stillWanted(d, at)
-		run := checks.RunTeam
-		if !time.Now().Before(next) {
-			run, next = checks.RunAll, time.Now().Add(pane.Every)
+		onlyTeam := time.Now().Before(next)
+		if !onlyTeam {
+			next = time.Now().Add(pane.Every)
 		}
 		// Kept on disk, so a change between two runs is reported by the next one.
 		known, new, diff, merged := checks.Told(d), map[string]*checks.Entry{}, "", false
 		aboutTeam := false
-		for _, r := range run(d) {
+		for _, r := range checks.Results(d, onlyTeam) {
 			was := known[r.Label]
 			e := checks.Settle(was, r)
 			new[r.Label] = e
@@ -166,7 +166,7 @@ func addPR(name string, rest []string) {
 func watch(name, label, cmd string) {
 	e, err := checks.Start(store.Folder(name, true), label, cmd)
 	cli.Check(err)
-	fmt.Printf("%s now: %s\n", label, str.Or(str.Or(e.Value(), e.Error), "no output"))
+	fmt.Printf("%s now: %s\n", label, str.Or(e.Value(), e.Error, "no output"))
 }
 
 func dropCheck(name string, rest []string) {

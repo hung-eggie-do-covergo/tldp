@@ -61,8 +61,8 @@ func defaultName() string {
 	}
 	name = base
 	for n := 2; ; n++ { // don't take the pane of another agent working in the same project
-		other := mux.AgentAt(filepath.Join(store.Root, name))
-		if other == nil || other.Mux == "" || other.Agent(nil).State == "gone" {
+		other := mux.AgentAt(store.Dir(name))
+		if other == nil || other.Agent(nil).State == "gone" {
 			return name
 		}
 		name = fmt.Sprintf("%s-%d", base, n)
@@ -136,14 +136,14 @@ func list() {
 // listed is a pane's row in tldp ls.
 func listed(d string) []string {
 	state, open, notes := "not linked", "", ""
-	if at := mux.AgentAt(d); at != nil && at.Mux != "" {
+	if at := mux.AgentAt(d); at != nil {
 		state = at.Agent(nil).State
 		state = str.Or(map[string]string{"gone": "agent gone", "blocked": "needs you"}[state], state)
 	}
 	if mux.ViewAt(d).IsOpen() {
 		open = "open"
 	}
-	if size, seen := store.Unread(d); size > seen {
+	if store.HasUnread(d) {
 		notes = "unread notes"
 	}
 	name := filepath.Base(d)
@@ -172,12 +172,8 @@ func showConfig() {
 
 func open(name string, rest []string) {
 	tab, ratio := slices.Contains(rest, "--tab"), 35
-	if i := slices.Index(rest, "--ratio"); i >= 0 {
-		ratio = 0
-		if i+1 < len(rest) && len(rest[i+1]) == 2 {
-			ratio, _ = strconv.Atoi(rest[i+1])
-		}
-		if ratio < 10 {
+	if share := flag(&rest, "--ratio"); share != "" {
+		if ratio, _ = strconv.Atoi(share); ratio < 10 || ratio > 99 {
 			cli.Fail("--ratio is the pane's share of the width, from 10 to 99")
 		}
 	}
@@ -240,7 +236,7 @@ func render(name string) {
 		return
 	}
 	// Piped, so someone wants to read it once: running on would hang them.
-	p.Took(checks.RunAll(p.D))
+	p.Took(checks.Results(p.D, false))
 	lines := p.Lines(100, 200, 0)
 	for i, l := range lines {
 		lines[i] = strings.TrimRight(str.Clean(l), " ")

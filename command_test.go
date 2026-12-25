@@ -406,7 +406,7 @@ func TestEditorCommentsWakeTheAgent(t *testing.T) {
 	store.Write(filepath.Join(x.tmp, "init.lua"), "tldp.set{ review = 'editor' }")
 	x.set("VISUAL", mux.Quote(editor))
 	x.set("TLDP_CONFIG", filepath.Join(x.tmp, "init.lua"))
-	store.Save(filepath.Join(x.d, ".agent.json"), mux.Place{Cwd: repo})
+	store.Save(filepath.Join(x.d, ".agent.json"), mux.Place{Mux: "rex", Cwd: repo})
 	waiting := x.start("wait", "p")
 	x.until("listening", func() bool { return store.Listening(x.d) })
 	test.Equal(t, x.run("review", "p"), "sent 2\n")

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 	"github.com/yuin/gopher-lua"
 )
@@ -44,17 +45,8 @@ type Config struct {
 }
 
 func New(path string) *Config {
-	if path == "" {
-		path = os.Getenv("TLDP_CONFIG")
-	}
-	if path == "" {
-		base := os.Getenv("XDG_CONFIG_HOME")
-		if base == "" {
-			base = filepath.Join(store.Home(), ".config")
-		}
-		path = filepath.Join(base, "tldp", "init.lua")
-	}
-	c := &Config{Path: store.ExpandHome(path)}
+	base := str.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(store.Home(), ".config"))
+	c := &Config{Path: store.ExpandHome(str.Or(path, os.Getenv("TLDP_CONFIG"), filepath.Join(base, "tldp", "init.lua")))}
 	c.defaults()
 	if !store.Exists(c.Path) {
 		c.bindDefaults(nil)
@@ -90,29 +82,20 @@ func (c *Config) bindDefaults(prefix []string) {
 }
 
 func (c *Config) bind(keys []string, action string, args map[string]any) {
-	for i := range c.Keys {
-		if slices.Equal(c.Keys[i].Keys, keys) {
-			c.Keys[i].Action, c.Keys[i].Args = action, args
-			return
-		}
+	if b := c.Binding(keys); b != nil {
+		b.Action, b.Args = action, args
+	} else {
+		c.Keys = append(c.Keys, Binding{keys, action, args})
 	}
-	c.Keys = append(c.Keys, Binding{keys, action, args})
 }
 
 func (c *Config) unbind(keys []string) {
-	for i := range c.Keys {
-		if slices.Equal(c.Keys[i].Keys, keys) {
-			c.Keys = append(c.Keys[:i], c.Keys[i+1:]...)
-			return
-		}
-	}
+	c.Keys = slices.DeleteFunc(c.Keys, func(b Binding) bool { return slices.Equal(b.Keys, keys) })
 }
 
 func (c *Config) Binding(keys []string) *Binding {
-	for i := range c.Keys {
-		if slices.Equal(c.Keys[i].Keys, keys) {
-			return &c.Keys[i]
-		}
+	if i := slices.IndexFunc(c.Keys, func(b Binding) bool { return slices.Equal(b.Keys, keys) }); i >= 0 {
+		return &c.Keys[i]
 	}
 	return nil
 }

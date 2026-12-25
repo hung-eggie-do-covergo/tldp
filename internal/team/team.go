@@ -16,15 +16,13 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
-func dir(name string) string { return filepath.Join(store.Root, name) }
-
 func exists(name string) bool {
-	return name != "" && !strings.Contains(name, "/") && store.Exists(filepath.Join(dir(name), "STATUS.md"))
+	return name != "" && !strings.Contains(name, "/") && store.Exists(filepath.Join(store.Dir(name), "STATUS.md"))
 }
 
 // Make gives the folder of a pane, with the steps and notes that are there already.
 func Make(name, title string) (d string, err error) {
-	d = dir(name)
+	d = store.Dir(name)
 	if err = os.MkdirAll(d, 0o755); err != nil {
 		return
 	}
@@ -60,13 +58,13 @@ func Names(d string) (names []string) {
 }
 
 func Join(lead, name string) (now string, err error) {
-	if old := Lead(dir(name)); old != "" && old != lead {
+	if old := Lead(store.Dir(name)); old != "" && old != lead {
 		Leave(old, name)
 	}
-	if err := store.Write(filepath.Join(dir(name), ".lead"), lead+"\n"); err != nil {
+	if err := store.Write(filepath.Join(store.Dir(name), ".lead"), lead+"\n"); err != nil {
 		return "", err
 	}
-	e, err := checks.Start(dir(lead), name, checks.MemberCmd(name))
+	e, err := checks.Start(store.Dir(lead), name, checks.MemberCmd(name))
 	if err != nil {
 		return "", err
 	}
@@ -74,16 +72,16 @@ func Join(lead, name string) (now string, err error) {
 }
 
 func Leave(lead, name string) (known bool, err error) {
-	if Lead(dir(name)) == lead {
-		os.Remove(filepath.Join(dir(name), ".lead"))
+	if Lead(store.Dir(name)) == lead {
+		os.Remove(filepath.Join(store.Dir(name), ".lead"))
 	}
-	return checks.Change(dir(lead), name, nil)
+	return checks.Change(store.Dir(lead), name, nil)
 }
 
-// Tell lets the lead know what the human did with one of its agents. heard: it wakes the lead.
+// Tell lets the lead know what the human did with one of its agents.
 func Tell(d, text string) {
 	if lead := Lead(d); lead != "" {
-		store.AddNote(dir(lead), store.UserName("human"), "About your agent "+filepath.Base(d)+", which knows this already: "+text+
+		store.AddNote(store.Dir(lead), store.UserName("human"), "About your agent "+filepath.Base(d)+", which knows this already: "+text+
 			"\nNothing to do, unless it changes your plan or what the others work on.")
 	}
 }
@@ -101,7 +99,7 @@ type Member struct {
 
 // Look says how an agent is doing. last is who was seen there before, if anyone was.
 func Look(name string, last *mux.Who) Member {
-	d := dir(name)
+	d := store.Dir(name)
 	doc, _ := status.CutLogs(status.Read(d))
 	m := Member{Name: name, Title: status.Title(doc, name)}
 	m.Done, m.All = status.Marks(doc)
@@ -116,10 +114,9 @@ func Look(name string, last *mux.Who) Member {
 			m.Doing = s.Text
 		}
 	}
-	size, seen := store.Unread(d)
-	m.Unread = size > seen
+	m.Unread = store.HasUnread(d)
 	m.Expects = store.Watching(d) || m.Doing != "" && store.Listening(d)
-	if at := mux.AgentAt(d); at != nil && at.Mux != "" {
+	if at := mux.AgentAt(d); at != nil {
 		m.Who = at.Agent(last)
 	}
 	return m
@@ -169,45 +166,37 @@ func (m Member) State() string {
 	return "stopped " + open
 }
 
-// StateOf is for a check, which sees the agent only once a run. tmux tells working from idle by a moving screen.
-func StateOf(name string) string {
+// settled looks once, or twice where that is needed: tmux tells working from idle by a moving screen.
+func settled(name string) Member {
 	m := Look(name, nil)
 	if m.Who != nil && m.Who.State == "running" {
 		time.Sleep(1500 * time.Millisecond)
 		m = Look(name, m.Who)
 	}
-	return m.State()
+	return m
 }
+
+func StateOf(name string) string { return settled(name).State() }
 
 // Brief tells the lead how all its agents are doing.
 func Brief(d string) (text string) {
-	names := Names(d)
-	for i, state := range proc.Each(names, StateOf) {
-		w := dir(names[i])
-		doc := status.Read(w)
-		m := Member{}
-		text += names[i] + ": " + state
-		if title := status.Title(doc, ""); title != "" && title != names[i] {
-			text += str.Sep + title
+	for _, m := range proc.Each(Names(d), settled) {
+		w := store.Dir(m.Name)
+		text += m.Name + ": " + m.State()
+		if m.Title != m.Name {
+			text += str.Sep + m.Title
 		}
 		text += "\n"
 		if at := mux.AgentAt(w); at != nil && at.Cwd != "" {
 			text += "  works in " + at.Cwd + "\n"
 		}
-		if size, seen := store.Unread(w); size > seen {
+		if m.Unread {
 			text += "  has not read its last note\n"
-		}
-		for j := range doc {
-			if s := status.StepAt(doc, j); s != nil && s.Yours && !s.Done() {
-				m.Yours = append(m.Yours, s.Text)
-			}
 		}
 		for _, y := range m.Yours {
 			text += "  waits for the user: " + y + "\n"
 		}
-		if open := status.StillOpen(doc); open != "" {
-			text += open
-		}
+		text += status.StillOpen(status.Read(w))
 	}
 	return
 }

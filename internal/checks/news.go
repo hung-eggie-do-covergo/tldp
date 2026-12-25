@@ -18,6 +18,16 @@ func Without(a, b []string) (left []string) {
 	return
 }
 
+// threads counts a PR's open review threads.
+func threads(parts []string) (n int) {
+	for _, p := range parts {
+		if openThreads.MatchString(p) {
+			fmt.Sscan(p, &n)
+		}
+	}
+	return
+}
+
 var underway = regexp.MustCompile(`(?i)\b(running|queued|in[ _-]?progress|pending|waiting)\b`)
 
 // IsNews says whether a change is worth waking the agent for. What it caused itself, such as checks that start, is not.
@@ -33,14 +43,6 @@ func IsNews(old, new *Entry) bool {
 		return !underway.MatchString(a) || !underway.MatchString(b) || underway.ReplaceAllString(a, "") != underway.ReplaceAllString(b, "")
 	}
 	was, is := strings.Split(a, str.Sep), strings.Split(b, str.Sep)
-	threads := func(parts []string) (n int) {
-		for _, p := range parts {
-			if openThreads.MatchString(p) {
-				fmt.Sscan(p, &n)
-			}
-		}
-		return
-	}
 	for _, p := range Without(is, was) {
 		switch {
 		case p == "checks running", p == "no checks":
@@ -68,8 +70,6 @@ func Difference(old, new *Entry) string {
 	return old.Value() + " -> " + new.Value()
 }
 
-var threadCount = regexp.MustCompile(`(\d+) open thread`)
-
 // AlertNews says what a check's change means to the human, or "". Quiet progress is left out; it is on the pane.
 func AlertNews(old, new *Entry) string {
 	if old == nil || new.Val == nil || old.Val == nil || *old.Val == *new.Val {
@@ -91,18 +91,13 @@ func AlertNews(old, new *Entry) string {
 		return ""
 	}
 	news := []string{}
-	for _, p := range Without(strings.Split(*new.Val, str.Sep), strings.Split(*old.Val, str.Sep)) {
+	was, is := strings.Split(*old.Val, str.Sep), strings.Split(*new.Val, str.Sep)
+	for _, p := range Without(is, was) {
 		if PartStyle(p) == "alarm" || p == "approved" || p == "merged" {
 			news = append(news, p)
 		}
 	}
-	threads := func(v string) (n int) {
-		if m := threadCount.FindStringSubmatch(v); m != nil {
-			fmt.Sscan(m[1], &n)
-		}
-		return
-	}
-	if threads(*new.Val) > threads(*old.Val) {
+	if threads(is) > threads(was) {
 		news = append(news, "new review comments")
 	}
 	return strings.Join(news, ", ")

@@ -181,13 +181,7 @@ func modified(info fs.FileInfo) float64 { return float64(info.ModTime().UnixNano
 // lookAt gives a Tree, or nil when it has no changes, or none the agent can have made since it began.
 func lookAt(top string, u *use, began float64) *Tree {
 	base := Base(top)
-	lists := proc.Each([][]string{{"diff", "--name-only", "-z", base}, {"ls-files", "-o", "--exclude-standard", "-z"}}, func(a []string) string { return Run(top, a...) })
-	names := []string{}
-	for _, n := range strings.Split(strings.Join(lists, ""), "\x00") {
-		if n != "" {
-			names = append(names, n)
-		}
-	}
+	names := slices.Concat(proc.Each([][]string{{"diff", "--name-only", "-z", base}, {"ls-files", "-o", "--exclude-standard", "-z"}}, func(a []string) []string { return fileNames(top, a...) })...)
 	if len(names) == 0 {
 		return nil
 	}

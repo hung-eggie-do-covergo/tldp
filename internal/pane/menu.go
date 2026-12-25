@@ -123,7 +123,7 @@ func (p *Pane) unavailable(action string) string {
 		return "No agent is linked: run tldp link in its terminal."
 	case action != "review" && p.who.State == "gone":
 		return "The agent's terminal is gone."
-	case action == "poke" && p.heard:
+	case action == "poke" && p.facts.Heard:
 		return "The agent is listening, so a note wakes it."
 	}
 	return ""
@@ -170,8 +170,7 @@ func (p *Pane) actionRows() (rows []Row) {
 	}
 	for _, e := range p.live {
 		if ref := checks.PROf(e.Cmd); ref != "" {
-			m := checks.PRRef.FindStringSubmatch(ref)
-			rows = append(rows, Row{Group: "Pull requests", Title: "Open " + e.Label, Action: "open", Args: map[string]any{"url": ui.PRURL(m[1], m[2], m[3])}, Detail: e.Extra})
+			rows = append(rows, Row{Group: "Pull requests", Title: "Open " + e.Label, Action: "open", Args: map[string]any{"url": prURL(ref)}, Detail: e.Extra})
 		}
 	}
 	groups := []string{"Step", "Agent", "Pull requests", "Yours", "Pane"}

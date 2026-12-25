@@ -55,8 +55,3 @@ func Change(d, label string, cmd *string) (bool, error) {
 	}
 	return known, err
 }
-
-func setCheck(d, label, cmd string) error {
-	_, err := Change(d, label, &cmd)
-	return err
-}

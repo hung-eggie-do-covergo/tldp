@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
@@ -16,8 +15,6 @@ import (
 )
 
 const members = 1 << 20 // from here on, what can be chosen is an agent and not a line of STATUS.md
-
-func folder(name string) string { return filepath.Join(store.Root, name) }
 
 // teamLines draws a row for each agent this one leads.
 func (f Frame) teamLines() (body []string) {
@@ -32,7 +29,7 @@ func (f Frame) teamLines() (body []string) {
 		pad, count = max(pad, str.Size(m.Name)), max(count, str.Size(fmt.Sprintf("%d/%d", m.Done, m.All)))
 	}
 	pad = min(pad, f.Width/3)
-	body = []string{"", heading("Agents", finished, len(f.Team), f.Width, f.known)}
+	body = []string{"", heading("Agents", finished, len(f.Team), f.Width, f.Known)}
 	for i, m := range f.Team {
 		icon, tone, text, style := "○", "dim", m.State(), "dim"
 		switch word, _, _ := strings.Cut(text, " "); word {
@@ -91,13 +88,13 @@ func (p *Pane) memberAt() int {
 
 // show puts another agent's pane here, as if it were its own. esc goes back.
 func (p *Pane) show(name string) {
-	if name == p.name || !store.Exists(filepath.Join(folder(name), "STATUS.md")) {
+	if name == p.name || !store.Exists(filepath.Join(store.Dir(name), "STATUS.md")) {
 		return
 	}
 	if p.home == "" {
 		p.home, p.homeLive, p.homeWho, p.homeTeam = p.name, p.live, p.who, p.team
 	}
-	p.name, p.D, p.unclear = name, folder(name), nil
+	p.name, p.D, p.unclear = name, store.Dir(name), nil
 	p.lead = team.Lead(p.D)
 	p.live, p.who, p.jobs, p.asked, p.team, p.status, p.step, p.member = nil, nil, nil, nil, nil, nil, nil, ""
 	if name == p.home { // as it was, until the next look
@@ -106,18 +103,22 @@ func (p *Pane) show(name string) {
 	p.view = View{}
 	p.enter("")
 	p.reread()
-	p.heard = store.Listening(p.D)
-	for _, now := range []chan bool{p.again, p.look} {
-		select {
-		case now <- true:
-		default:
-		}
+	p.look()
+	hurry(p.again)
+	hurry(p.lookNow)
+}
+
+// hurry ends a wait for the next round.
+func hurry(now chan bool) {
+	select {
+	case now <- true:
+	default:
 	}
 }
 
 func (p *Pane) goTo(name string) {
-	at := mux.AgentAt(folder(name))
-	if at == nil || at.Mux == "" {
+	at := mux.AgentAt(store.Dir(name))
+	if at == nil {
 		p.say(name+" has no terminal yet: it links itself when it runs tldp wait", 6)
 		return
 	}
@@ -142,11 +143,8 @@ func (p *Pane) onMember(action string) bool {
 
 // agentRows lists the lead, and the agents it leads, for the finder.
 func (p *Pane) agentRows() (rows []Row) {
-	base := p.name
-	if p.lead != "" {
-		base = p.lead
-	}
-	names := append([]string{base}, team.Names(folder(base))...)
+	base := str.Or(p.lead, p.name)
+	names := append([]string{base}, team.Names(store.Dir(base))...)
 	if base != p.name {
 		names = append(names, team.Names(p.D)...)
 	}
@@ -154,7 +152,7 @@ func (p *Pane) agentRows() (rows []Row) {
 		if name == p.name {
 			continue
 		}
-		doc := status.Read(folder(name))
+		doc := status.Read(store.Dir(name))
 		done, all := status.Marks(doc)
 		detail := status.Title(doc, "")
 		if i == 0 {
@@ -167,23 +165,4 @@ func (p *Pane) agentRows() (rows []Row) {
 		rows = append(rows, Row{Group: "Agents", Title: name, Key: count, Action: "agent", Args: map[string]any{"name": name}, Detail: detail})
 	}
 	return
-}
-
-// homeNews tells the human what happens to the pane that another one is shown over.
-func (p *Pane) homeNews(results []checks.Result) {
-	was := p.homeLive
-	p.homeLive = nil
-	for _, r := range results {
-		var old *checks.Entry
-		for _, e := range was {
-			if e.Label == r.Label && e.Cmd == r.Cmd {
-				old = e
-			}
-		}
-		e := checks.Settle(old, r)
-		if news := checks.AlertNews(old, e); news != "" {
-			p.notifyAs(p.home, r.Label+": "+news)
-		}
-		p.homeLive = append(p.homeLive, e)
-	}
 }

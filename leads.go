@@ -66,12 +66,11 @@ func join(lead string, rest []string) {
 		usage("join")
 	}
 	name, here := rest[0], mux.Here()
-	checkNames(lead, name)
-	notItself(lead, name)
+	checkPair(lead, name)
 	if here != nil && here.Pane == mux.AgentAt(store.Folder(lead, true)).ID() {
 		cli.Fail("this is the terminal of %s itself: join is for the agents it starts, each in its own terminal", lead)
 	}
-	if at := mux.AgentAt(filepath.Join(store.Root, name)); at != nil && (here == nil || at.Pane != here.Pane) {
+	if at := mux.AgentAt(store.Dir(name)); at != nil && (here == nil || at.Pane != here.Pane) {
 		if who := team.Look(name, nil).Who; who != nil && who.State != "gone" {
 			cli.Fail("'%s' is another agent's pane: join with another name", name)
 		}
@@ -99,15 +98,15 @@ func checkNames(names ...string) {
 	}
 }
 
-func notItself(lead, name string) {
+func checkPair(lead, name string) {
+	checkNames(lead, name)
 	if name == lead || team.Lead(store.Folder(lead, true)) == name {
 		cli.Fail("%s can't lead itself", lead)
 	}
 }
 
 func addMember(lead, name string, rest []string) {
-	checkNames(lead, name)
-	notItself(lead, name)
+	checkPair(lead, name)
 	at := flag(&rest, "--pane")
 	cwd := flag(&rest, "--cwd")
 	d := makeFolder(name, strings.Join(rest, " "))

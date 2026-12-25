@@ -9,15 +9,13 @@ import (
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
 var ID = regexp.MustCompile(`^[\w-]+$`)
 
 func Files(session string) (files []string) {
-	base := os.Getenv("CLAUDE_CONFIG_DIR")
-	if base == "" {
-		base = filepath.Join(store.Home(), ".claude")
-	}
+	base := str.Or(os.Getenv("CLAUDE_CONFIG_DIR"), filepath.Join(store.Home(), ".claude"))
 	projects := filepath.Join(base, "projects", "*")
 	files, _ = filepath.Glob(filepath.Join(projects, session+".jsonl"))
 	folders, _ := filepath.Glob(filepath.Join(projects, session, "subagents"))

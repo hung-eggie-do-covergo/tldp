@@ -31,8 +31,7 @@ type Pane struct {
 	busy      bool
 	again     chan bool
 	who       *mux.Who
-	heard     bool
-	blind     bool // checks can change without the agent hearing of it
+	facts     Facts
 	status    []string
 	step      *status.Step // the one the human is on
 	mode      string       // "", note, panel, theme, or what is said about the step
@@ -50,7 +49,7 @@ type Pane struct {
 	team      []team.Member
 	member    string // the delegated agent the human is on
 	lead      string // who leads this agent
-	look      chan bool
+	lookNow   chan bool
 
 	home     string // the pane's own name, while it shows another agent's
 	homeLive []*checks.Entry
@@ -60,7 +59,7 @@ type Pane struct {
 }
 
 func New(name string) *Pane {
-	p := &Pane{name: name, D: store.Folder(name, true), again: make(chan bool, 1), look: make(chan bool, 1), lastAlert: map[string]time.Time{}}
+	p := &Pane{name: name, D: store.Folder(name, true), again: make(chan bool, 1), lookNow: make(chan bool, 1), lastAlert: map[string]time.Time{}}
 	p.Page, p.lead = p, team.Lead(p.D)
 	p.configure()
 	return p
@@ -118,19 +117,20 @@ func (p *Pane) agentChanged(old, new *mux.Who) {
 	}
 }
 
-// Took works out the new entries from a round of results.
-func (p *Pane) Took(results []checks.Result) {
+func (p *Pane) Took(results []checks.Result) { p.live = p.settle(p.name, p.live, results) }
+
+// settle works out the new entries from a round of results, and tells the human what is news in the pane called name.
+func (p *Pane) settle(name string, live []*checks.Entry, results []checks.Result) (now []*checks.Entry) {
 	old, at := map[string]*checks.Entry{}, proc.Now()
-	for _, e := range p.live {
+	for _, e := range live {
 		old[e.Label] = e
 	}
-	p.live = nil
 	for _, r := range results {
 		was := old[r.Label]
 		e := checks.Settle(was, r)
 		if was != nil && was.Cmd == r.Cmd {
 			if news := checks.AlertNews(was, e); news != "" {
-				p.notify(r.Label + ": " + news)
+				p.notifyAs(name, r.Label+": "+news)
 			}
 			e.Since, e.Moved = was.Since, was.Moved
 			if was.Val != nil && *was.Val != e.Value() {
@@ -140,8 +140,9 @@ func (p *Pane) Took(results []checks.Result) {
 				}
 			}
 		}
-		p.live = append(p.live, e)
+		now = append(now, e)
 	}
+	return
 }
 
 func (p *Pane) poll() {
@@ -150,15 +151,15 @@ func (p *Pane) poll() {
 		p.busy = true
 		d, home := p.D, p.home
 		p.Mu.Unlock()
-		results, over := checks.RunAll(d), []checks.Result(nil)
+		results, over := checks.Results(d, false), []checks.Result(nil)
 		if home != "" {
-			over = checks.RunAll(folder(home))
+			over = checks.Results(store.Dir(home), false)
 		}
 		p.Mu.Lock()
 		if p.D == d { // else the human went to another agent meanwhile
 			p.Took(results)
 			if home != "" {
-				p.homeNews(over)
+				p.homeLive = p.settle(home, p.homeLive, over)
 			}
 		}
 		p.busy = false
@@ -183,16 +184,14 @@ func (p *Pane) watch() {
 			plan, of = &session.Schedule{}, d
 		}
 		mates = team.All(d, mates)
-		if at := mux.AgentAt(folder(home)); home != "" && at != nil && at.Mux != "" {
+		if at := mux.AgentAt(store.Dir(home)); home != "" && at != nil {
 			homeWho = at.Agent(homeWho)
 		}
 		if at := mux.AgentAt(d); at != nil {
-			if at.Mux != "" {
-				who = at.Agent(old)
-				who.New = who.State == "gone" && at.Session == "" && (old == nil || old.New)
-				if who.State == "blocked" {
-					asked = mux.ReadAsk(at)
-				}
+			who = at.Agent(old)
+			who.New = who.State == "gone" && at.Session == "" && (old == nil || old.New)
+			if who.State == "blocked" {
+				asked = mux.ReadAsk(at)
 			}
 			jobs = session.StillPlanned(plan.Read(at.Session, time.Now()), who, time.Now())
 		}
@@ -219,7 +218,7 @@ func (p *Pane) watch() {
 // rest waits for the next look, or until the human wants one now.
 func (p *Pane) rest() {
 	select {
-	case <-p.look:
+	case <-p.lookNow:
 	case <-time.After(Tick):
 	}
 }
@@ -246,20 +245,15 @@ func (p *Pane) Typed(keys []ui.Key) {
 }
 
 func (p *Pane) press(key string) {
-	if key == "esc" && len(p.seq) > 0 {
-		p.seq = nil
-		return
-	}
-	if key == "esc" && p.step != nil {
-		p.step = nil
-		return
-	}
-	if key == "esc" && p.member != "" {
-		p.member = ""
-		return
-	}
-	if key == "esc" && p.home != "" {
-		p.show(p.home)
+	if key == "esc" && (len(p.seq) > 0 || p.step != nil || p.member != "" || p.home != "") {
+		switch {
+		case len(p.seq) > 0:
+			p.seq = nil
+		case p.step != nil || p.member != "":
+			p.step, p.member = nil, ""
+		default:
+			p.show(p.home)
+		}
 		return
 	}
 	seq := append(append([]string{}, p.seq...), key)
@@ -330,32 +324,35 @@ func (p *Pane) nextKeys(n, height int) (lines []string) {
 	return
 }
 
+// keysFor gives the hints for these actions, each with what it does. One without a key is left out.
+func (p *Pane) keysFor(actions [][2]string) (hints []ui.Hint) {
+	for _, x := range actions {
+		if key := p.Config.KeyOf(x[0]); key != "" {
+			hints = append(hints, ui.Hint{key, x[1]})
+		}
+	}
+	return
+}
+
 // hints are the keys worth showing now, and the one at the right.
 func (p *Pane) hints() (keys, right []ui.Hint) {
 	if p.step != nil {
 		return p.stepHints(p.step), []ui.Hint{{"esc", "back"}}
 	}
 	if p.member != "" {
-		keys = []ui.Hint{{"enter", "see its steps"}}
-		for _, x := range [][2]string{{"go", "go to it"}, {"note", "note"}, {"review", "review"}} {
-			if key := p.Config.KeyOf(x[0]); key != "" {
-				keys = append(keys, ui.Hint{key, x[1]})
-			}
-		}
-		return keys, []ui.Hint{{"esc", "back"}}
+		return append([]ui.Hint{{"enter", "see its steps"}}, p.keysFor([][2]string{{"go", "go to it"}, {"note", "note"}, {"review", "review"}})...), []ui.Hint{{"esc", "back"}}
 	}
 	add := func(action, does string, useful bool) {
-		if key := p.Config.KeyOf(action); useful && key != "" && p.unavailable(action) == "" {
-			keys = append(keys, ui.Hint{key, does})
+		if useful && p.unavailable(action) == "" {
+			keys = append(keys, p.keysFor([][2]string{{action, does}})...)
 		}
 	}
-	size, seen := store.Unread(p.D)
 	add("step_approve", "answer", p.asked != nil)
 	add("note", "note", true)
 	add("review", "review", true)
 	add("go", "agent", true)
 	add("agents", "find agent", len(p.team) > 0 || p.lead != "")
-	add("poke", "poke", size > seen)
+	add("poke", "poke", p.facts.Unread)
 	if len(p.view.Steps) > 0 {
 		keys = append(keys, ui.Hint{"↑↓", "steps"})
 	}
@@ -386,14 +383,20 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	}
 	foot := p.footer(n, height)
 	lines := Frame{
-		Name: p.name, Dir: p.D, Status: numbered(status), Live: p.live, Team: p.team, Lead: p.lead, Over: p.home != "", Busy: p.busy, Jobs: p.jobs,
-		Who: p.who, Heard: p.heard, Blind: p.blind, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
+		Name: p.name, Facts: p.facts, Status: numbered(status), Live: p.live, Team: p.team, Lead: p.lead, Over: p.home != "", Busy: p.busy, Jobs: p.jobs,
+		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
 		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter,
 	}.draw()
-	if p.mode == "panel" || p.mode == "theme" || p.mode == "agents" {
+	if p.inMenu() {
 		p.coverWithMenu(lines, n, height-len(foot))
 	}
 	return lines
+}
+
+// look reads what the folder says besides the steps. Not for every frame: these are files.
+func (p *Pane) look() {
+	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.HasUnread(p.D), Heard: store.Listening(p.D)}
+	p.facts.Blind = !store.Watching(p.D) && slices.ContainsFunc(p.live, func(e *checks.Entry) bool { return e.Value() != "merged" })
 }
 
 func (p *Pane) reread() {
@@ -409,10 +412,7 @@ func (p *Pane) Lines(n, height, tick int) []string {
 		} else {
 			p.reread()
 		}
-		p.heard, p.blind = store.Listening(p.D), false
-		for _, e := range p.live {
-			p.blind = p.blind || e.Value() != "merged" && !store.Watching(p.D)
-		}
+		p.look()
 	}
 	if p.said != "" && time.Now().After(p.saidUntil) {
 		p.said = ""

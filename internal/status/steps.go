@@ -62,6 +62,8 @@ func (s *Step) Find(status []string) *Step {
 
 // --- what the agent is told
 
+const readAgain = "STATUS.md already shows this, so read it again before you edit it."
+
 // Answer is the message for the agent. what: tick, untick, after, before, comment or approve, or "after approved".
 func (s *Step) Answer(what, text string) string {
 	name := `"` + s.Text + `"`
@@ -75,7 +77,6 @@ func (s *Step) Answer(what, text string) string {
 			add(before + text)
 		}
 	}
-	const file = "STATUS.md already shows this, so read it again before you edit it."
 	switch what {
 	case "approve": // typed into the terminal, where a line break would send it half-done
 		said := "I approve " + name + ". Go ahead with that, and only that."
@@ -85,7 +86,7 @@ func (s *Step) Answer(what, text string) string {
 		return said + " If it has changed since you wrote it, or takes more than it says, ask me first. (Sent with the approve key in my tl;dp pane.)"
 	case "after approved", "before approved": // one line, for the same reason
 		return `I added "` + text + `" right ` + strings.Fields(what)[0] + " " + name + ", and I approve it: when its turn comes, go ahead with that, and only that, " +
-			"without asking me again. If it isn't clear what I mean, or takes more than it says, ask me first. " + file + " (Sent with the approve key in my tl;dp pane.)"
+			"without asking me again. If it isn't clear what I mean, or takes more than it says, ask me first. " + readAgain + " (Sent with the approve key in my tl;dp pane.)"
 	case "comment":
 		state := map[byte]string{'x': "ticked as done", '~': "in progress", ' ': "still open"}[s.Mark]
 		return "About " + name + str.Or(map[bool]string{true: ", " + state}[state != ""], "") + ": " + text
@@ -138,7 +139,7 @@ func (s *Step) Answer(what, text string) string {
 		}
 		add("If it isn't clear what I mean, ask before you start.")
 	}
-	add(file)
+	add(readAgain)
 	return strings.Join(lines, "\n")
 }
 
@@ -199,8 +200,8 @@ func Append(d, text string) error {
 }
 
 func Added(text string) string {
-	return `I added "` + text + `" to your steps. Do it when you get there. If it isn't clear what I mean, ask before you start.` +
-		"\nSTATUS.md already shows this, so read it again before you edit it."
+	return `I added "` + text + `" to your steps. Do it when you get there. If it isn't clear what I mean, ask before you start.
+` + readAgain
 }
 
 // NoSteps is what a new STATUS.md says.
@@ -224,6 +225,15 @@ func Unmarked(status []string) bool {
 const MarkIt = "(No step in STATUS.md is marked [~]: mark the one you start on, or add it.)\n"
 
 var Indented = func(l string) int { return len(l) - len(strings.TrimLeft(l, " \t")) }
+
+// under gives where a step ends, with what belongs to it: its wrapped text and sub-steps.
+func under(lines []string, i int) int {
+	end := i + 1
+	for end < len(lines) && strings.TrimSpace(lines[end]) != "" && Indented(lines[end]) > Indented(lines[i]) {
+		end++
+	}
+	return end
+}
 
 // Change makes the edit in STATUS.md. It works on the file as it is now, since the agent writes it too.
 func (s *Step) Change(d, what, text string) error {
@@ -255,19 +265,14 @@ func (s *Step) Change(d, what, text string) error {
 	case "approved": // ahead of its turn, so it isn't being worked on yet
 		lines[i] = strings.TrimRight(l, " \t\r") + " (approved)"
 	case "remove":
-		end := i + 1
-		for end < len(lines) && strings.TrimSpace(lines[end]) != "" && Indented(lines[end]) > Indented(l) {
-			end++
-		}
-		lines = append(lines[:i:i], lines[end:]...)
+		lines = append(lines[:i:i], lines[under(lines, i):]...)
 	case "after", "before":
 		head := l[:Indented(l)] + "- ["
 		if at != nil {
 			head = l[:at[2]]
 		}
-		if what == "after" { // past what belongs to the step: its wrapped text and sub-steps
-			for i++; i < len(lines) && strings.TrimSpace(lines[i]) != "" && Indented(lines[i]) > Indented(l); i++ {
-			}
+		if what == "after" {
+			i = under(lines, i)
 		}
 		lines = append(lines[:i:i], append([]string{head + " ] " + text}, lines[i:]...)...)
 	default:

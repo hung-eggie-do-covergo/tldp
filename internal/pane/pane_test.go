@@ -15,6 +15,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/screen"
 	"github.com/hung-eggie-do-covergo/tldp/internal/screen/screentest"
 	"github.com/hung-eggie-do-covergo/tldp/internal/session"
+	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store/storetest"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
@@ -125,7 +126,7 @@ func TestMenuSaysWhyAnActionIsOff(t *testing.T) {
 	test.Has(t, p.said, "No agent is linked")
 	p.who = &mux.Who{State: "idle", Name: "a"}
 	test.Equal(t, p.unavailable("poke"), "")
-	p.heard = true
+	p.facts.Heard = true
 	test.Has(t, p.unavailable("poke"), "listening")
 }
 
@@ -399,20 +400,23 @@ func TestScheduledIsOneTab(t *testing.T) {
 func TestStaleStepsAndMissedChecksShow(t *testing.T) {
 	p := testPane(t)
 	at := filepath.Join(p.D, "STATUS.md")
-	draw := func() string { return test.StripAll(p.draw(str.Lines(store.Read(at)), 60, 30, 0)) }
+	raw := func(wide int) string {
+		p.facts.Age = status.StepsAge(p.D)
+		return strings.Join(p.draw(str.Lines(store.Read(at)), wide, 30, 0), "\n")
+	}
+	draw := func() string { return test.Strip(raw(60)) }
 	store.Write(at, "# T\n[~] a\n")
 	test.HasNot(t, draw(), "updated")
 	old := time.Now().Add(-3 * time.Hour)
 	os.Chtimes(at, old, old)
 	test.Has(t, draw(), "0/1 · updated 3h ago")
-	raw := func() string { return strings.Join(p.draw(str.Lines(store.Read(at)), 60, 30, 0), "\n") }
-	test.HasNot(t, raw(), ui.Paint("updated 3h ago", "warn"))
+	test.HasNot(t, raw(60), ui.Paint("updated 3h ago", "warn"))
 	p.who = &mux.Who{State: "working", Name: "a"}
-	test.Has(t, raw(), ui.Paint("updated 3h ago", "warn"))
+	test.Has(t, raw(60), ui.Paint("updated 3h ago", "warn"))
 	store.Write(at, "# T\n[~] a\n[ ] b (you)\n")
 	recent := time.Now().Add(-12 * time.Minute)
 	os.Chtimes(at, recent, recent)
-	test.Has(t, test.StripAll(p.draw(str.Lines(store.Read(at)), 50, 30, 0)), "0/2 · 1 for you · 12m old") // no room for more
+	test.Has(t, test.Strip(raw(50)), "0/2 · 1 for you · 12m old") // no room for more
 	for minutes, shown := range map[float64]bool{0: false, 5: true, 20: false} {
 		p.Config.Set.OldAfter = minutes
 		test.Equal(t, strings.Contains(draw(), "updated 12m ago"), shown)
@@ -421,6 +425,6 @@ func TestStaleStepsAndMissedChecksShow(t *testing.T) {
 	store.Write(at, "# T\n[x] a\n")
 	os.Chtimes(at, old, old)
 	test.HasNot(t, draw(), "updated")
-	p.who, p.heard, p.blind = &mux.Who{State: "idle", Name: "a"}, true, true
+	p.who, p.facts.Heard, p.facts.Blind = &mux.Who{State: "idle", Name: "a"}, true, true
 	test.Has(t, draw(), "hears notes, not checks")
 }

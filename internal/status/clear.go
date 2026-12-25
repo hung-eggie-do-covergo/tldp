@@ -48,14 +48,15 @@ func withoutDone(doc string) (string, int) {
 	return strings.TrimRight(strings.Join(kept, "\n"), "\n") + "\n", n
 }
 
-// finished gives where a done step ends, with what is indented under it, and how many steps that is: 0 if any is open.
+// finished gives where a done step ends, and how many steps that is: 0 if any is open.
 func finished(lines []string, i int) (end, n int) {
-	for end = i; end < len(lines) && (end == i || strings.TrimSpace(lines[end]) != "" && Indented(lines[end]) > Indented(lines[i])); end++ {
-		m := StepRow.FindStringSubmatch(lines[end])
+	end = under(lines, i)
+	for j, l := range lines[i:end] {
+		m := StepRow.FindStringSubmatch(l)
 		switch {
 		case m != nil && m[1] == "x":
 			n++
-		case m != nil || end == i || strings.Contains(lines[end], "(you)"):
+		case m != nil || j == 0 || strings.Contains(l, "(you)"):
 			return end, 0
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -45,16 +46,11 @@ type Result struct {
 
 var merged sync.Map // PR -> title; merged is final, so GitHub is not asked again
 
-func RunAll(d string) []Result {
+// Results runs a pane's checks, or only those on agents: they are cheap, and can change and change back within a minute.
+func Results(d string, onlyTeam bool) []Result {
 	env := checkEnv(d)
-	return proc.Each(List(d), func(c Check) Result { return runCheck(c, env) })
-}
-
-// RunTeam runs only the checks on agents, which are cheap and can change and change back within a minute.
-func RunTeam(d string) []Result {
-	env := checkEnv(d)
-	team := slices.DeleteFunc(List(d), func(c Check) bool { return MemberOf(c.Cmd) == "" })
-	return proc.Each(team, func(c Check) Result { return runCheck(c, env) })
+	list := slices.DeleteFunc(List(d), func(c Check) bool { return onlyTeam && MemberOf(c.Cmd) == "" })
+	return proc.Each(list, func(c Check) Result { return runCheck(c, env) })
 }
 
 // checkEnv has the agent's PATH, saved by init: panes start with a login shell's, where gh may be missing.
@@ -91,7 +87,8 @@ func Start(d, label, cmd string) (*Entry, error) {
 	if err := Remember(d, map[string]*Entry{label: e}); err != nil { // first, or a running changed could miss it
 		return nil, err
 	}
-	return e, setCheck(d, label, cmd)
+	_, err := Change(d, label, &cmd)
+	return e, err
 }
 
 // Told gives the values the agent knows about.
@@ -124,24 +121,20 @@ func Settle(old *Entry, r Result) *Entry {
 	return &Entry{Label: r.Label, Cmd: r.Cmd, Val: &r.Val, Extra: r.Extra, Code: r.Code}
 }
 
-func hasAny(text string, words ...string) bool {
-	for _, w := range words {
-		if strings.Contains(text, w) {
-			return true
-		}
-	}
-	return false
-}
+var tones = []struct {
+	words *regexp.Regexp
+	tone  string
+}{{regexp.MustCompile(`(?i)fail|error|changes_requested|closed`), "bad"}, {regexp.MustCompile(`(?i)success|merged|approved|done`), "good"},
+	{regexp.MustCompile(`(?i)running|queued|progress|pending|required|open`), "warn"}}
 
 func Colour(val string, code int) string {
-	low := strings.ToLower(val)
-	switch {
-	case code != 0, hasAny(low, "fail", "error", "changes_requested", "closed"):
+	if code != 0 {
 		return "bad"
-	case hasAny(low, "success", "merged", "approved", "done"):
-		return "good"
-	case hasAny(low, "running", "queued", "progress", "pending", "required", "open"):
-		return "warn"
+	}
+	for _, t := range tones {
+		if t.words.MatchString(val) {
+			return t.tone
+		}
 	}
 	return "dim"
 }

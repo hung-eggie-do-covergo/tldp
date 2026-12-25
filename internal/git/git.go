@@ -20,6 +20,11 @@ func Run(cwd string, args ...string) string {
 	return strings.ToValidUTF8(string(out), "\uFFFD")
 }
 
+// fileNames runs a command that ends each name with a zero byte.
+func fileNames(cwd string, args ...string) []string {
+	return strings.FieldsFunc(Run(cwd, args...), func(ch rune) bool { return ch == 0 })
+}
+
 func gitLine(cwd string, args ...string) string { return strings.TrimSpace(Run(cwd, args...)) }
 
 func Top(cwd string) string { return gitLine(cwd, "rev-parse", "--show-toplevel") }
@@ -43,13 +48,7 @@ var AgentDiff = func(cwd string, args []string) string {
 	if len(args) > 0 {
 		return diff(args...)
 	}
-	added := []string{}
-	for _, f := range strings.Split(Run(cwd, "ls-files", "-o", "--exclude-standard", "-z"), "\x00") {
-		if f != "" {
-			added = append(added, f)
-		}
-	}
-	parts := proc.Each(added, func(f string) string { return diff("--no-index", "--", "/dev/null", f) })
+	parts := proc.Each(fileNames(cwd, "ls-files", "-o", "--exclude-standard", "-z"), func(f string) string { return diff("--no-index", "--", "/dev/null", f) })
 	return diff(Base(cwd)) + strings.Join(parts, "")
 }
 

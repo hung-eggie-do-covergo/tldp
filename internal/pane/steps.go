@@ -70,8 +70,10 @@ func (p *Pane) unlisted() string {
 var stepKeys = map[string]string{"step_tick": "tick", "step_approve": "approve", "step_after": "after", "step_before": "before", "step_comment": "comment", "step_remove": "remove"}
 
 func (p *Pane) typing() bool {
-	return p.mode != "" && p.mode != "panel" && p.mode != "theme" && p.mode != "ask" && p.mode != "agents"
+	return p.mode != "" && p.mode != "ask" && !p.inMenu()
 }
+
+func (p *Pane) inMenu() bool { return p.mode == "panel" || p.mode == "theme" || p.mode == "agents" }
 
 // chosen is the step the human is on, as it is now.
 func (p *Pane) chosen() *status.Step {
@@ -197,7 +199,7 @@ func (p *Pane) addApproved(what, text string) {
 // typeIn says something as the human, in the agent's own terminal.
 func (p *Pane) typeIn(text string) (said string, ok bool) {
 	at := mux.AgentAt(p.D)
-	if at == nil || at.Mux == "" || p.who == nil {
+	if at == nil || p.who == nil {
 		return "no agent linked: approve it in the agent's terminal", false
 	}
 	return mux.TypeIn(at, p.who.State, text)
@@ -219,7 +221,7 @@ func (p *Pane) approve(s *status.Step, text string) {
 }
 
 // stepHints are the keys for the chosen step.
-func (p *Pane) stepHints(s *status.Step) (hints []ui.Hint) {
+func (p *Pane) stepHints(s *status.Step) []ui.Hint {
 	tick := map[bool]string{true: "untick", false: "tick"}[s.Done()]
 	list := [][2]string{{"step_tick", tick}, {"step_after", "add after"}, {"step_before", "add before"}, {"step_comment", "comment"}, {"step_remove", "remove"}}
 	if s.Yours && !s.Done() {
@@ -230,12 +232,7 @@ func (p *Pane) stepHints(s *status.Step) (hints []ui.Hint) {
 	if s.Done() {
 		list = slices.Insert(list, 2, [2]string{"clear_done", "clear all done"})
 	}
-	for _, x := range list {
-		if key := p.Config.KeyOf(x[0]); key != "" {
-			hints = append(hints, ui.Hint{key, x[1]})
-		}
-	}
-	return
+	return p.keysFor(list)
 }
 
 // stepBox is the input line, which says what will happen and what is worth adding.

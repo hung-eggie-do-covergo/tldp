@@ -11,7 +11,6 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/session"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
-	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
@@ -115,7 +114,8 @@ type View struct {
 
 // Frame is everything one drawing of the pane depends on.
 type Frame struct {
-	Name, Dir     string
+	Name string
+	Facts
 	Status        []string
 	Live          []*checks.Entry
 	Busy          bool
@@ -123,7 +123,6 @@ type Frame struct {
 	Now           float64
 	Tick          int
 	Who           *mux.Who
-	Heard, Blind  bool // whether a note wakes the agent, and whether it misses changed checks
 	Footer        []string
 	View          *View
 	OldAfter      float64 // minutes after which the age of the steps is shown; 0 is never
@@ -134,8 +133,15 @@ type Frame struct {
 	Lead          string // who leads this agent
 	Over          bool   // shown in another agent's pane
 
-	known map[string]string // set by draw: who owns which repo
-	spin  string
+	spin string
+}
+
+// Facts are what the files of the pane say, apart from the steps.
+type Facts struct {
+	Known        map[string]string // who owns which repo
+	Age          float64           // of the steps, in seconds
+	Heard, Blind bool              // whether a note wakes the agent, and whether it misses changed checks
+	Unread       bool
 }
 
 // overview is the pane's content, ready for the tabs to choose from.
@@ -155,7 +161,7 @@ func (f Frame) draw() []string {
 	if f.View == nil {
 		f.View = &View{}
 	}
-	f.known, f.spin = checks.Owners(f.Dir), string([]rune(spinner)[f.Tick%str.Size(spinner)])
+	f.spin = string([]rune(spinner)[f.Tick%str.Size(spinner)])
 
 	doc, logs := status.CutLogs(f.Status)
 	head := f.head(doc)
@@ -168,7 +174,7 @@ func (f Frame) draw() []string {
 	o.live, o.broken = f.live()
 	o.planned, o.doing = f.planned(o.own), f.doing()
 	o.team = f.teamLines()
-	o.now = nowLines(slices.Concat(o.parts, []status.Section{{"", o.own}, {"", f.wants()}}), f.Live, f.Width, f.known, f.spin)
+	o.now = nowLines(slices.Concat(o.parts, []status.Section{{"", o.own}, {"", f.wants()}}), f.Live, f.Width, f.Known, f.spin)
 
 	tabs := f.tabs(o)
 	f.View.offer(tabs)
@@ -191,7 +197,7 @@ func (f Frame) draw() []string {
 
 // head is the title, the agent and the progress.
 func (f Frame) head(doc []string) []string {
-	head := []string{ui.Fit(status.Title(doc, f.Name), f.Width, f.known, "title")}
+	head := []string{ui.Fit(status.Title(doc, f.Name), f.Width, f.Known, "title")}
 	if f.Lead != "" && f.Height > 12 {
 		mark, does := "↑ led by "+f.Lead, "do:lead"
 		if f.Over {
@@ -223,15 +229,14 @@ func (f Frame) progress(done, all, mine int) string {
 		line += ui.Paint(str.Sep, "dim") + ui.Paint(fmt.Sprintf("%d for you", mine), "warn")
 		used += str.Size(str.Sep) + 9
 	}
-	age := status.StepsAge(f.Dir)
-	if f.OldAfter == 0 || age < f.OldAfter*60 {
+	if f.OldAfter == 0 || f.Age < f.OldAfter*60 {
 		return line
 	}
 	style := "dim"
 	if f.Who != nil && f.Who.State == "working" { // so they should have moved
 		style = "warn"
 	}
-	for _, text := range []string{"updated " + str.Ago(age) + " ago", str.Ago(age) + " old"} {
+	for _, text := range []string{"updated " + str.Ago(f.Age) + " ago", str.Ago(f.Age) + " old"} {
 		if used+str.Size(str.Sep+text) <= f.Width {
 			return line + ui.Paint(str.Sep, "dim") + ui.Paint(text, style)
 		}
@@ -246,9 +251,9 @@ func (f Frame) live() (body []string, broken bool) {
 	if len(f.Live) == 0 && (all > 0 || !f.Busy) {
 		return
 	}
-	title := heading("Live", 0, 0, f.Width, f.known)
+	title := heading("Live", 0, 0, f.Width, f.Known)
 	if f.Busy {
-		title = heading("Live", 0, 0, f.Width-2, f.known) + ui.Paint(" "+f.spin, "warn")
+		title = heading("Live", 0, 0, f.Width-2, f.Known) + ui.Paint(" "+f.spin, "warn")
 	}
 	body = []string{"", title}
 	pad, others, merged := 0, []*checks.Entry{}, []string{}
@@ -268,7 +273,7 @@ func (f Frame) live() (body []string, broken bool) {
 		body = append(body, "")
 	}
 	for _, e := range others {
-		body = append(body, checkLine(e, pad, f.Width, f.known, f.Now, f.spin))
+		body = append(body, checkLine(e, pad, f.Width, f.Known, f.Now, f.spin))
 	}
 	return
 }
@@ -280,9 +285,9 @@ func (f Frame) planned(own []string) []string {
 	if len(f.Jobs) == 0 {
 		return nil
 	}
-	lines := append([]string{"", heading("Scheduled", 0, 0, f.Width, f.known)}, jobLines(f.Jobs, f.gone(), f.Width, time.UnixMilli(int64(f.Now*1000)))...)
+	lines := append([]string{"", heading("Scheduled", 0, 0, f.Width, f.Known)}, jobLines(f.Jobs, f.gone(), f.Width, time.UnixMilli(int64(f.Now*1000)))...)
 	if len(own) > 0 {
-		lines = append(append(lines, ""), steps(own, f.Width, f.known, f.spin, true)...)
+		lines = append(append(lines, ""), steps(own, f.Width, f.Known, f.spin, true)...)
 	}
 	return lines
 }
@@ -299,7 +304,7 @@ func (f Frame) doing() []string {
 
 func (f Frame) foot() []string {
 	foot := []string{""}
-	if size, seen := store.Unread(f.Dir); size > seen {
+	if f.Unread {
 		foot = append(foot, ui.Paint("● unread note in the inbox", "warn"))
 	}
 	return append(foot, f.Footer...)
@@ -369,12 +374,12 @@ func (o overview) choose(tab string, done int) (above, doc []string, _ int) {
 
 // body puts the steps under what is above them. When that is too long, finished ones become a count.
 func (f Frame) body(above, status []string, done, room int) []string {
-	body := slices.Concat(above, []string{""}, steps(status, f.Width, f.known, f.spin, true))
+	body := slices.Concat(above, []string{""}, steps(status, f.Width, f.Known, f.spin, true))
 	if len(body) <= room || done == 0 || f.View.All {
 		return body
 	}
 	count := ui.Clickable("do:done", ui.Paint(ui.Icons["good"], "good")+" "+ui.Paint(fmt.Sprintf("%d done", done), "dim"))
-	return slices.Concat(above, []string{"", count}, steps(status, f.Width, f.known, f.spin, false))
+	return slices.Concat(above, []string{"", count}, steps(status, f.Width, f.Known, f.spin, false))
 }
 
 // offer updates the tabs there are. A chosen one that is gone falls back to All.

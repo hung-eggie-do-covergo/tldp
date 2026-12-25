@@ -21,11 +21,13 @@ var Root = func() string {
 	return filepath.Join(Home(), ".agent_scratchpad")
 }()
 
+func Dir(name string) string { return filepath.Join(Root, name) }
+
 func Folder(name string, must bool) string {
 	if strings.Contains(name, "/") || name == "" || name == "." || name == ".." {
 		cli.Fail("bad pane name '%s'", name)
 	}
-	d := filepath.Join(Root, name)
+	d := Dir(name)
 	if must && !Exists(filepath.Join(d, "STATUS.md")) {
 		cli.Fail("no pane '%s': run tldp init %s", name, name)
 	}
@@ -43,6 +45,11 @@ func Unread(d string) (size, seen int64) {
 		seen = 0
 	}
 	return
+}
+
+func HasUnread(d string) bool {
+	size, seen := Unread(d)
+	return size > seen
 }
 
 // Listening says whether a wait is running, and watching the same of a changed.
@@ -71,9 +78,4 @@ func AddNote(d, who, text string) error {
 	return err
 }
 
-func UserName(fallback string) string {
-	if who := os.Getenv("USER"); who != "" {
-		return who
-	}
-	return fallback
-}
+func UserName(fallback string) string { return str.Or(os.Getenv("USER"), fallback) }

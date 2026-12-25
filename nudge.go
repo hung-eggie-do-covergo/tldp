@@ -31,7 +31,7 @@ func (r *rest) reminder(d string) string {
 	}
 	r.looked = time.Now()
 	at := mux.AgentAt(d)
-	if at == nil || at.Mux == "" {
+	if at == nil {
 		return ""
 	}
 	if r.who = at.Agent(r.who); r.who.State != "idle" {

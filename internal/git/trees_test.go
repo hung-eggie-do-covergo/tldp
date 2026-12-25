@@ -81,7 +81,7 @@ func TestDeclaredWinsAndNoRecordFindsNothing(t *testing.T) {
 	test.Equal(t, found(x), "wt:shop:export:1")
 	os.Remove(filepath.Join(x.D, ".trees.json"))
 	for _, session := range []string{"", "../s-1", "other"} {
-		store.Save(filepath.Join(x.D, ".agent.json"), mux.Place{Pane: "1", Session: session})
+		store.Save(filepath.Join(x.D, ".agent.json"), mux.Place{Mux: "rex", Pane: "1", Session: session})
 		test.Equal(t, found(x), "")
 	}
 }

@@ -42,7 +42,7 @@ func Here() *Place {
 
 func LoadPlace(p string) *Place {
 	var at Place
-	if !store.Load(p, &at) || at == (Place{}) {
+	if !store.Load(p, &at) || at.Mux == "" {
 		return nil
 	}
 	return &at

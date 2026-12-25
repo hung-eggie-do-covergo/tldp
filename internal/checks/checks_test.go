@@ -103,6 +103,6 @@ func TestMergedIsNotAskedAgain(t *testing.T) {
 	d := t.TempDir()
 	store.Write(d+"/checks.tsv", "z#1\ttldp pr-state acme/z#1\n")
 	merged.Store("acme/z#1", "A title")
-	got := RunAll(d)[0]
+	got := Results(d, false)[0]
 	test.Equal(t, []string{got.Val, got.Extra}, []string{"merged", "A title"})
 }

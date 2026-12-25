@@ -16,8 +16,7 @@ var waiting = regexp.MustCompile(`(?i)running|queued|progress|pending`)
 
 // prCard is two lines: linked number and title, then the facts (wrapped between facts when the pane is narrow).
 func prCard(e *checks.Entry, ref string, n int, now float64, spin string) []string {
-	m := checks.PRRef.FindStringSubmatch(ref)
-	url := ui.PRURL(m[1], m[2], m[3])
+	url := prURL(ref)
 	recent := e.Since > 0 && now-e.Since < fresh
 	if e.Value() == "merged" && e.Code == 0 && !recent {
 		return []string{mergedLine(e, url, n, now)}
@@ -55,6 +54,11 @@ func prCard(e *checks.Entry, ref string, n int, now float64, spin string) []stri
 		facts.add(ui.Paint(cantRefresh, "dim"), str.Size(cantRefresh))
 	}
 	return append([]string{line}, facts.rows...)
+}
+
+func prURL(ref string) string {
+	m := checks.PRRef.FindStringSubmatch(ref)
+	return ui.PRURL(m[1], m[2], m[3])
 }
 
 const cantRefresh = "can't refresh"
