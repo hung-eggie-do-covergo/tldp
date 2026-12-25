@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"regexp"
 	"strings"
 )
@@ -13,6 +14,30 @@ func MemberOf(cmd string) string {
 		return m[1]
 	}
 	return ""
+}
+
+var stepCmd = regexp.MustCompile(`^tldp step-state (\w[\w.-]*) ([A-Za-z][\w-]*)$`)
+
+// IsStep says whether a check is on a step of another agent.
+func IsStep(cmd string) bool { return stepCmd.MatchString(cmd) }
+
+func StepCmd(name, id string) string { return "tldp step-state " + name + " " + id }
+
+// NoStep is said of a step that its agent hasn't written yet, or took out.
+const NoStep = "not in its list"
+
+// Settled says whether nothing more is expected of a check.
+func (e *Entry) Settled() bool { return e.Value() == "merged" || IsStep(e.Cmd) && e.Value() == "done" }
+
+// Enforce settles the steps that wait for one of these results.
+func Enforce(d string, results []Result) error {
+	values := map[string]string{}
+	for _, r := range results {
+		if r.Code == 0 {
+			values[r.Label] = r.Val
+		}
+	}
+	return status.Enforce(d, values)
 }
 
 func MemberCmd(name string) string { return "tldp team-state " + name }

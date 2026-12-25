@@ -18,12 +18,19 @@ import (
 var stepMark = regexp.MustCompile(ui.ZoneMark + `step:(\d+)\x1b`)
 
 // numbered marks each step with its line number, which clean text can't contain, so that drawing can say which is which.
-func numbered(doc []string) []string {
+// A step's id gives way to its proof, if it has one.
+func numbered(doc []string, proofs map[string]status.Proof) []string {
 	out := append([]string{}, doc...)
 	for i := range out {
-		if status.StepAt(doc, i) != nil {
-			out[i] += "\x00" + strconv.Itoa(i)
+		s := status.StepAt(doc, i)
+		if s == nil {
+			continue
 		}
+		out[i], _ = status.CutID(out[i])
+		if p, ok := proofs[s.ID]; ok {
+			out[i] = strings.TrimRight(out[i], " ") + str.Sep + p.Text(s.Done())
+		}
+		out[i] += "\x00" + strconv.Itoa(i)
 	}
 	return out
 }

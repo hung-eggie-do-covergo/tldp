@@ -42,6 +42,7 @@ func wait(d string) {
 	resting := &rest{}
 	for ; ; time.Sleep(pane.Tick) {
 		stillWanted(d, at)
+		cli.Check(status.Enforce(d, nil))
 		found, err := status.TakeNotes(d)
 		cli.Check(err)
 		if found {
@@ -95,7 +96,9 @@ func changed(d string) {
 		// Kept on disk, so a change between two runs is reported by the next one.
 		known, new, diff, merged := checks.Told(d), map[string]*checks.Entry{}, "", false
 		aboutTeam := false
-		for _, r := range checks.Results(d, onlyTeam) {
+		results := checks.Results(d, onlyTeam)
+		cli.Check(checks.Enforce(d, results))
+		for _, r := range results {
 			was := known[r.Label]
 			e := checks.Settle(was, r)
 			new[r.Label] = e
@@ -191,5 +194,16 @@ func note(name string, rest []string) {
 	if strings.TrimSpace(text) == "" {
 		usage("note")
 	}
-	cli.Check(store.AddNote(d, str.Or(os.Getenv("TLDP_FROM"), store.UserName("?")), text))
+	heard, err := store.Deliver(d, str.Or(os.Getenv("TLDP_FROM"), store.UserName("?")), text)
+	cli.Check(err)
+	if !heard {
+		undelivered(name)
+	}
+}
+
+const notDelivered = 3 // the exit code for a note that is saved, while nothing listens for it
+
+func undelivered(name string) {
+	fmt.Fprintf(os.Stderr, "saved, but not delivered: %s isn't listening. It reads the note at its next tldp wait or inbox; if it doesn't use tldp, tell it yourself\n", name)
+	os.Exit(notDelivered)
 }

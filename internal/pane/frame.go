@@ -139,10 +139,11 @@ type Frame struct {
 
 // Facts are what the files of the pane say, apart from the steps.
 type Facts struct {
-	Known        map[string]string // who owns which repo
-	Age          float64           // of the steps, in seconds
-	Heard, Blind bool              // whether a note wakes the agent, and whether it misses changed checks
-	Unread       bool
+	Known        map[string]string       // who owns which repo
+	Age          float64                 // of the steps, in seconds
+	Heard, Blind bool                    // whether a note wakes the agent, and whether it misses changed checks
+	Unread       int                     // notes
+	Proofs       map[string]status.Proof // by the step's id
 }
 
 // overview is the pane's content, ready for the tabs to choose from.
@@ -305,8 +306,12 @@ func (f Frame) doing() []string {
 
 func (f Frame) foot() []string {
 	foot := []string{""}
-	if f.Unread {
-		foot = append(foot, ui.Paint("● unread note in the inbox", "warn"))
+	if f.Unread > 0 {
+		text := "● " + str.Plural(f.Unread, "unread note")
+		if !f.Heard {
+			text += ": nothing is listening"
+		}
+		foot = append(foot, ui.Paint(str.Short(text, f.Width), "warn"))
 	}
 	if f.Newer != "" && f.Height > 12 {
 		text := "↑ tldp " + f.Newer + " is out: click here, or upgrade from the menu"

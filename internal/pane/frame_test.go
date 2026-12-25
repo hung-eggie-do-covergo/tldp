@@ -59,3 +59,11 @@ func TestFramesFitEverySize(t *testing.T) {
 func entry(label, cmd, val string) *checks.Entry {
 	return &checks.Entry{Label: label, Cmd: cmd, Val: &val}
 }
+
+func TestUnreadNotesSayWhetherAnyoneListens(t *testing.T) {
+	f := Frame{Name: "n", Status: []string{"# T"}, Width: 60, Height: 14, Facts: Facts{Unread: 2}}
+	test.Has(t, test.StripAll(f.draw()), "● 2 unread notes: nothing is listening")
+	f.Unread, f.Heard = 1, true
+	test.Has(t, test.StripAll(f.draw()), "● 1 unread note")
+	test.HasNot(t, test.StripAll(f.draw()), "listening")
+}

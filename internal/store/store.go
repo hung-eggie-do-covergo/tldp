@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -50,6 +51,18 @@ func Unread(d string) (size, seen int64) {
 func HasUnread(d string) bool {
 	size, seen := Unread(d)
 	return size > seen
+}
+
+var noteStart = regexp.MustCompile(`(?m)^- \d\d-\d\d \d\d:\d\d \[`)
+
+// UnreadNotes counts them.
+func UnreadNotes(d string) int {
+	size, seen := Unread(d)
+	if size <= seen {
+		return 0
+	}
+	text := Read(filepath.Join(d, "INBOX.md"))
+	return max(1, len(noteStart.FindAllString(text[min(int(seen), len(text)):], -1)))
 }
 
 // Listening says whether a wait is running, and watching the same of a changed.

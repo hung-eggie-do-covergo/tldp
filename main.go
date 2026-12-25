@@ -31,7 +31,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp check NAME LABEL CMD     add or replace a live check (CMD is one shell string)
   tldp pr NAME OWNER/REPO#NUM   watch a GitHub PR as one card (a PR URL works too; needs gh)
   tldp uncheck NAME LABEL       drop a check or a PR (its label is REPO#NUM)
-  tldp note NAME TEXT           leave a note in NAME's inbox (human or another agent)
+  tldp note NAME TEXT           leave a note in NAME's inbox (human or another agent); exit code 3: saved, but nothing listens
   tldp wait NAME                block until the inbox gets a note, print the new ones
   tldp inbox [NAME]             print the new notes without waiting, for hooks; by default those for this terminal
   tldp changed NAME             block until a check changes, also since the last run; print what changed
@@ -43,6 +43,11 @@ Set TLDP_HOME to keep the folders somewhere else.
                                 the same as join, but run by LEAD for an agent in terminal ID. drop NAME lets go of it
   tldp step NAME add TEXT [--after STEP]
                                 add a step to an agent's list and tell it; remove STEP takes one out
+  tldp prove NAME ID CMD        the step that ends in ^ID is done when CMD passes, and not before (CMD is one shell string)
+  tldp prove NAME ID --check LABEL VALUE
+                                the same for a check: the step ticks itself when it says VALUE, such as merged
+  tldp done NAME ID             run that step's proof here, and tick the step if it passes
+  tldp after NAME OTHER ID      wake NAME, through changed, when the agent OTHER is done with its step ^ID
   tldp ls                       list every pane on this computer: its agent, whether it is open, unread notes
   tldp path NAME                print the folder
   tldp render NAME              the pane itself (open runs it); works in any terminal
@@ -67,14 +72,15 @@ func usage(cmd string) {
 
 // alone are the commands that need no pane's name.
 var alone = map[string]func(rest []string){
-	"-V":        func([]string) { fmt.Println("tldp", version) },
-	"--version": func([]string) { fmt.Println("tldp", version) },
-	"skill":     func([]string) { fmt.Print(skill) },
-	"upgrade":   upgrade,
-	"inbox":     inbox,
-	"ls":        func([]string) { list() },
-	"config":    func([]string) { showConfig() },
-	"pr-state":  showPR,
+	"-V":         func([]string) { fmt.Println("tldp", version) },
+	"--version":  func([]string) { fmt.Println("tldp", version) },
+	"skill":      func([]string) { fmt.Print(skill) },
+	"upgrade":    upgrade,
+	"inbox":      inbox,
+	"ls":         func([]string) { list() },
+	"config":     func([]string) { showConfig() },
+	"pr-state":   showPR,
+	"step-state": stepState,
 	"team-state": func(rest []string) {
 		if len(rest) != 1 {
 			usage("team")
@@ -103,6 +109,9 @@ var onPane = map[string]func(name string, rest []string){
 	"join":        join,
 	"orchestrate": orchestrate,
 	"step":        step,
+	"prove":       prove,
+	"done":        done,
+	"after":       after,
 	"render":      func(name string, _ []string) { render(name) },
 }
 

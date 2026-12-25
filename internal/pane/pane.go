@@ -160,6 +160,7 @@ func (p *Pane) poll() {
 		if home != "" {
 			over = checks.Results(store.Dir(home), false)
 		}
+		checks.Enforce(d, results)
 		p.Mu.Lock()
 		if p.D == d { // else the human went to another agent meanwhile
 			p.Took(results)
@@ -196,6 +197,7 @@ func (p *Pane) watch() {
 		if d != of {
 			plan, of = &session.Schedule{}, d
 		}
+		status.Enforce(d, nil)
 		mates = team.All(d, mates)
 		if at := mux.AgentAt(store.Dir(home)); home != "" && at != nil {
 			homeWho = at.Agent(homeWho)
@@ -369,7 +371,7 @@ func (p *Pane) hints() (keys, right []ui.Hint) {
 	add("review", "review", true)
 	add("go", "agent", true)
 	add("agents", "find agent", len(p.team) > 0 || p.lead != "")
-	add("poke", "poke", p.facts.Unread)
+	add("poke", "poke", p.facts.Unread > 0)
 	if len(p.view.Steps) > 0 {
 		keys = append(keys, ui.Hint{"↑↓", "steps"})
 	}
@@ -400,7 +402,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	}
 	foot := p.footer(n, height)
 	lines := Frame{
-		Name: p.name, Facts: p.facts, Status: numbered(status), Live: p.live, Team: p.team, Lead: p.lead, Over: p.home != "", Busy: p.busy, Jobs: p.jobs,
+		Name: p.name, Facts: p.facts, Status: numbered(status, p.facts.Proofs), Live: p.live, Team: p.team, Lead: p.lead, Over: p.home != "", Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
 		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer,
 	}.draw()
@@ -412,8 +414,8 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 
 // look reads what the folder says besides the steps. Not for every frame: these are files.
 func (p *Pane) look() {
-	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.HasUnread(p.D), Heard: store.Listening(p.D)}
-	p.facts.Blind = !store.Watching(p.D) && slices.ContainsFunc(p.live, func(e *checks.Entry) bool { return e.Value() != "merged" })
+	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Heard: store.Listening(p.D)}
+	p.facts.Blind = !store.Watching(p.D) && slices.ContainsFunc(p.live, func(e *checks.Entry) bool { return !e.Settled() })
 }
 
 func (p *Pane) reread() {

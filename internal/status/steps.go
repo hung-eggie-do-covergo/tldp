@@ -14,8 +14,9 @@ import (
 type Step struct {
 	Line    string // as it stands in the file, without control characters
 	At      int
-	Mark    byte // x, ~, a space, or 0 without a checkbox
-	Text    string
+	Mark    byte   // x, ~, a space, or 0 without a checkbox
+	Text    string // without its id
+	ID      string // what follows ^, or ""
 	Section string
 	Yours   bool
 }
@@ -37,6 +38,7 @@ func StepAt(status []string, i int) *Step {
 	default:
 		return nil
 	}
+	s.Text, s.ID = CutID(s.Text)
 	s.Text = strings.TrimSpace(youMark.ReplaceAllString(s.Text, ""))
 	for j := i; j >= 0 && s.Section == ""; j-- {
 		if name, ok := strings.CutPrefix(status[j], "## "); ok {
@@ -235,8 +237,21 @@ func under(lines []string, i int) int {
 	return end
 }
 
-// Change makes the edit in STATUS.md. It works on the file as it is now, since the agent writes it too.
+// Change makes the human's edit in STATUS.md. Their tick or untick outweighs a proof.
 func (s *Step) Change(d, what, text string) error {
+	if what != "tick" && what != "untick" {
+		return s.change(d, what, text)
+	}
+	return store.Locked(d, func() error {
+		if err := s.change(d, what, text); err != nil {
+			return err
+		}
+		return s.byHuman(d, what == "tick")
+	})
+}
+
+// change works on the file as it is now, since the agent writes it too. passed and failed are a tick and untick by proof.
+func (s *Step) change(d, what, text string) error {
 	f := filepath.Join(d, "STATUS.md")
 	lines := strings.Split(store.Read(f), "\n")
 	plain := make([]string, len(lines))
@@ -250,8 +265,8 @@ func (s *Step) Change(d, what, text string) error {
 	i, l := now.At, lines[now.At]
 	at := StepRow.FindStringSubmatchIndex(l)
 	switch what {
-	case "tick", "untick":
-		mark := map[string]string{"tick": "x", "untick": " "}[what]
+	case "tick", "untick", "passed", "failed":
+		mark := map[string]string{"tick": "x", "untick": " ", "passed": "x", "failed": " "}[what]
 		if at != nil {
 			lines[i] = l[:at[2]] + mark + l[at[3]:]
 		} else {

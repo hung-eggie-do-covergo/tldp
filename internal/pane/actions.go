@@ -194,7 +194,8 @@ func (p *Pane) send(text string) {
 		p.say("the note was not saved: "+err.Error(), 15)
 		return
 	}
-	p.facts.Heard, p.facts.Unread = heard, true
+	p.facts.Heard = heard
+	p.facts.Unread++
 	said := "saved, but the agent isn't listening"
 	if p.facts.Heard {
 		said = "sent, the agent is waking up"

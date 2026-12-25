@@ -39,6 +39,9 @@ func IsNews(old, new *Entry) bool {
 	if MemberOf(new.Cmd) != "" {
 		return memberNews(a, b)
 	}
+	if IsStep(new.Cmd) {
+		return b == "done" || a == "done" || b == NoStep
+	}
 	if !IsPR(new.Cmd) {
 		return !underway.MatchString(a) || !underway.MatchString(b) || underway.ReplaceAllString(a, "") != underway.ReplaceAllString(b, "")
 	}

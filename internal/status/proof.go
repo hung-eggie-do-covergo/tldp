@@ -1,0 +1,179 @@
+package status
+
+import (
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/str"
+)
+
+// Proof is what has to be true before a step counts as done: a command that passes, or a check that says a value.
+type Proof struct {
+	Cmd     string  `json:"cmd,omitempty"`
+	Dir     string  `json:"dir,omitempty"` // where the command runs
+	Check   string  `json:"check,omitempty"`
+	Value   string  `json:"value,omitempty"`
+	Passed  float64 `json:"passed,omitempty"` // when; 0 is not yet
+	ByHuman bool    `json:"by_human,omitempty"`
+	Held    bool    `json:"held,omitempty"`    // the human unticked it, so the check may not tick it again
+	Changed bool    `json:"changed,omitempty"` // it was another proof before
+}
+
+// stepID is at the end of a step, as in "- [ ] tests pass ^tests". Only a mark such as (you) can follow it.
+var stepID = regexp.MustCompile(`\s\^([A-Za-z][\w-]*)((?:\s*\((?:you|approved)\))*)\s*$`)
+
+// CutID takes the id off a line.
+func CutID(line string) (rest, id string) {
+	m := stepID.FindStringSubmatchIndex(line)
+	if m == nil {
+		return line, ""
+	}
+	return line[:m[0]] + line[m[4]:m[5]], line[m[2]:m[3]]
+}
+
+// ByID gives the step with this id. nil: there is none, or more than one.
+func ByID(status []string, id string) (found *Step) {
+	for i := range status {
+		if s := StepAt(status, i); s != nil && s.ID == id {
+			if found != nil {
+				return nil
+			}
+			found = s
+		}
+	}
+	return
+}
+
+func proofFile(d string) string { return filepath.Join(d, ".proofs.json") }
+
+func Proofs(d string) map[string]Proof {
+	all := map[string]Proof{}
+	store.Load(proofFile(d), &all)
+	return all
+}
+
+// Prove sets what a step needs. A pass of an earlier proof doesn't count for a new one.
+func Prove(d, id string, p Proof) error {
+	return store.Locked(d, func() error {
+		all := Proofs(d)
+		was, had := all[id]
+		p.Changed = had && (was.Changed || was.Cmd != p.Cmd || was.Check != p.Check || was.Value != p.Value)
+		all[id] = p
+		return store.Save(proofFile(d), all)
+	})
+}
+
+// Proven records the result of a step's command, and ticks or unticks the step. false: the proof changed meanwhile.
+func Proven(d, id string, ran Proof, passed bool) (ok bool, err error) {
+	err = store.Locked(d, func() error {
+		all := Proofs(d)
+		now, has := all[id]
+		s := ByID(Read(d), id)
+		if ok = s != nil && now.Cmd == ran.Cmd && now.Dir == ran.Dir; !ok {
+			return nil
+		}
+		if !has {
+			return s.change(d, "passed", "")
+		}
+		what := "failed"
+		if now.Passed, now.ByHuman = 0, false; passed {
+			what, now.Passed = "passed", proc.Now()
+		}
+		all[id] = now
+		if err := store.Save(proofFile(d), all); err != nil {
+			return err
+		}
+		if !passed && !s.Done() { // still open, and maybe marked as being worked on
+			return nil
+		}
+		return s.change(d, what, "")
+	})
+	return
+}
+
+// byHuman keeps the human's word on a step: it counts without the proof.
+func (s *Step) byHuman(d string, ticked bool) error {
+	all := Proofs(d)
+	p, ok := all[s.ID]
+	if !ok {
+		return nil
+	}
+	if p.Passed, p.ByHuman, p.Held = 0, ticked, !ticked; ticked {
+		p.Passed = proc.Now()
+	}
+	all[s.ID] = p
+	return store.Save(proofFile(d), all)
+}
+
+// Enforce unticks steps that nothing proved, and ticks those whose check says so. values: what the checks say, if known.
+func Enforce(d string, values map[string]string) error {
+	if !store.Exists(proofFile(d)) {
+		return nil
+	}
+	return store.Locked(d, func() error {
+		all, moved := Proofs(d), false
+		for id, p := range all {
+			s := ByID(Read(d), id)
+			if s == nil {
+				continue
+			}
+			says := p.Check != "" && !p.Held && slices.Contains(strings.Split(values[p.Check], str.Sep), p.Value)
+			switch {
+			case says && (!s.Done() || p.Passed == 0):
+				if p.Passed, moved = proc.Now(), true; !s.Done() {
+					if err := s.change(d, "passed", ""); err != nil {
+						return err
+					}
+				}
+			case s.Done() && p.Passed == 0:
+				if err := s.change(d, "failed", ""); err != nil {
+					return err
+				}
+				if err := store.AddNote(d, "tldp", s.unproven(filepath.Base(d), p)); err != nil {
+					return err
+				}
+			case !s.Done() && p.Passed > 0: // reopened, so it has to be proved again
+				p.Passed, p.ByHuman, moved = 0, false, true
+			}
+			all[id] = p
+		}
+		if !moved {
+			return nil
+		}
+		return store.Save(proofFile(d), all)
+	})
+}
+
+func (s *Step) unproven(name string, p Proof) string {
+	how := "Run `tldp done " + name + " " + s.ID + "`: it runs the proof, and ticks the step if that passes."
+	if p.Check != "" {
+		how = `It ticks itself when "` + p.Check + `" says "` + p.Value + `".`
+	}
+	return `I unticked "` + s.Text + `", because nothing has proved it. ` + how
+}
+
+// Text says in a few words what a step needs, or what settled it.
+func (p Proof) Text(done bool) string {
+	switch {
+	case done && p.Passed == 0:
+		return "not proved"
+	case done && p.ByHuman:
+		return "your word"
+	case done:
+		return "proved " + str.Ago(proc.Now()-p.Passed) + " ago"
+	case p.Held:
+		return "you unticked it"
+	}
+	text := "proof: " + str.Short(p.Cmd, 60)
+	if p.Check != "" {
+		text = "when " + p.Check + " is " + p.Value
+	}
+	if p.Changed {
+		text = "changed " + text
+	}
+	return text
+}

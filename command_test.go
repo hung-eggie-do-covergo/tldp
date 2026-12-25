@@ -263,7 +263,7 @@ func TestLs(t *testing.T) {
 	rows := str.Lines(x.run("ls"))
 	test.Equal(t, len(rows), 2)
 	test.Equal(t, strings.Fields(rows[0]), []string{"NAME", "AGENT", "PANE", "INBOX", "TITLE"})
-	test.Equal(t, strings.Fields(rows[1]), []string{"p", "not", "linked", "unread", "notes", "Title"})
+	test.Equal(t, strings.Fields(rows[1]), []string{"p", "not", "linked", "1", "unread", "Title"})
 }
 
 func TestManyWritersAndTwoReadersLoseAndRepeatNothing(t *testing.T) {

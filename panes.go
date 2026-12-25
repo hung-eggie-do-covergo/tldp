@@ -143,8 +143,8 @@ func listed(d string) []string {
 	if mux.ViewAt(d).IsOpen() {
 		open = "open"
 	}
-	if store.HasUnread(d) {
-		notes = "unread notes"
+	if n := store.UnreadNotes(d); n > 0 {
+		notes = fmt.Sprint(n, " unread")
 	}
 	name := filepath.Base(d)
 	if team.Lead(d) != "" {

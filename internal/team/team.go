@@ -99,9 +99,14 @@ type Member struct {
 
 // Look says how an agent is doing. last is who was seen there before, if anyone was.
 func Look(name string, last *mux.Who) Member {
-	d := store.Dir(name)
+	d, m := store.Dir(name), Member{Name: name}
+	// Before its steps: it ticks the last one and then stops, so the other order could show it stopped with one open.
+	if at := mux.AgentAt(d); at != nil {
+		m.Who = at.Agent(last)
+	}
+	status.Enforce(d, nil) // or a step nobody proved could count as done
 	doc, _ := status.CutLogs(status.Read(d))
-	m := Member{Name: name, Title: status.Title(doc, name)}
+	m.Title = status.Title(doc, name)
 	m.Done, m.All = status.Marks(doc)
 	for i := range doc {
 		s := status.StepAt(doc, i)
@@ -116,9 +121,6 @@ func Look(name string, last *mux.Who) Member {
 	}
 	m.Unread = store.HasUnread(d)
 	m.Expects = store.Watching(d) || m.Doing != "" && store.Listening(d)
-	if at := mux.AgentAt(d); at != nil {
-		m.Who = at.Agent(last)
-	}
 	return m
 }
 

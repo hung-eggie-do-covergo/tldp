@@ -47,9 +47,9 @@ type Result struct {
 var merged sync.Map // PR -> title; merged is final, so GitHub is not asked again
 
 // Results runs a pane's checks, or only those on agents: they are cheap, and can change and change back within a minute.
-func Results(d string, onlyTeam bool) []Result {
+func Results(d string, onlyAgents bool) []Result {
 	env := checkEnv(d)
-	list := slices.DeleteFunc(List(d), func(c Check) bool { return onlyTeam && MemberOf(c.Cmd) == "" })
+	list := slices.DeleteFunc(List(d), func(c Check) bool { return onlyAgents && MemberOf(c.Cmd) == "" && !IsStep(c.Cmd) })
 	return proc.Each(list, func(c Check) Result { return runCheck(c, env) })
 }
 

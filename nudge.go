@@ -66,7 +66,7 @@ func (r *rest) reminder(d string) string {
 func unheard(d string) (labels []string) {
 	known := checks.Told(d)
 	for _, c := range checks.List(d) {
-		if e := known[c.Label]; e == nil || e.Value() != "merged" {
+		if e := known[c.Label]; e == nil || !e.Settled() {
 			labels = append(labels, c.Label)
 		}
 	}
