@@ -124,8 +124,8 @@ func Settle(old *Entry, r Result) *Entry {
 var tones = []struct {
 	words *regexp.Regexp
 	tone  string
-}{{regexp.MustCompile(`(?i)fail|error|changes_requested|closed`), "bad"}, {regexp.MustCompile(`(?i)success|merged|approved|done`), "good"},
-	{regexp.MustCompile(`(?i)running|queued|progress|pending|required|open`), "warn"}}
+}{{regexp.MustCompile(`(?i)fail|error|changes_requested|closed|^down\b`), "bad"}, {regexp.MustCompile(`(?i)success|merged|approved|done|passed|^deployed|^up$`), "good"},
+	{regexp.MustCompile(`(?i)running|queued|progress|pending|required|open|^deploying`), "warn"}}
 
 func Colour(val string, code int) string {
 	if code != 0 {

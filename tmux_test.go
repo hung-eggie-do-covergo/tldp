@@ -66,6 +66,16 @@ type tmuxTest struct {
 	sock, agent string
 }
 
+// ended waits for programs to exit: still running, they would write into the folder being removed.
+func ended(pids []string) {
+	for _, p := range pids {
+		pid, _ := strconv.Atoi(p)
+		for end := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil && time.Now().Before(end); {
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+}
+
 func newTmux(t *testing.T) *tmuxTest {
 	if _, err := exec.LookPath("tmux"); err != nil {
 		t.Skip("no tmux")
@@ -76,12 +86,7 @@ func newTmux(t *testing.T) *tmuxTest {
 	t.Cleanup(func() {
 		pids := strings.Fields(x.tmux("list-panes", "-a", "-F", "#{pane_pid}"))
 		x.tmux("kill-server")
-		for _, p := range pids { // still running, they would write into the folder being removed
-			pid, _ := strconv.Atoi(p)
-			for end := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil && time.Now().Before(end); {
-				time.Sleep(10 * time.Millisecond)
-			}
-		}
+		ended(pids)
 		os.RemoveAll(dir)
 	})
 	x.tmux("-f", "/dev/null", "new-session", "-d", "-x", "160", "-y", "30", "cat")
@@ -133,8 +138,10 @@ func TestTmuxNoteWakesAndClose(t *testing.T) {
 	x.shows(view, "héllo 漢字")
 	x.tmux("send-keys", "-t", view, "Enter")
 	test.Has(t, x.end(waiting), "héllo 漢字")
+	pid := x.tmux("display-message", "-p", "-t", view, "#{pane_pid}")
 	x.run("close", "p")
 	test.Equal(t, x.tmux("list-panes", "-a", "-F", "#{pane_id}"), x.agent)
+	ended(strings.Fields(pid))
 }
 
 func TestTmuxTabPokeAndAgentGone(t *testing.T) {

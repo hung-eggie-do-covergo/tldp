@@ -14,6 +14,15 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
+const everyone = "." // the name of the view of all agents, whose folder is the one that holds them all
+
+func shownName(name string) string {
+	if name == everyone {
+		return "all agents"
+	}
+	return name
+}
+
 const members = 1 << 20 // from here on, what can be chosen is an agent and not a line of STATUS.md
 
 // teamLines draws a row for each agent this one leads.
@@ -37,6 +46,9 @@ func (f Frame) teamLines() (body []string) {
 			icon, tone, style, text = f.spin, "warn", "text", str.Or(m.Doing, str.Or(m.Who.Msg, "working"))
 		case "asks", "waits":
 			icon, tone, style, text = "●", "warn", "warn", strings.Replace(strings.Replace(text, "asks the user something", "asks you something", 1), "waits for the user", "needs you", 1)
+			if m.Who.Guess {
+				text = "seems to ask you something"
+			}
 		case "finished":
 			icon, tone, text = "✓", "good", "finished"
 		case "waiting":
@@ -50,6 +62,11 @@ func (f Frame) teamLines() (body []string) {
 		}
 		if len(m.Yours) > 0 && icon == f.spin { // it goes on with something else meanwhile
 			text, style = "needs you: "+m.Yours[0], "warn"
+		} else if len(m.Yours) > 0 && icon == "✓" { // its own steps are done, yours aren't
+			icon, tone, text, style = "●", "warn", "needs you: "+m.Yours[0], "warn"
+		}
+		if len(m.Broken) > 0 && style != "warn" {
+			text, style = "broken: "+strings.Join(m.Broken, ", "), "bad"
 		}
 		if m.Unread {
 			text = "unread note" + str.Sep + text
@@ -88,7 +105,7 @@ func (p *Pane) memberAt() int {
 
 // show puts another agent's pane here, as if it were its own. esc goes back.
 func (p *Pane) show(name string) {
-	if name == p.name || !store.Exists(filepath.Join(store.Dir(name), "STATUS.md")) {
+	if name == p.name || name != everyone && !store.Exists(filepath.Join(store.Dir(name), "STATUS.md")) {
 		return
 	}
 	if p.home == "" {

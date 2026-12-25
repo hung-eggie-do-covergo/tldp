@@ -16,6 +16,7 @@ import (
 // Who is the agent in a terminal. State is working, idle, blocked, running (can't tell which) or gone.
 type Who struct {
 	State, Name, Msg string
+	Guess            bool    // blocked is read off its screen, not reported
 	New              bool    // gone, but never seen either: nobody started it yet
 	screen           *string // tmux: what was on it last time
 }
@@ -56,7 +57,7 @@ func (p *Place) tmuxAgent(last *Who) *Who {
 		}
 	}
 	if who.State != "working" && ParseAsk(screen) != nil {
-		who.State = "blocked"
+		who.State, who.Guess = "blocked", true
 	}
 	host, _ := os.Hostname()
 	if title == "" || title == host || title == strings.Split(host, ".")[0] { // an unset title is the host name

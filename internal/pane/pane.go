@@ -63,8 +63,13 @@ type Pane struct {
 	unclear  func() bool // puts back the finished steps that were cleared last
 }
 
-func New(name string) *Pane {
-	p := &Pane{name: name, D: store.Folder(name, true), again: make(chan bool, 1), lookNow: make(chan bool, 1), lastAlert: map[string]time.Time{}}
+func New(name string) *Pane { return newPane(name, store.Folder(name, true)) }
+
+// NewAll shows every agent instead of one.
+func NewAll() *Pane { return newPane(everyone, store.Root) }
+
+func newPane(name, d string) *Pane {
+	p := &Pane{name: name, D: d, again: make(chan bool, 1), lookNow: make(chan bool, 1), lastAlert: map[string]time.Time{}}
 	p.Page, p.lead, p.program = p, team.Lead(p.D), thisProgram()
 	p.configure()
 	return p
@@ -122,6 +127,12 @@ func (p *Pane) agentChanged(old, new *mux.Who) {
 	}
 }
 
+// LookOnce does the work of a first round, for a pane that is printed instead of shown.
+func (p *Pane) LookOnce() {
+	p.Took(checks.Results(p.D, false))
+	p.team = team.All(p.D, nil)
+}
+
 func (p *Pane) Took(results []checks.Result) { p.live = p.settle(p.name, p.live, results) }
 
 // settle works out the new entries from a round of results, and tells the human what is news in the pane called name.
@@ -159,6 +170,7 @@ func (p *Pane) poll() {
 		results, over := checks.Results(d, false), []checks.Result(nil)
 		if home != "" {
 			over = checks.Results(store.Dir(home), false)
+			checks.Enforce(store.Dir(home), over)
 		}
 		checks.Enforce(d, results)
 		p.Mu.Lock()
@@ -166,6 +178,9 @@ func (p *Pane) poll() {
 			p.Took(results)
 			if home != "" {
 				p.homeLive = p.settle(home, p.homeLive, over)
+			}
+			if d != store.Root {
+				checks.Publish(d, p.live)
 			}
 		}
 		p.busy = false
@@ -382,7 +397,7 @@ func (p *Pane) hints() (keys, right []ui.Hint) {
 		keys = append(keys, ui.Hint{"↑↓", "scroll"})
 	}
 	if p.home != "" {
-		right = []ui.Hint{{"esc", "back to " + p.home}}
+		right = []ui.Hint{{"esc", "back to " + shownName(p.home)}}
 	} else if key := p.Config.KeyOf("panel"); key != "" {
 		right = []ui.Hint{{key, "menu"}}
 	}
@@ -401,8 +416,12 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		p.say("the agent just changed that step, look again", 6)
 	}
 	foot := p.footer(n, height)
+	lead := p.lead
+	if p.home != "" {
+		lead = shownName(p.home)
+	}
 	lines := Frame{
-		Name: p.name, Facts: p.facts, Status: numbered(status, p.facts.Proofs), Live: p.live, Team: p.team, Lead: p.lead, Over: p.home != "", Busy: p.busy, Jobs: p.jobs,
+		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts.Proofs), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
 		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer,
 	}.draw()
@@ -414,6 +433,10 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 
 // look reads what the folder says besides the steps. Not for every frame: these are files.
 func (p *Pane) look() {
+	if p.D == store.Root {
+		p.facts = Facts{Known: map[string]string{}}
+		return
+	}
 	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Heard: store.Listening(p.D)}
 	p.facts.Blind = !store.Watching(p.D) && slices.ContainsFunc(p.live, func(e *checks.Entry) bool { return !e.Settled() })
 }

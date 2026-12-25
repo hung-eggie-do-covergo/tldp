@@ -1,14 +1,10 @@
 package checks
 
 import (
-	"context"
-	"encoding/json"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
@@ -22,9 +18,7 @@ var (
 const prQuery = `query($owner:String!,$repo:String!,$num:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$num){
 title state isDraft reviewDecision mergeable mergeStateStatus
 reviewThreads(last:100){nodes{isResolved}}
-commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100){totalCount nodes{__typename
-...on CheckRun{name status conclusion startedAt checkSuite{workflowRun{event workflow{name}}}}
-...on StatusContext{context state createdAt}}}}}}}}}}`
+commits(last:1){nodes{commit{` + contexts + `}}}}}}`
 
 type PR struct {
 	Title, State, ReviewDecision, Mergeable, MergeStateStatus string
@@ -155,31 +149,15 @@ func PRState(ref string, env []string) ([]string, int) {
 	if m == nil {
 		return []string{"not a pull request: " + ref}, 1
 	}
-	gh := proc.LookPath("gh", env)
-	if gh == "" {
-		return []string{"needs GitHub's gh: https://cli.github.com"}, 1
-	}
 	for last := false; ; last = true {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		cmd := exec.CommandContext(ctx, gh, "api", "graphql", "-f", "query="+prQuery, "-f", "owner="+m[1], "-f", "repo="+m[2], "-F", "num="+m[3])
-		cmd.Dir = "/" // a version manager may refuse to run gh in a folder it doesn't trust
-		cmd.Env, cmd.WaitDelay = env, time.Second
-		out, err := cmd.Output()
-		cancel()
-		if err != nil {
-			said := "gh failed"
-			if e, ok := err.(*exec.ExitError); ok {
-				said, _, _ = strings.Cut(str.Or(strings.TrimSpace(string(e.Stderr)), said), "\n")
-			}
-			return []string{str.Clean(said)}, 1
+		var got struct{ PullRequest *PR }
+		if problem := askGitHub(env, &got, prQuery, "owner="+m[1], "repo="+m[2], "num="+m[3]); problem != "" {
+			return []string{problem}, 1
 		}
-		var reply struct {
-			Data struct{ Repository struct{ PullRequest *PR } }
-		}
-		if json.Unmarshal(out, &reply) != nil || reply.Data.Repository.PullRequest == nil {
+		pr := got.PullRequest
+		if pr == nil {
 			return []string{"GitHub sent no such pull request"}, 1
 		}
-		pr := reply.Data.Repository.PullRequest
 		// GitHub works out conflicts lazily; without a second look they would blink off and wake the agent.
 		if last || pr.State != "OPEN" || pr.Mergeable != "UNKNOWN" {
 			return []string{strings.Join(pr.parts(), str.Sep), str.Clean(pr.Title)}, 0
@@ -202,7 +180,7 @@ func PartStyle(part string) string {
 	return "dim"
 }
 
-var repos = regexp.MustCompile(`(?:-R |--repo |repos/|pr-state )([\w.-]+)/([\w.-]+)`)
+var repos = regexp.MustCompile(`(?:-R |--repo |repos/|(?:pr|ci|deploy)-state )([\w.-]+)/([\w.-]+)`)
 
 // Owners maps a repo to its owner, learned from the checks; "" holds the most common one.
 func Owners(d string) map[string]string {

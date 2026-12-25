@@ -24,6 +24,17 @@ var Root = func() string {
 
 func Dir(name string) string { return filepath.Join(Root, name) }
 
+// Panes gives every pane's folder, sorted. Other tools may keep a STATUS.md here as well; only ours has an inbox.
+func Panes() (all []string) {
+	found, _ := filepath.Glob(filepath.Join(Root, "*", "INBOX.md"))
+	for _, p := range found {
+		if d := filepath.Dir(p); Exists(filepath.Join(d, "STATUS.md")) {
+			all = append(all, d)
+		}
+	}
+	return
+}
+
 func Folder(name string, must bool) string {
 	if strings.Contains(name, "/") || name == "" || name == "." || name == ".." {
 		cli.Fail("bad pane name '%s'", name)

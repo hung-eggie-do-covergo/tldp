@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -64,7 +66,7 @@ func inbox(names []string) {
 		if at == nil {
 			return
 		}
-		for _, d := range panes() {
+		for _, d := range store.Panes() {
 			if mux.AgentAt(d).ID() == at.Pane {
 				names = append(names, filepath.Base(d))
 			}
@@ -107,6 +109,9 @@ func changed(d string) {
 				aboutTeam = aboutTeam || checks.MemberOf(r.Cmd) != ""
 				merged = merged || e.Value() == "merged"
 			}
+		}
+		if !onlyTeam {
+			checks.Publish(d, slices.Collect(maps.Values(new)))
 		}
 		if diff != "" {
 			diff += upkeep(d, merged)

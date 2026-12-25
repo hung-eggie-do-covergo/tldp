@@ -6,12 +6,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
 	"github.com/hung-eggie-do-covergo/tldp/internal/config"
 	"github.com/hung-eggie-do-covergo/tldp/internal/git"
@@ -69,19 +67,6 @@ func defaultName() string {
 	}
 }
 
-// panes gives every pane's folder, sorted.
-func panes() (all []string) {
-	found, _ := filepath.Glob(filepath.Join(store.Root, "*", "INBOX.md"))
-	for _, p := range found {
-		// Other tools may keep a STATUS.md here as well; only a tldp folder has an inbox.
-		if d := filepath.Dir(p); store.Exists(filepath.Join(d, "STATUS.md")) {
-			all = append(all, d)
-		}
-	}
-	sort.Strings(all)
-	return
-}
-
 // byLead puts agents right after the one that leads them.
 func byLead(all []string) (out []string) {
 	for _, d := range all {
@@ -104,12 +89,12 @@ func byLead(all []string) (out []string) {
 }
 
 func list() {
-	panes := byLead(panes())
-	if len(panes) == 0 {
+	all := byLead(store.Panes())
+	if len(all) == 0 {
 		fmt.Printf("no panes in %s; run tldp to open one\n", store.Root)
 		return
 	}
-	table := append([][]string{{"NAME", "AGENT", "PANE", "INBOX", "TITLE"}}, proc.Each(panes, listed)...)
+	table := append([][]string{{"NAME", "AGENT", "PANE", "INBOX", "TITLE"}}, proc.Each(all, listed)...)
 	wide := make([]int, len(table[0]))
 	for _, row := range table {
 		for i, v := range row {
@@ -229,14 +214,13 @@ func trees(d string, rest []string) {
 	}
 }
 
-func render(name string) {
-	p := pane.New(name)
+func render(p *pane.Pane) {
 	if ui.IsTerminal(os.Stdout) {
 		p.Run()
 		return
 	}
 	// Piped, so someone wants to read it once: running on would hang them.
-	p.Took(checks.Results(p.D, false))
+	p.LookOnce()
 	lines := p.Lines(100, 200, 0)
 	for i, l := range lines {
 		lines[i] = strings.TrimRight(str.Clean(l), " ")

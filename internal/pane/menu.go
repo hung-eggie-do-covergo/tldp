@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
@@ -114,9 +115,14 @@ func (p *Pane) preview(theme string) {
 	p.Recolour()
 }
 
+// ofOne are the actions on one agent, which mean nothing where all are shown.
+var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true}
+
 // unavailable says why an action can't run now, or "".
 func (p *Pane) unavailable(action string) string {
 	switch {
+	case p.D == store.Root && p.member == "" && ofOne[action]:
+		return "Choose an agent first, with ↑ ↓ or a click."
 	case action != "go" && action != "poke" && action != "review":
 		return ""
 	case p.who == nil:

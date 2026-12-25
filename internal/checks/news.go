@@ -30,6 +30,9 @@ func threads(parts []string) (n int) {
 
 var underway = regexp.MustCompile(`(?i)\b(running|queued|in[ _-]?progress|pending|waiting)\b`)
 
+// commitCmd is a check on a commit: a new one that is still under way is no news, its result is.
+var commitCmd = regexp.MustCompile(`^tldp (ci|deploy)-state `)
+
 // IsNews says whether a change is worth waking the agent for. What it caused itself, such as checks that start, is not.
 func IsNews(old, new *Entry) bool {
 	a, b := old.Value(), new.Value()
@@ -41,6 +44,9 @@ func IsNews(old, new *Entry) bool {
 	}
 	if IsStep(new.Cmd) {
 		return b == "done" || a == "done" || b == NoStep
+	}
+	if commitCmd.MatchString(new.Cmd) {
+		return !strings.HasPrefix(b, "checks running") && !strings.HasPrefix(b, "deploying")
 	}
 	if !IsPR(new.Cmd) {
 		return !underway.MatchString(a) || !underway.MatchString(b) || underway.ReplaceAllString(a, "") != underway.ReplaceAllString(b, "")

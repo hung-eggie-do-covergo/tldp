@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
+	"github.com/hung-eggie-do-covergo/tldp/internal/pane"
 	"github.com/hung-eggie-do-covergo/tldp/internal/release"
 	"github.com/hung-eggie-do-covergo/tldp/internal/review"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
@@ -30,6 +31,11 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp close NAME               close what open opened
   tldp check NAME LABEL CMD     add or replace a live check (CMD is one shell string)
   tldp pr NAME OWNER/REPO#NUM   watch a GitHub PR as one card (a PR URL works too; needs gh)
+  tldp ci NAME OWNER/REPO [BRANCH]
+                                watch the checks of a branch's last commit, by default the main one
+  tldp deploy NAME OWNER/REPO ENVIRONMENT
+                                watch the last GitHub deployment to an environment
+  tldp url NAME URL             watch whether an address answers
   tldp uncheck NAME LABEL       drop a check or a PR (its label is REPO#NUM)
   tldp note NAME TEXT           leave a note in NAME's inbox (human or another agent); exit code 3: saved, but nothing listens
   tldp wait NAME                block until the inbox gets a note, print the new ones
@@ -48,6 +54,7 @@ Set TLDP_HOME to keep the folders somewhere else.
                                 the same for a check: the step ticks itself when it says VALUE, such as merged
   tldp done NAME ID             run that step's proof here, and tick the step if it passes
   tldp after NAME OTHER ID      wake NAME, through changed, when the agent OTHER is done with its step ^ID
+  tldp all                      every agent in one view, those that need you first; enter opens one, g goes to its terminal
   tldp ls                       list every pane on this computer: its agent, whether it is open, unread notes
   tldp path NAME                print the folder
   tldp render NAME              the pane itself (open runs it); works in any terminal
@@ -72,15 +79,19 @@ func usage(cmd string) {
 
 // alone are the commands that need no pane's name.
 var alone = map[string]func(rest []string){
-	"-V":         func([]string) { fmt.Println("tldp", version) },
-	"--version":  func([]string) { fmt.Println("tldp", version) },
-	"skill":      func([]string) { fmt.Print(skill) },
-	"upgrade":    upgrade,
-	"inbox":      inbox,
-	"ls":         func([]string) { list() },
-	"config":     func([]string) { showConfig() },
-	"pr-state":   showPR,
-	"step-state": stepState,
+	"-V":           func([]string) { fmt.Println("tldp", version) },
+	"--version":    func([]string) { fmt.Println("tldp", version) },
+	"skill":        func([]string) { fmt.Print(skill) },
+	"upgrade":      upgrade,
+	"inbox":        inbox,
+	"ls":           func([]string) { list() },
+	"all":          func([]string) { render(pane.NewAll()) },
+	"config":       func([]string) { showConfig() },
+	"pr-state":     showPR,
+	"ci-state":     showCI,
+	"deploy-state": showDeploy,
+	"url-state":    showURL,
+	"step-state":   stepState,
 	"team-state": func(rest []string) {
 		if len(rest) != 1 {
 			usage("team")
@@ -98,6 +109,9 @@ var onPane = map[string]func(name string, rest []string){
 	"link":        linkHere,
 	"check":       addCheck,
 	"pr":          addPR,
+	"ci":          addCI,
+	"deploy":      addDeploy,
+	"url":         addURL,
 	"uncheck":     dropCheck,
 	"note":        note,
 	"wait":        func(name string, _ []string) { wait(store.Folder(name, true)) },
@@ -112,7 +126,7 @@ var onPane = map[string]func(name string, rest []string){
 	"prove":       prove,
 	"done":        done,
 	"after":       after,
-	"render":      func(name string, _ []string) { render(name) },
+	"render":      func(name string, _ []string) { render(pane.New(name)) },
 }
 
 // wantsHelp looks only where a flag can be: a note or a check may well contain --help.

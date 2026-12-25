@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +50,12 @@ func Lead(d string) string {
 
 // Names gives the agents a pane leads. Each is a check of the lead, so its news wakes the lead as any other.
 func Names(d string) (names []string) {
+	if d == store.Root { // everyone
+		for _, p := range store.Panes() {
+			names = append(names, filepath.Base(p))
+		}
+		return
+	}
 	for _, c := range checks.List(d) {
 		if name := checks.MemberOf(c.Cmd); exists(name) {
 			names = append(names, name)
@@ -94,7 +101,8 @@ type Member struct {
 	Doing       string   // the step marked [~]
 	Yours       []string // what waits for the human
 	Unread      bool
-	Expects     bool // something will wake it
+	Expects     bool     // something will wake it
+	Broken      []string // its failing checks
 }
 
 // Look says how an agent is doing. last is who was seen there before, if anyone was.
@@ -119,13 +127,13 @@ func Look(name string, last *mux.Who) Member {
 			m.Doing = s.Text
 		}
 	}
-	m.Unread = store.HasUnread(d)
+	m.Unread, m.Broken = store.HasUnread(d), checks.Broken(d)
 	m.Expects = store.Watching(d) || m.Doing != "" && store.Listening(d)
 	return m
 }
 
 func All(d string, last []Member) []Member {
-	return proc.Each(Names(d), func(name string) Member {
+	all := proc.Each(Names(d), func(name string) Member {
 		var who *mux.Who
 		for _, m := range last {
 			if m.Name == name {
@@ -134,6 +142,31 @@ func All(d string, last []Member) []Member {
 		}
 		return Look(name, who)
 	})
+	if d == store.Root {
+		all = slices.DeleteFunc(all, func(m Member) bool { return m.rank() > 5 })
+		slices.SortStableFunc(all, func(a, b Member) int { return a.rank() - b.rank() })
+	}
+	return all
+}
+
+// rank puts those that need the human first. An agent that has exited with nothing left comes out above 5.
+func (m Member) rank() int {
+	here := m.Who != nil && m.Who.State != "gone"
+	switch {
+	case here && (m.Who.State == "blocked" || len(m.Yours) > 0):
+		return 0
+	case here && len(m.Broken) > 0:
+		return 1
+	case here && m.Unread:
+		return 2
+	case here && m.Who.State != "idle":
+		return 3
+	case here:
+		return 4
+	case m.Done < m.All || m.Unread || len(m.Yours) > 0:
+		return 5
+	}
+	return 6
 }
 
 // State says in a few words how it is doing. checks.MemberNews knows which of these the lead should hear of.

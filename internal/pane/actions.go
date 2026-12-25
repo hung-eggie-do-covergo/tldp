@@ -32,6 +32,10 @@ func (p *Pane) do(action string, args map[string]any) {
 	if p.member != "" && p.onMember(action) {
 		return
 	}
+	if p.D == store.Root && p.member == "" && ofOne[action] {
+		p.say(p.unavailable(action), 6)
+		return
+	}
 	switch {
 	case number > 0:
 		p.runLua(number, args)
@@ -189,6 +193,10 @@ func (p *Pane) callLua(config *config.Config, number int, about, args map[string
 }
 
 func (p *Pane) send(text string) {
+	if p.D == store.Root { // asked for by init.lua
+		p.say(p.unavailable("note"), 6)
+		return
+	}
 	heard, err := store.Deliver(p.D, store.UserName("human"), text)
 	if err != nil {
 		p.say("the note was not saved: "+err.Error(), 15)
