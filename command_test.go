@@ -154,6 +154,13 @@ const twoLists = `# Hotfix
 - (none)
 `
 
+func (x *tool) quiet(p *running, why string) {
+	x.Helper()
+	if time.Sleep(900 * time.Millisecond); !p.alive() {
+		x.Fatalf("reminded %s: %s", why, x.end(p))
+	}
+}
+
 func TestAnAgentThatStopsWithStepsLeftIsReminded(t *testing.T) {
 	x := newTool(t)
 	state := func(s string) { x.value(`{"result":{"pane":{"agent":"a","agent_status":"` + s + `"}}}`) }
@@ -162,21 +169,15 @@ func TestAnAgentThatStopsWithStepsLeftIsReminded(t *testing.T) {
 	x.set("HERDR_PANE_ID", "w1:p1")
 	x.set("HERDR_SOCKET_PATH", "/none")
 	x.set("TLDP_REST", "1")
-	quiet := func(p *running, why string) {
-		t.Helper()
-		if time.Sleep(900 * time.Millisecond); !p.alive() {
-			t.Fatalf("reminded %s: %s", why, x.end(p))
-		}
-	}
 	state("working")
 	doc(twoLists)
 	x.run("check", "p", "deploy", "echo running")
 	p := x.start("wait", "p")
-	quiet(p, "while it works")
+	x.quiet(p, "while it works")
 	watching := x.start("changed", "p")
 	x.settled()
 	state("idle")
-	quiet(p, "though changed will wake it")
+	x.quiet(p, "though changed will wake it")
 	watching.Process.Kill()
 	out := x.end(p)
 	test.Has(t, out, "  [ ] SHOP-1 blank name\n  Waiting on: shop#9 approval\nCompare", "Nothing listens to deploy: start `tldp changed p`")
@@ -185,9 +186,9 @@ func TestAnAgentThatStopsWithStepsLeftIsReminded(t *testing.T) {
 	}
 
 	p = x.start("wait", "p")
-	quiet(p, "again about the same steps")
+	x.quiet(p, "again about the same steps")
 	doc(strings.Replace(twoLists, "[ ] SHOP-1", "[~] SHOP-1", 1) + "[x] more\n")
-	quiet(p, "about a step it is on")
+	x.quiet(p, "about a step it is on")
 	doc(twoLists + "[x] more\n")
 	test.Has(t, x.end(p), "SHOP-1")
 }
@@ -206,24 +207,17 @@ func TestAnAgentIsToldOnceWhenItsStepsAreOlderThanYourMessage(t *testing.T) {
 		fmt.Fprintf(f, row+"\n", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
 		f.Close()
 	}
-	quiet := func(p *running, why string) {
-		t.Helper()
-		if time.Sleep(900 * time.Millisecond); !p.alive() {
-			t.Fatalf("told %s: %s", why, x.end(p))
-		}
-	}
 	typed := `{"type":"user","timestamp":%q,"origin":{"kind":"human"},"message":{"content":"and the help page"}}`
 	wrote(typed)
 	time.Sleep(20 * time.Millisecond)
 	store.Replace(filepath.Join(x.d, "STATUS.md"), "# T\n[~] Apple reviews it\n")
 	p := x.start("wait", "p")
-	quiet(p, "about a message it had seen")
 	wrote(`{"type":"user","timestamp":%q,"origin":{"kind":"task-notification"},"message":{"content":"done"}}`)
-	quiet(p, "about a message from a command")
+	x.quiet(p, "about a message it had seen, or one from a command")
 	wrote(typed)
 	test.Has(t, x.end(p), "The user wrote to you after your last edit")
 	p = x.start("wait", "p")
-	quiet(p, "twice about one message")
+	x.quiet(p, "twice about one message")
 	wrote(`{"type":"attachment","timestamp":%q,"attachment":{"type":"queued_command","origin":{"kind":"human"}}}`)
 	test.Has(t, x.end(p), "The user wrote to you after your last edit")
 }

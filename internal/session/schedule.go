@@ -112,7 +112,8 @@ func (s *Schedule) Read(session string, now time.Time) []Job {
 }
 
 func (s *Schedule) line(line []byte) {
-	wanted := bytes.Contains(line, []byte(`"origin":{"kind":"human"}`)) || bytes.Contains(line, []byte(`"scheduled_task_fire"`)) || bytes.Contains(line, []byte(`"Cron`)) || bytes.Contains(line, []byte(`"ScheduleWakeup"`))
+	human := bytes.Contains(line, []byte(`"origin":{"kind":"human"}`)) // quotes inside a text are escaped, so no text matches
+	wanted := human || bytes.Contains(line, []byte(`"scheduled_task_fire"`)) || bytes.Contains(line, []byte(`"Cron`)) || bytes.Contains(line, []byte(`"ScheduleWakeup"`))
 	for id := range s.asked {
 		wanted = wanted || bytes.Contains(line, []byte(id))
 	}
@@ -123,14 +124,12 @@ func (s *Schedule) line(line []byte) {
 		Type, Subtype, TaskID, TaskKind, Timestamp string
 		Message                                    struct{ Content json.RawMessage }
 		ToolUseResult                              json.RawMessage
-		Origin                                     struct{ Kind string }
-		Attachment                                 struct{ Origin struct{ Kind string } } // written while the agent was busy
 	}
 	if json.Unmarshal(line, &row) != nil {
 		return
 	}
 	at, _ := time.Parse(time.RFC3339, row.Timestamp)
-	if row.Origin.Kind == "human" || row.Attachment.Origin.Kind == "human" {
+	if human {
 		s.Told = at
 	}
 	if row.Subtype == "scheduled_task_fire" {

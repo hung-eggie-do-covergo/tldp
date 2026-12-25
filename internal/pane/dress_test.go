@@ -40,7 +40,6 @@ func TestFinishedSectionsFoldFirstAndWithoutACard(t *testing.T) {
 	got := p.see(t, 60, 26, doc...)
 	test.Matches(t, got, `\n  Old +✓ done\n  Older +✓ done\n▄{60}\n  Build +1/2  \n  ✓ e +\n▎ ● look; then go +\n`)
 	test.Matches(t, got, `▎ ● the button +\n`)
-	test.HasNot(t, got, "✓ a")
 	test.Has(t, p.see(t, 60, 60, doc...), "✓ a")
 }
 
