@@ -155,11 +155,40 @@ func showConfig() {
 	}
 }
 
-// onlyPane stops an agent that lost its context, and forgot the pane it has, from opening another.
-func onlyPane(name string) {
+// openHere gives the open panes of the agent in this terminal.
+func openHere() (all []string) {
 	at := mux.Here()
 	for _, d := range store.Panes() {
-		if other := filepath.Base(d); at != nil && other != name && mux.AgentAt(d).ID() == at.Pane && mux.ViewAt(d).IsOpen() {
+		if at != nil && mux.AgentAt(d).ID() == at.Pane && mux.ViewAt(d).IsOpen() {
+			all = append(all, d)
+		}
+	}
+	return
+}
+
+// recall tells an agent that lost its context which pane it has. A hook runs it, so without a pane it says nothing.
+func recall([]string) {
+	for _, d := range openHere() {
+		name := filepath.Base(d)
+		fmt.Printf("You have a tldp pane, '%s': the user follows your work in it. Your context was just reset, so first read %s, your list of this work.\n"+
+			"Add what is missing, tick what is done, and keep it up to date as you go. New work gets its own section there, not another pane.\n"+
+			"The tldp skill has the rules.\n", name, filepath.Join(d, "STATUS.md"))
+		if open := status.StillOpen(status.Read(d)); open != "" {
+			fmt.Print("Still open:\n" + open)
+		}
+		if !store.Listening(d) {
+			fmt.Printf("Nothing listens for notes: run `tldp wait %s` in the background.\n", name)
+		}
+		if len(unheard(d)) > 0 && !store.Watching(d) {
+			fmt.Printf("Nothing listens to your checks: run `tldp changed %s` in the background.\n", name)
+		}
+	}
+}
+
+// onlyPane stops an agent that forgot the pane it has from opening another.
+func onlyPane(name string) {
+	for _, d := range openHere() {
+		if other := filepath.Base(d); other != name {
 			cli.Fail("you already have a pane here: %s. Use that one: give the new work its own section in %s, and run `tldp wait %s` in the background if it isn't running. To replace it, first run `tldp close %s`", other, filepath.Join(d, "STATUS.md"), other, other)
 		}
 	}

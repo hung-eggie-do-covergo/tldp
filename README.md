@@ -91,6 +91,9 @@ Or download it from the [releases](https://github.com/hung-eggie-do-covergo/tldp
 This puts `tldp` in `~/.local/bin`, and teaches Claude Code to use it, if you have that. The pane says when there is a newer
 release; `tldp upgrade` or a click installs it, and open panes restart as that by themselves.
 
+In a long session, Claude Code compacts its context, and can forget the pane. [One hook](docs/guide.md#after-a-compaction)
+tells it again.
+
 ### Set up your agent
 
 For Codex, Cursor, Gemini CLI, OpenCode or any other, paste this into it. It installs the skill, a hook if that agent needs

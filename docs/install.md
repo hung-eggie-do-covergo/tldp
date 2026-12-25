@@ -55,6 +55,9 @@ For Codex, merge this into `~/.codex/hooks.json`, keeping what is there. The use
 For another harness, read its hook docs and use the event that runs before a prompt and can add text to it. If there is none,
 or its docs can't be read, skip this: the user can press `p` in the pane to poke you.
 
+If your harness can run a hook after it compacts or resumes a session, offer `tldp recall` there too: it tells you which pane
+you have and what is still open. For Claude Code, see [the guide](guide.md#after-a-compaction).
+
 ## 4. Check
 
 - `tldp ls` runs without an error.

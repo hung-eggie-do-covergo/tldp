@@ -40,6 +40,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp note NAME TEXT           leave a note in NAME's inbox (human or another agent); exit code 3: saved, but nothing listens
   tldp wait NAME                block until the inbox gets a note, print the new ones
   tldp inbox [NAME]             print the new notes without waiting, for hooks; by default those for this terminal
+  tldp recall                   for a hook that runs when an agent lost its context: tells it of its pane and open steps
   tldp changed NAME             block until a check changes, also since the last run; print what changed
   tldp link NAME                say that the agent now runs in this terminal (wait and changed do it too)
   tldp orchestrate NAME [TITLE] for an agent that is about to delegate: opens its pane and prints what its agents must run
@@ -84,6 +85,7 @@ var alone = map[string]func(rest []string){
 	"skill":        func([]string) { fmt.Print(skill) },
 	"upgrade":      upgrade,
 	"inbox":        inbox,
+	"recall":       recall,
 	"ls":           func([]string) { list() },
 	"all":          func([]string) { render(pane.New(pane.Everyone)) },
 	"config":       func([]string) { showConfig() },

@@ -30,6 +30,24 @@ you something or has exited.
 
 An agent restarted in a new terminal links itself the next time it runs either command.
 
+### After a compaction
+
+When Claude Code compacts, clears or resumes a session, the agent can forget that it has a pane: its list goes stale, or it opens
+a second one. `tldp recall` tells it which pane it has, what is still open and what it has to start again. Merge this into
+`~/.claude/settings.json`, keeping what is there:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "resume|clear|compact", "hooks": [{ "type": "command", "command": "tldp recall" }] }
+    ]
+  }
+}
+```
+
+It prints nothing when that terminal has no open pane.
+
 ## What it is about
 
 The text right under the title in `STATUS.md`, up to the first list or heading, stays in a box at the top on every tab:
