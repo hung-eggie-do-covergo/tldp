@@ -174,8 +174,15 @@ func (s *Screen) Loop() {
 
 // frame draws the page, and gives the notifications to send with it.
 func (s *Screen) frame(w, h, tick int) (lines []string, alerts string) {
-	lines = s.Page.Lines(max(w, 20), h, tick) // narrower than 20, the terminal cuts it off
+	side := 0
+	if !ui.Plain() {
+		side = 1 // some terminals stretch the colour of the outer cells into their padding
+	}
+	lines = s.Page.Lines(max(w-2*side, 20), h, tick) // narrower than 20, the terminal cuts it off
 	lines = lines[:min(len(lines), h)]
+	for i := range lines {
+		lines[i] = str.Spaces(side) + lines[i]
+	}
 	s.Zones = ui.FindZones(lines)
 	s.Hover(lines, max(w, 20))
 	alerts, s.Alerts = strings.Join(s.Alerts, ""), nil
