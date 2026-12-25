@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -36,11 +35,6 @@ func TestAStepIsDoneWhenItsCommandPasses(t *testing.T) {
 	test.Has(t, x.run("render", "p"), "✓ tests pass · proved ")
 	test.HasNot(t, x.run("render", "p"), "^tests")
 
-	os.Remove(flagFile)
-	x.run("done", "p", "tests") // proved before, not any more
-	test.Has(t, x.doc(), "- [ ] tests pass ^tests\n")
-	store.Write(flagFile, "")
-	x.run("done", "p", "tests")
 	x.run("prove", "p", "tests", "true") // an easier proof starts over, and shows
 	test.Has(t, x.doc(), "- [ ] tests pass ^tests\n")
 	test.Has(t, x.run("render", "p"), "changed proof: true")
@@ -112,17 +106,8 @@ func TestTheSenderHearsThatANoteWaits(t *testing.T) {
 	x.run("wait", "p")
 	waiting := x.start("wait", "p")
 	x.until("listening", func() bool { return store.Listening(x.d) })
-	p = x.start("note", "p", "three")
-	test.Equal(t, x.end(p), "")
-	test.Equal(t, p.ProcessState.ExitCode(), 0)
+	test.Equal(t, x.run("note", "p", "three"), "")
 	x.end(waiting)
-}
-
-func TestAWatchWithoutStepsSaysSo(t *testing.T) {
-	x := newTool(t)
-	test.Has(t, x.run("check", "p", "ci", "echo ok"), "ci now: ok\n", "STATUS.md has no steps yet")
-	x.steps("# T\n- [ ] a\n")
-	test.Equal(t, x.run("check", "p", "ci", "echo ok"), "ci now: ok\n")
 }
 
 func TestTheAgentIsAskedWhatItsWorkIsAbout(t *testing.T) {

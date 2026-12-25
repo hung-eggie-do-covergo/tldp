@@ -1,10 +1,9 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
@@ -36,11 +35,7 @@ func prove(name string, rest []string) {
 			usage("prove")
 		}
 		p.Check, p.Value = rest[1], rest[2]
-		known := false
-		for _, c := range checks.List(d) {
-			known = known || c.Label == p.Check
-		}
-		if !known {
+		if !slices.ContainsFunc(checks.List(d), func(c checks.Check) bool { return c.Label == p.Check }) {
 			cli.Fail("%s has no check '%s'", name, p.Check)
 		}
 	} else {
@@ -70,15 +65,9 @@ func done(name string, rest []string) {
 	if has {
 		cmd := ui.Attached("/bin/sh", "-c", p.Cmd)
 		cmd.Dir = p.Dir
-		if err = cmd.Run(); err != nil && !errors.As(err, new(*exec.ExitError)) {
-			cli.Fail("the proof could not run: %s", err)
-		}
+		err = cmd.Run()
 	}
-	ok, saving := status.Proven(d, id, p, err == nil)
-	cli.Check(saving)
-	if !ok {
-		cli.Fail("the step or its proof changed meanwhile, run it again")
-	}
+	cli.Check(status.Proven(d, id, p, err == nil))
 	if err != nil {
 		cli.Fail("%q stays open: `%s` failed (%s)", s.Text, p.Cmd, err)
 	}
@@ -90,20 +79,11 @@ func after(name string, rest []string) {
 		usage("after")
 	}
 	other, id := rest[0], strings.TrimPrefix(rest[1], "^")
-	checkNames(other)
-	store.Folder(other, true)
-	if cmd := checks.StepCmd(other, id); checks.IsStep(cmd) {
-		watch(name, other+" ^"+id, cmd)
-	} else {
-		cli.Fail("'%s' can't be a step's id: use letters, digits, _ and -", id)
-	}
+	watch(name, other+" ^"+id, checks.StepCmd(other, id))
 }
 
 // stepState is the check behind after.
 func stepState(rest []string) {
-	if len(rest) != 2 {
-		usage("after")
-	}
 	d := store.Folder(rest[0], true)
 	cli.Check(status.Enforce(d, nil))
 	said := checks.NoStep

@@ -13,8 +13,8 @@ import (
 // These are the checks that need no shell command from the agent. Each has a hidden command that prints its state.
 
 // repoIn reads OWNER/REPO and what follows it, or stops with how to use the command.
-func repoIn(cmd string, rest []string, most int) (owner, repo string, left []string) {
-	if len(rest) > 0 && len(rest) <= most {
+func repoIn(cmd string, rest []string) (owner, repo string, left []string) {
+	if len(rest) > 0 && len(rest) <= 2 {
 		if m := checks.RepoRef.FindStringSubmatch(rest[0]); m != nil {
 			return m[1], m[2], rest[1:]
 		}
@@ -24,7 +24,7 @@ func repoIn(cmd string, rest []string, most int) (owner, repo string, left []str
 }
 
 func addCI(name string, rest []string) {
-	owner, repo, left := repoIn("ci", rest, 2)
+	owner, repo, left := repoIn("ci", rest)
 	label, cmd := repo+" CI", "tldp ci-state "+owner+"/"+repo
 	if len(left) > 0 {
 		label, cmd = label+" "+left[0], cmd+" "+mux.Quote(left[0])
@@ -33,7 +33,7 @@ func addCI(name string, rest []string) {
 }
 
 func addDeploy(name string, rest []string) {
-	owner, repo, left := repoIn("deploy", rest, 2)
+	owner, repo, left := repoIn("deploy", rest)
 	if len(left) == 0 {
 		usage("deploy")
 	}
@@ -56,21 +56,15 @@ func show(state string, code int) {
 }
 
 func showCI(rest []string) {
-	owner, repo, left := repoIn("ci", rest, 2)
+	owner, repo, left := repoIn("ci", rest)
 	show(checks.CIState(owner, repo, append(left, "HEAD")[0], os.Environ()))
 }
 
 func showDeploy(rest []string) {
-	owner, repo, left := repoIn("deploy", rest, 2)
-	if len(left) == 0 {
-		usage("deploy")
-	}
+	owner, repo, left := repoIn("deploy", rest)
 	show(checks.DeployState(owner, repo, left[0], os.Environ()))
 }
 
 func showURL(rest []string) {
-	if len(rest) != 1 {
-		usage("url")
-	}
 	show(checks.URLState(rest[0], os.Environ()))
 }

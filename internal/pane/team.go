@@ -14,10 +14,11 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
-const everyone = "." // the name of the view of all agents, whose folder is the one that holds them all
+// Everyone is the name of the view of all agents, whose folder is the one that holds them all.
+const Everyone = "."
 
 func shownName(name string) string {
-	if name == everyone {
+	if name == Everyone {
 		return "all agents"
 	}
 	return name
@@ -108,7 +109,7 @@ func (p *Pane) memberAt() int {
 
 // show puts another agent's pane here, as if it were its own. esc goes back.
 func (p *Pane) show(name string) {
-	if name == p.name || name != everyone && !store.Exists(filepath.Join(store.Dir(name), "STATUS.md")) {
+	if name == p.name || name != Everyone && !store.Exists(filepath.Join(store.Dir(name), "STATUS.md")) {
 		return
 	}
 	if p.home == "" {

@@ -85,7 +85,7 @@ var alone = map[string]func(rest []string){
 	"upgrade":      upgrade,
 	"inbox":        inbox,
 	"ls":           func([]string) { list() },
-	"all":          func([]string) { render(pane.NewAll()) },
+	"all":          func([]string) { render(pane.New(pane.Everyone)) },
 	"config":       func([]string) { showConfig() },
 	"pr-state":     showPR,
 	"ci-state":     showCI,

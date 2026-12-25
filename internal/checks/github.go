@@ -64,7 +64,7 @@ func askGitHub(env []string, into any, query string, vars ...string) (problem st
 // CIState says how the checks of a branch's last commit are. rev: a branch, or HEAD for the main one.
 func CIState(owner, repo, rev string, env []string) (string, int) {
 	var got struct {
-		Object *struct {
+		Object struct {
 			AbbreviatedOid    string
 			StatusCheckRollup *Rollup
 		}
@@ -72,7 +72,7 @@ func CIState(owner, repo, rev string, env []string) (string, int) {
 	if problem := askGitHub(env, &got, ciQuery, "owner="+owner, "repo="+repo, "rev="+rev); problem != "" {
 		return problem, 1
 	}
-	if got.Object == nil || got.Object.AbbreviatedOid == "" {
+	if got.Object.AbbreviatedOid == "" {
 		return "no such branch: " + rev, 1
 	}
 	return checksPart(got.Object.StatusCheckRollup) + " at " + got.Object.AbbreviatedOid, 0

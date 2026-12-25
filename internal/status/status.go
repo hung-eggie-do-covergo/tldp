@@ -60,27 +60,16 @@ func CutAbout(status []string) (rest []string, about string) {
 		to++
 	}
 	about = strings.Join(strings.Fields(strings.Join(status[from:to], " ")), " ")
-	if about == "" {
-		return status, ""
-	}
 	return slices.Concat(status[:from], status[to:]), about
 }
 
 // NoAbout asks the agent for it, if there are steps but nothing says what they are for.
 func NoAbout(status []string) string {
-	if _, about := CutAbout(status); about != "" || !HasSteps(status) {
+	_, about := CutAbout(status)
+	if _, steps := Marks(status); about != "" || steps == 0 {
 		return ""
 	}
 	return "(STATUS.md doesn't say what this work is about: add one or two sentences right under its title, for the user.)\n"
-}
-
-func HasSteps(status []string) bool {
-	for i := range status {
-		if StepAt(status, i) != nil {
-			return true
-		}
-	}
-	return false
 }
 
 // Sections splits STATUS.md at its headings. The part above the first one counts only if it has steps.

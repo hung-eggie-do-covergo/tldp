@@ -1,6 +1,7 @@
 package status
 
 import (
+	"errors"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -67,32 +68,30 @@ func Prove(d, id string, p Proof) error {
 	})
 }
 
-// Proven records the result of a step's command, and ticks or unticks the step. false: the proof changed meanwhile.
-func Proven(d, id string, ran Proof, passed bool) (ok bool, err error) {
-	err = store.Locked(d, func() error {
-		all := Proofs(d)
-		now, has := all[id]
-		s := ByID(Read(d), id)
-		if ok = s != nil && now.Cmd == ran.Cmd && now.Dir == ran.Dir; !ok {
-			return nil
+// Proven records the result of a step's command, and ticks or unticks the step.
+func Proven(d, id string, ran Proof, passed bool) error {
+	return store.Locked(d, func() error {
+		all, s := Proofs(d), ByID(Read(d), id)
+		p, has := all[id]
+		if s == nil || p.Cmd != ran.Cmd {
+			return errors.New("the step or its proof changed meanwhile, run it again")
 		}
-		if !has {
-			return s.change(d, "passed", "")
+		if has {
+			if p.Passed, p.ByHuman = 0, false; passed {
+				p.Passed = proc.Now()
+			}
+			all[id] = p
+			if err := store.Save(proofFile(d), all); err != nil {
+				return err
+			}
 		}
-		what := "failed"
-		if now.Passed, now.ByHuman = 0, false; passed {
-			what, now.Passed = "passed", proc.Now()
+		if passed {
+			return s.change(d, "tick", "")
+		} else if s.Done() { // an open one may be marked as being worked on
+			return s.change(d, "untick", "")
 		}
-		all[id] = now
-		if err := store.Save(proofFile(d), all); err != nil {
-			return err
-		}
-		if !passed && !s.Done() { // still open, and maybe marked as being worked on
-			return nil
-		}
-		return s.change(d, what, "")
+		return nil
 	})
-	return
 }
 
 // byHuman keeps the human's word on a step: it counts without the proof.
@@ -125,12 +124,12 @@ func Enforce(d string, values map[string]string) error {
 			switch {
 			case says && (!s.Done() || p.Passed == 0):
 				if p.Passed, moved = proc.Now(), true; !s.Done() {
-					if err := s.change(d, "passed", ""); err != nil {
+					if err := s.change(d, "tick", ""); err != nil {
 						return err
 					}
 				}
 			case s.Done() && p.Passed == 0:
-				if err := s.change(d, "failed", ""); err != nil {
+				if err := s.change(d, "untick", ""); err != nil {
 					return err
 				}
 				if err := store.AddNote(d, "tldp", s.unproven(filepath.Base(d), p)); err != nil {

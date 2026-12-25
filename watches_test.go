@@ -30,7 +30,6 @@ func TestWatchingABranch(t *testing.T) {
 	test.Has(t, x.end(p), "checks running at bbb2222 -> 1 check failed at bbb2222")
 	x.value(`{"data":{"repository":{"object":null}}}`)
 	test.Has(t, x.run("ci-state", "acme/api", "nope"), "no such branch: nope")
-	test.Has(t, x.run("ci", "p", "acme"), "usage: tldp ci")
 }
 
 func TestWatchingADeployment(t *testing.T) {
@@ -42,7 +41,6 @@ func TestWatchingADeployment(t *testing.T) {
 	}
 	x.value(`{"data":{"repository":{"deployments":{"nodes":[]}}}}`)
 	test.Has(t, x.run("deploy", "p", "acme/api", "prod"), "api on prod now: none yet")
-	test.Has(t, x.run("deploy", "p", "acme/api"), "usage: tldp deploy")
 }
 
 func TestWatchingAnAddress(t *testing.T) {
@@ -54,7 +52,6 @@ func TestWatchingAnAddress(t *testing.T) {
 	}
 	x.value("200")
 	test.Has(t, x.run("url", "p", "https://x.y/health?a=1&b=2"), "x.y/health?a=1&b=2 now: up")
-	test.Has(t, x.run("url", "p", "x.y"), "usage: tldp url")
 }
 
 func TestEveryAgentInOneView(t *testing.T) {

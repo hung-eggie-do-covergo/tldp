@@ -63,13 +63,11 @@ type Pane struct {
 	unclear  func() bool // puts back the finished steps that were cleared last
 }
 
-func New(name string) *Pane { return newPane(name, store.Folder(name, true)) }
-
-// NewAll shows every agent instead of one.
-func NewAll() *Pane { return newPane(everyone, store.Root) }
-
-func newPane(name, d string) *Pane {
-	p := &Pane{name: name, D: d, again: make(chan bool, 1), lookNow: make(chan bool, 1), lastAlert: map[string]time.Time{}}
+func New(name string) *Pane {
+	if name != Everyone {
+		store.Folder(name, true)
+	}
+	p := &Pane{name: name, D: store.Dir(name), again: make(chan bool, 1), lookNow: make(chan bool, 1), lastAlert: map[string]time.Time{}}
 	p.Page, p.lead, p.program = p, team.Lead(p.D), thisProgram()
 	p.configure()
 	return p

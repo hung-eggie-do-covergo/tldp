@@ -250,7 +250,7 @@ func (s *Step) Change(d, what, text string) error {
 	})
 }
 
-// change works on the file as it is now, since the agent writes it too. passed and failed are a tick and untick by proof.
+// change works on the file as it is now, since the agent writes it too.
 func (s *Step) change(d, what, text string) error {
 	f := filepath.Join(d, "STATUS.md")
 	lines := strings.Split(store.Read(f), "\n")
@@ -265,8 +265,8 @@ func (s *Step) change(d, what, text string) error {
 	i, l := now.At, lines[now.At]
 	at := StepRow.FindStringSubmatchIndex(l)
 	switch what {
-	case "tick", "untick", "passed", "failed":
-		mark := map[string]string{"tick": "x", "untick": " ", "passed": "x", "failed": " "}[what]
+	case "tick", "untick":
+		mark := map[string]string{"tick": "x", "untick": " "}[what]
 		if at != nil {
 			lines[i] = l[:at[2]] + mark + l[at[3]:]
 		} else {
