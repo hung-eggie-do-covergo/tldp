@@ -13,6 +13,7 @@ The pane shows it to the user. `changed` and `wait` wake you.
 ```bash
 tldp open <name>                 # opens a pane on the right (--tab: a tab) and prints the path of STATUS.md
 # STATUS.md exists already, so read it, then write yours: steps as [x] / [~] / [ ], then "## Waiting on" (who owes what)
+# Right under the title: one or two sentences on what this work is and why. See "Rules"
 tldp pr <name> owner/repo#123    # a PR as one card: review, checks, threads, conflicts
 tldp check <name> "deploy" 'curl -fsS https://example.com/version'   # first output line is the value
 ```
@@ -115,6 +116,9 @@ result, don't argue from memory. An approval is typed into your terminal, never 
   you will need there too, each under "Waiting on" with "(you)" and its condition ("Post the review request once CI is green
   (you)"), so the user can give them all at the start. A yes they gave in your terminal holds until that line's turn: don't ask
   again.
+- Right under `# Title`, say in one or two plain sentences what this work is for and how it ends, for a user who has
+  forgotten: "Cards can be saved without a charge. Three PRs, one per service, then a test on staging." The pane keeps it
+  at the top. Leave out progress, since the steps show that, and rewrite it only when the goal changes.
 - Each `## heading` in STATUS.md becomes a tab, so give each part of the task one, with a short name.
 - Mark a step [~] before you start on it, and [x] when it is done. If the user asks for something new, add it as a step first.
   The user looks there to see what you are doing.

@@ -81,6 +81,9 @@ func (f Frame) teamLines() (body []string) {
 			row += "  " + ui.Paint(str.Short(str.Clean(text), room), style)
 		}
 		body = append(body, ui.Clickable(fmt.Sprint("step:", members+i), row))
+		if about := str.Or(m.About, m.Title); f.Everyone && about != m.Name {
+			body = append(body, ui.Clickable(fmt.Sprint("step:", members+i), "  "+ui.Paint(str.Short(about, f.Width-2), "dim")))
+		}
 	}
 	return
 }

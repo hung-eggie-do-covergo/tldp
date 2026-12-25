@@ -67,3 +67,26 @@ func TestUnreadNotesSayWhetherAnyoneListens(t *testing.T) {
 	test.Has(t, test.StripAll(f.draw()), "● 1 unread note")
 	test.HasNot(t, test.StripAll(f.draw()), "listening")
 }
+
+func TestWhatTheWorkIsAboutStaysOnTop(t *testing.T) {
+	doc := []string{"# Save cards", "", "Cards can be saved without", "a charge.", "", "- [x] a", "## Later", "- [ ] b"}
+	f := Frame{Name: "n", Status: doc, Width: 30, Height: 24, View: &View{Tab: "Later"}}
+	want := "╭─ Save cards ───────────────╮\n│ Cards can be saved without │\n│ a charge.                  │\n╰────────────────────────────╯\n"
+	for _, tab := range []string{"Later", "All"} {
+		f.View.Tab = tab
+		got := test.StripAll(f.draw())
+		test.Has(t, got, want)
+		test.Equal(t, strings.Count(got, "a charge"), 1)
+	}
+	f.Height = 16 // no room for the box
+	test.Has(t, test.StripAll(f.draw()), "Save cards\n", "Cards can be saved")
+
+	f.Height, f.Status = 40, []string{"# T", strings.Repeat("word ", 40) + "end", "- [ ] a"}
+	got := test.StripAll(f.draw())
+	test.Has(t, got, "…", "end\n") // cut in the box, whole in the list
+	for _, l := range strings.Split(got, "\n") {
+		if str.Size(l) > 30 {
+			t.Fatalf("too wide: %q", l)
+		}
+	}
+}

@@ -135,7 +135,7 @@ func TestChangedWakesAndRemembersBetweenRuns(t *testing.T) {
 	test.Equal(t, x.end(p), "ci: running -> failed\n"+status.MarkIt)
 	test.Equal(t, store.Watching(x.d), false)
 	old := time.Now().Add(-2 * time.Hour)
-	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] build\n")
+	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\nabout\n[~] build\n")
 	os.Chtimes(filepath.Join(x.d, "STATUS.md"), old, old)
 	x.value("success") // nobody is watching now
 	test.Equal(t, x.run("changed", "p"), "ci: failed -> success\n(STATUS.md was last edited 2h ago: bring its steps up to date)\nStill open in STATUS.md:\n  [~] build\n")
@@ -194,7 +194,7 @@ func TestAnAgentThatStopsWithStepsLeftIsReminded(t *testing.T) {
 
 func TestAChangeBeforeAnyoneWatchesIsReported(t *testing.T) {
 	x := newTool(t)
-	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] build\n")
+	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\nabout\n[~] build\n")
 	x.value("running")
 	test.Equal(t, x.run("check", "p", "ci", "cat "+x.tmp+"/value"), "ci now: running\n")
 	x.value("failed") // a fast CI
@@ -206,7 +206,7 @@ func TestAChangeBeforeAnyoneWatchesIsReported(t *testing.T) {
 
 func TestACheckAddedWhileChangedRuns(t *testing.T) {
 	x := newTool(t)
-	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] build\n")
+	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\nabout\n[~] build\n")
 	p := x.start("changed", "p")
 	x.until("watching", func() bool { return store.Watching(x.d) })
 	x.value("running")
@@ -235,7 +235,7 @@ func TestPRReportsOnlyThePartThatMoved(t *testing.T) {
 	test.Equal(t, store.Read(filepath.Join(x.d, "checks.tsv")), "api#7\ttldp pr-state acme/api#7\n")
 	test.Equal(t, x.run("pr-state", "acme/api#7"), "needs review · checks running · no open threads\nAdd export\n")
 	test.Equal(t, store.Read(filepath.Join(x.tmp, "calls")), "x\n")
-	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\n[~] a\n")
+	store.Write(filepath.Join(x.d, "STATUS.md"), "# T\nabout\n[~] a\n")
 	p := x.start("changed", "p")
 	x.settled()
 	x.value(reply(test.Pull("", [4]string{"unit", "FAILURE", "1", "COMPLETED"})))

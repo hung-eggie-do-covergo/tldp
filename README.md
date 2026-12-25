@@ -59,7 +59,7 @@ Eight review comments in five minutes, for one key press.
 
 - **An agent that wakes itself** when CI, a PR or any command you watch changes.
 - **A poke for you** when it needs an answer, or your PR has news.
-- **Everything at a glance:** steps, PRs, checks and scheduled tasks.
+- **Everything at a glance:** what the work is about, steps, PRs, checks and scheduled tasks.
 - **Answer its questions** and permission prompts from the pane.
 - **A checklist you can answer:** untick a step to have it checked again, add one, or approve one.
 - **Proof.** Give a step a command, and it is done when that passes, not when the agent says so.

@@ -251,7 +251,7 @@ func TestMovingBetweenTabs(t *testing.T) {
 	p.keys("\x1b[D", "\x1b[Z", "3") // before anything was drawn there are no tabs
 	p.see(t, 60, 30, tabbed...)
 	for _, x := range [][3]string{{"3", "failed", "two"}, {"\t", "two", "failed"}, {"5", "say yes", "two"}, {"\x1b[D", "two", "say yes"}, {"6", "same name", "failed"},
-		{"\x1b[C", "intro", "nothing"}, {"\x1b[Z", "same name", "intro"}, {"9", "same name", "intro"}, {"1", "intro", "nothing"}} {
+		{"\x1b[C", "intro", "nothing"}, {"\x1b[Z", "same name", "two"}, {"9", "same name", "two"}, {"1", "intro", "nothing"}} {
 		p.Input(x[0])
 		out := p.see(t, 60, 30, tabbed...)
 		test.Has(t, out, x[1])

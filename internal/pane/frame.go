@@ -132,6 +132,7 @@ type Frame struct {
 	Team          []team.Member
 	Lead          string // who leads this agent
 	Over          bool   // shown in another agent's pane
+	Everyone      bool   // shows all agents
 	Newer         string // a release to upgrade to
 
 	spin string
@@ -166,7 +167,12 @@ func (f Frame) draw() []string {
 	f.spin = string([]rune(spinner)[f.Tick%str.Size(spinner)])
 
 	doc, logs := status.CutLogs(f.Status)
-	head := f.head(doc)
+	rest, about := status.CutAbout(doc)
+	box, whole := f.about(status.Title(doc, f.Name), about)
+	head := f.head(doc, box)
+	if whole {
+		doc = rest
+	}
 	done, _ := status.Marks(doc)
 	var o overview
 	if len(f.Jobs) > 0 {
@@ -197,9 +203,36 @@ func (f Frame) draw() []string {
 	return lines[max(0, len(lines)-f.Height):] // the footer keeps to the bottom
 }
 
+const aboutRows = 4
+
+// about frames what the work is about, with the title in the border, so that a glance brings it back on every tab.
+// whole: nothing was left out. If not, or without room for the frame, it stays in the list as well.
+func (f Frame) about(title, text string) (rows []string, whole bool) {
+	if text == "" || f.Height < 20 || f.Width < 24 {
+		return []string{ui.Fit(title, f.Width, f.Known, "title")}, false
+	}
+	in := f.Width - 4
+	title = str.Short(title, in-2)
+	lines := ui.Wrap(text, in, f.Known, "", 0)
+	if whole = len(lines) <= aboutRows; !whole {
+		lines = lines[:aboutRows]
+		lines[aboutRows-1] = ui.Fit(str.Clean(lines[aboutRows-1])+" …", in, f.Known, "")
+	}
+	line := func(s string) string { return ui.Paint(s, "dim") }
+	rows = []string{line("╭─ ") + ui.Fit(title, in, f.Known, "title") + line(" "+strings.Repeat("─", f.Width-5-str.Size(title))+"╮")}
+	for _, l := range lines {
+		wide := 0
+		for _, ch := range str.Clean(l) {
+			wide += str.Columns(ch)
+		}
+		rows = append(rows, line("│ ")+l+str.Spaces(in-wide)+line(" │"))
+	}
+	return append(rows, line("╰"+strings.Repeat("─", f.Width-2)+"╯")), whole
+}
+
 // head is the title, the agent and the progress.
-func (f Frame) head(doc []string) []string {
-	head := []string{ui.Fit(status.Title(doc, f.Name), f.Width, f.Known, "title")}
+func (f Frame) head(doc, title []string) []string {
+	head := title
 	if f.Lead != "" && f.Height > 12 {
 		mark, does := "↑ led by "+f.Lead, "do:lead"
 		if f.Over {

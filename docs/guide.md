@@ -1,6 +1,6 @@
 # tl;dp guide
 
-[How waking works](#how-waking-works) · [Tabs](#tabs) · [Steps](#steps) · [Leading agents](#leading-agents) · [Review](#review) · [Configuration](#configuration) ·
+[How waking works](#how-waking-works) · [What it is about](#what-it-is-about) · [Tabs](#tabs) · [Steps](#steps) · [Leading agents](#leading-agents) · [Review](#review) · [Configuration](#configuration) ·
 [Terminals](#terminals) · [Safety](#safety) · [Tests](#tests)
 
 `tldp --help` lists every command.
@@ -27,6 +27,21 @@ If the agent isn't listening, `p` pokes it: that types a line into its terminal.
 you something or has exited.
 
 An agent restarted in a new terminal links itself the next time it runs either command.
+
+## What it is about
+
+The text right under the title in `STATUS.md`, up to the first list or heading, stays in a box at the top on every tab:
+
+```markdown
+# Save cards
+
+Cards can be saved without a charge. Three PRs, one per service, then a test on staging.
+
+- [x] Payment service
+```
+
+The agent writes it, and is reminded when it's missing. The box holds four lines; longer text is shown in full in **All**. A
+pane of fewer than 20 lines has no box. `tldp all` shows the first line of it under each agent, or else its title.
 
 ## Tabs
 

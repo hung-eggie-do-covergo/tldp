@@ -124,3 +124,15 @@ func TestAWatchWithoutStepsSaysSo(t *testing.T) {
 	x.steps("# T\n- [ ] a\n")
 	test.Equal(t, x.run("check", "p", "ci", "echo ok"), "ci now: ok\n")
 }
+
+func TestTheAgentIsAskedWhatItsWorkIsAbout(t *testing.T) {
+	x := newTool(t)
+	x.value("a")
+	x.run("check", "p", "v", "cat "+x.tmp+"/value")
+	x.steps("# T\n- [~] a\n")
+	x.value("b")
+	test.Has(t, x.run("changed", "p"), "doesn't say what this work is about")
+	x.steps("# T\nSaving cards.\n- [~] a\n")
+	x.value("c")
+	test.HasNot(t, x.run("changed", "p"), "doesn't say")
+}

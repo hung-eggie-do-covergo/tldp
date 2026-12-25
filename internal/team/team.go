@@ -96,6 +96,7 @@ func Tell(d, text string) {
 // Member is one delegated agent, as its lead sees it.
 type Member struct {
 	Name, Title string
+	About       string   // what its work is about
 	Who         *mux.Who // nil: not linked to a terminal yet
 	Done, All   int
 	Doing       string   // the step marked [~]
@@ -115,6 +116,7 @@ func Look(name string, last *mux.Who) Member {
 	status.Enforce(d, nil) // or a step nobody proved could count as done
 	doc, _ := status.CutLogs(status.Read(d))
 	m.Title = status.Title(doc, name)
+	_, m.About = status.CutAbout(doc)
 	m.Done, m.All = status.Marks(doc)
 	for i := range doc {
 		s := status.StepAt(doc, i)

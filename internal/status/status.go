@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,6 +48,39 @@ func Title(status []string, other string) string {
 		}
 	}
 	return other
+}
+
+var listed = regexp.MustCompile(`^\s*(?:[-*+] |\d+[.)] |\||>|\[[ x~]\])`)
+
+// CutAbout takes out what the agent wrote right under the title, up to the first heading or list: what the work is about.
+func CutAbout(status []string) (rest []string, about string) {
+	from := slices.IndexFunc(status, func(l string) bool { return strings.HasPrefix(l, "# ") }) + 1
+	to := from
+	for to < len(status) && !strings.HasPrefix(status[to], "#") && !listed.MatchString(status[to]) && status[to] != NoSteps {
+		to++
+	}
+	about = strings.Join(strings.Fields(strings.Join(status[from:to], " ")), " ")
+	if about == "" {
+		return status, ""
+	}
+	return slices.Concat(status[:from], status[to:]), about
+}
+
+// NoAbout asks the agent for it, if there are steps but nothing says what they are for.
+func NoAbout(status []string) string {
+	if _, about := CutAbout(status); about != "" || !HasSteps(status) {
+		return ""
+	}
+	return "(STATUS.md doesn't say what this work is about: add one or two sentences right under its title, for the user.)\n"
+}
+
+func HasSteps(status []string) bool {
+	for i := range status {
+		if StepAt(status, i) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // Sections splits STATUS.md at its headings. The part above the first one counts only if it has steps.
