@@ -11,6 +11,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/config"
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
+	"github.com/hung-eggie-do-covergo/tldp/internal/release"
 	"github.com/hung-eggie-do-covergo/tldp/internal/screen"
 	"github.com/hung-eggie-do-covergo/tldp/internal/session"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
@@ -52,7 +53,8 @@ type Pane struct {
 	lead      string // who leads this agent
 	lookNow   chan bool
 	program   program
-	renew     bool // it ends to restart as a new version
+	renew     bool   // it ends to restart as a new version
+	newer     string // a release that is newer than this
 
 	home     string // the pane's own name, while it shows another agent's
 	homeLive []*checks.Entry
@@ -166,6 +168,14 @@ func (p *Pane) poll() {
 			}
 		}
 		p.busy = false
+		updates := p.Config.Set.Updates
+		p.Mu.Unlock()
+		newer := ""
+		if updates {
+			newer = release.News()
+		}
+		p.Mu.Lock()
+		p.newer = newer
 		p.Mu.Unlock()
 		select {
 		case <-p.again:
@@ -392,7 +402,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	lines := Frame{
 		Name: p.name, Facts: p.facts, Status: numbered(status), Live: p.live, Team: p.team, Lead: p.lead, Over: p.home != "", Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(n, height-len(foot)-5),
-		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter,
+		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer,
 	}.draw()
 	if p.inMenu() {
 		p.coverWithMenu(lines, n, height-len(foot))

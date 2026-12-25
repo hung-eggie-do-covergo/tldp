@@ -132,6 +132,7 @@ type Frame struct {
 	Team          []team.Member
 	Lead          string // who leads this agent
 	Over          bool   // shown in another agent's pane
+	Newer         string // a release to upgrade to
 
 	spin string
 }
@@ -306,6 +307,10 @@ func (f Frame) foot() []string {
 	foot := []string{""}
 	if f.Unread {
 		foot = append(foot, ui.Paint("● unread note in the inbox", "warn"))
+	}
+	if f.Newer != "" && f.Height > 12 {
+		text := "↑ tldp " + f.Newer + " is out: click here, or upgrade from the menu"
+		foot = append(foot, ui.Clickable("do:upgrade", ui.Paint(str.Short(text, f.Width), "accent")))
 	}
 	return append(foot, f.Footer...)
 }

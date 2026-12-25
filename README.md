@@ -82,8 +82,8 @@ curl -fsSL https://raw.githubusercontent.com/hung-eggie-do-covergo/tldp/main/ins
 Or download it from the [releases](https://github.com/hung-eggie-do-covergo/tldp/releases), or build it with
 [Go](https://go.dev/dl/) 1.21 or newer: clone this repo and run `make install`.
 
-This puts `tldp` in `~/.local/bin`, and teaches Claude Code to use it, if you have that. `tldp upgrade` gets a newer release,
-and open panes restart as that by themselves.
+This puts `tldp` in `~/.local/bin`, and teaches Claude Code to use it, if you have that. The pane says when there is a newer
+release; `tldp upgrade` or a click installs it, and open panes restart as that by themselves.
 
 ### Set up your agent
 

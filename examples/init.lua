@@ -7,6 +7,7 @@ tldp.set{
   appearance = "auto",      -- auto follows the terminal's background; or light, dark
   notify = true,            -- tell you when the agent needs you or a PR has news
   mouse = true,             -- click and scroll; false leaves the mouse to the terminal
+  updates = true,           -- ask GitHub once a day for a newer release, and show it
   review = "builtin",       -- or editor (type in your $EDITOR), or tuicr
   side_by_side = false,     -- true opens reviews side by side
   old_after = 10,           -- show the age of the steps after this many minutes; 0 never does

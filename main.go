@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
+	"github.com/hung-eggie-do-covergo/tldp/internal/release"
 	"github.com/hung-eggie-do-covergo/tldp/internal/review"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/team"
@@ -117,6 +118,7 @@ func wantsHelp(args []string) bool {
 
 func main() {
 	args := os.Args[1:]
+	release.Version = version
 	if wantsHelp(args) {
 		fmt.Println(help)
 		return

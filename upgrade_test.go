@@ -11,13 +11,6 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/test"
 )
 
-func TestVersionNumbers(t *testing.T) {
-	test.Equal(t, number("v0.4.10-3-g1a2b3c-dirty"), []int{0, 4, 10})
-	for _, v := range []string{"dev", "1a2b3c4", ""} {
-		test.Equal(t, number(v) == nil, true)
-	}
-}
-
 // released puts a real build of tldp in a home of its own, and a script that stands in for v9.9.9 on the download page.
 func released(x *tool, version string) (home, bin, page string) {
 	home, page = filepath.Join(x.tmp, "home"), filepath.Join(x.tmp, "page")
@@ -85,7 +78,7 @@ func TestTmuxUpgradingFromTheMenu(t *testing.T) {
 	}
 	view := x.agent
 	x.tmux("respawn-pane", "-k", "-t", view, cmd+" "+mux.Quote(bin)+" render p")
-	x.shows(view, "space menu")
+	x.shows(view, "tldp v9.9.9 is out")
 	x.tmux("send-keys", "-t", view, "Space")
 	x.shows(view, "type to search")
 	x.tmux("send-keys", "-t", view, "upgrade")

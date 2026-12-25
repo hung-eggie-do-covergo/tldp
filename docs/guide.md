@@ -147,6 +147,7 @@ tldp.theme("mine", { extends = "gruvbox", dark = { bg = "#101014" } })
 | `notify = false` | no notifications |
 | `old_after = 20` | show how old the steps are after 20 minutes, not 10; `0` never does |
 | `mouse = false` | leave the mouse to the terminal |
+| `updates = false` | don't ask GitHub once a day for a newer release |
 
 `TLDP_HOME` moves the task folders (default `~/.agent_scratchpad`), and `TLDP_CONFIG` the config file.
 
