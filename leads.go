@@ -41,6 +41,7 @@ func teamCmd(lead string, rest []string) {
 // orchestrate is for an agent that is about to delegate, in any harness.
 func orchestrate(lead string, rest []string) {
 	checkNames(lead)
+	onlyPane(lead)
 	d := create(lead, strings.Join(rest, " "))
 	if mux.Here() == nil {
 		fmt.Printf("Not in Rex, tmux or herdr: ask the user to run this in another terminal: tldp render %s\n", lead)

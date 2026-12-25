@@ -129,6 +129,8 @@ func TestTmuxNoteWakesAndClose(t *testing.T) {
 	test.Has(t, x.run("open", "p"), filepath.Join(x.d, "STATUS.md"))
 	view := x.view("p")
 	test.Equal(t, view != x.agent, true)
+	test.Has(t, x.run("open", "q")+x.run("orchestrate", "q"), "you already have a pane here: p.")
+	test.Equal(t, store.Exists(filepath.Join(filepath.Dir(x.d), "q")), false)
 	x.shows(view, "cat · ")
 	waiting := x.start("wait", "p")
 	x.shows(view, "· listening")

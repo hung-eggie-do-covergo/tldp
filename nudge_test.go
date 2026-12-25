@@ -84,6 +84,7 @@ func TestAnAgentIsToldOnceWhenItsStepsAreOlderThanYourMessage(t *testing.T) {
 	test.Equal(t, time.Since(began) >= 300*time.Millisecond, true) // not right after the answer
 	p = x.start("wait", "p")
 	x.quiet(p, "twice about one message")
+	x.value(`{"result":{"pane":{"agent":"a","agent_status":"working"}}}`)
 	wrote(`{"type":"attachment","timestamp":%q,"attachment":{"type":"queued_command","origin":{"kind":"human"}}}`)
 	test.Has(t, x.end(p), "The user wrote to you after your last edit")
 }

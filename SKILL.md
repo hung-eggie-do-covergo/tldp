@@ -19,6 +19,7 @@ tldp check <name> "deploy" 'curl -fsS https://example.com/version'   # first out
 ```
 
 If the user already ran plain `tldp`, find its name with `tldp ls` (it is named after the folder) and use that.
+You have one pane for as long as you run: new work gets a section in it, not a second pane.
 Outside Rex, tmux and herdr, ask the user to run `tldp render <name>` in another terminal.
 
 Other things to watch, each woken for by `changed`:
@@ -63,7 +64,7 @@ When one fires: act on it, update STATUS.md, start it again. Never poll with `sl
 Then go on with the next open step. Don't stop to ask whether to continue: stop only when every step left waits for something,
 or for the user's yes.
 If you stop with steps open, none marked [~] and no `changed` running, `wait` wakes you once with the lines still open.
-It also wakes you once if you stop after the user wrote to you and you haven't edited STATUS.md since.
+It also tells you once, even while you work, if the user wrote to you and you haven't edited STATUS.md 5 minutes later.
 The pane shows "not listening" while no `wait` runs, so the user knows a note would sit unread.
 
 What you schedule with Claude Code's own tools (CronCreate, wakeups) shows up in the pane by itself. If you plan something for

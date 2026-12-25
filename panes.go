@@ -155,6 +155,16 @@ func showConfig() {
 	}
 }
 
+// onlyPane stops an agent that lost its context, and forgot the pane it has, from opening another.
+func onlyPane(name string) {
+	at := mux.Here()
+	for _, d := range store.Panes() {
+		if other := filepath.Base(d); at != nil && other != name && mux.AgentAt(d).ID() == at.Pane && mux.ViewAt(d).IsOpen() {
+			cli.Fail("you already have a pane here: %s. Use that one: give the new work its own section in %s, and run `tldp wait %s` in the background if it isn't running. To replace it, first run `tldp close %s`", other, filepath.Join(d, "STATUS.md"), other, other)
+		}
+	}
+}
+
 func open(name string, rest []string) {
 	tab, ratio := slices.Contains(rest, "--tab"), 35
 	if share := flag(&rest, "--ratio"); share != "" {
@@ -162,6 +172,7 @@ func open(name string, rest []string) {
 			cli.Fail("--ratio is the pane's share of the width, from 10 to 99")
 		}
 	}
+	onlyPane(name)
 	d, at := create(name, ""), mux.Here()
 	steps := filepath.Join(d, "STATUS.md")
 	if mux.ViewAt(d).IsOpen() {
@@ -175,7 +186,7 @@ func open(name string, rest []string) {
 	cli.Check(err)
 	cli.Check(store.Save(filepath.Join(d, ".view.json"), view))
 	cli.Check(store.Write(filepath.Join(d, ".block"), view.Pane))
-	fmt.Printf("opened %s in %s. Write the steps to %s\n", name, view.Pane, steps)
+	fmt.Printf("opened %s in %s. Write the steps to %s, and run `tldp wait %s` in the background\n", name, view.Pane, steps, name)
 }
 
 func closePane(name string) {

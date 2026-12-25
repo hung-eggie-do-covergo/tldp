@@ -16,7 +16,7 @@ import (
 // How long the agent has to be idle before it is reminded, and how often to look. The human may be reading its answer.
 var restFor, restLook = 5 * time.Minute, 15 * time.Second
 
-// rest notices an agent that stopped with a list that is behind, or with steps left that nothing will wake it for.
+// rest notices an agent whose list is behind, or that stopped with steps left that nothing will wake it for.
 type rest struct {
 	who          *mux.Who
 	idle, looked time.Time
@@ -35,6 +35,15 @@ func (r *rest) reminder(d string) string {
 	if at == nil {
 		return ""
 	}
+	f, jobs := filepath.Join(d, ".reminded"), r.plan.Read(at.Session, time.Now())
+	if time.Since(r.plan.Told) < restFor {
+		return ""
+	}
+	if r.plan.Told.After(edited(filepath.Join(d, "STATUS.md"))) && r.plan.Told.After(edited(f)) { // also while it works: that can take hours
+		return "(From tldp, not a note.) The user wrote to you after your last edit of STATUS.md. Compare the whole file with what they asked for\n" +
+			"and what you did since: add what is missing as steps, also when it is done, and tick what is over. If it is right as it is, leave it.\n" +
+			"Then go on with what you were doing.\n"
+	}
 	if r.who = at.Agent(r.who); r.who.State != "idle" {
 		r.idle = time.Time{}
 		return ""
@@ -45,15 +54,7 @@ func (r *rest) reminder(d string) string {
 	if time.Since(r.idle) < restFor {
 		return ""
 	}
-	f, doc := filepath.Join(d, ".reminded"), status.Read(d)
-	jobs := r.plan.Read(at.Session, time.Now())
-	if time.Since(r.plan.Told) < restFor { // a short answer can fall between two looks
-		return ""
-	}
-	if r.plan.Told.After(edited(filepath.Join(d, "STATUS.md"))) && r.plan.Told.After(edited(f)) {
-		return "(From tldp, not a note.) The user wrote to you after your last edit of STATUS.md. Compare the whole file with what they asked for\n" +
-			"and what you did since: add what is missing as steps, also when it is done, and tick what is over. If it is right as it is, leave it.\n"
-	}
+	doc := status.Read(d)
 	ticked, told := status.Ticked(doc)+".", store.Read(f)
 	if told == reminded {
 		store.Write(f, ticked)
