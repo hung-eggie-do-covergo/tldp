@@ -1,6 +1,7 @@
 package pane
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
@@ -10,12 +11,14 @@ import (
 // Clean text can't contain these. They tell dress what a row is, and never reach the screen.
 const headMark, yoursMark, proofMark, looseMark = "\x01", "\x02", "\x03", "\x04"
 
+var forYou = regexp.MustCompile(` *\(you\):?`)
+
 // spoken is the text of a line that waits on the human. On a surface the amber says so already.
 func spoken(text string) string {
 	if ui.Plain() {
 		return text
 	}
-	return strings.TrimSpace(strings.Replace(text, "(you)", "", 1))
+	return strings.TrimSpace(forYou.ReplaceAllString(text, ""))
 }
 
 // surfaces says whether there is room to spare for them.
@@ -44,16 +47,17 @@ func (f Frame) dress(body []string) (out []string) {
 			out, open = append(out, ui.Edge("▀", n, ui.Card)), false
 		}
 	}
+	over := func(i int) bool { // nothing more in this section
+		rest := strings.TrimLeft(strings.Join(body[i+1:], "\n"), "\n")
+		return rest == "" || strings.HasPrefix(rest, headMark) || strings.HasPrefix(rest, looseMark)
+	}
 	for i, l := range body {
 		head, yours := strings.Contains(l, headMark), strings.Contains(l, yoursMark)
-		if l == "" && glass {
-			rest := strings.TrimLeft(strings.Join(body[i:], "\n"), "\n")
-			if !open || rest == "" || strings.HasPrefix(rest, headMark) || strings.HasPrefix(rest, looseMark) { // the edges make the gap
-				shut()
-				continue
-			}
+		if l == "" && glass && (!open || over(i)) { // the edges make the gap
+			shut()
+			continue
 		}
-		loose := strings.HasPrefix(l, looseMark)
+		loose := strings.HasPrefix(l, looseMark) || head && over(i)
 		l = "  " + unmark.Replace(l)
 		if loose { // too short for a card of its own
 			shut()

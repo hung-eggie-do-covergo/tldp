@@ -31,6 +31,19 @@ func TestSurfacesNeedTheTerminalsColour(t *testing.T) {
 	test.Has(t, p.see(t, 60, 40, doc...), "Build ───")
 }
 
+func TestFinishedSectionsFoldFirstAndWithoutACard(t *testing.T) {
+	t.Setenv("COLORTERM", "truecolor")
+	p := testPane(t)
+	t.Cleanup(func() { ui.Look = "plain" })
+	p.Input(darkGround)
+	doc := []string{"# T", "## Old", "[x] a", "[x] b", "[x] c", "", "## Older", "[x] d", "", "## Build", "[x] e", "[ ] look (you); then go", "", "## Waiting on", "- (you): the button"}
+	got := p.see(t, 60, 26, doc...)
+	test.Matches(t, got, `\n  Old +✓ done\n  Older +✓ done\n▄{60}\n  Build +1/2  \n  ✓ e +\n▎ ● look; then go +\n`)
+	test.Matches(t, got, `▎ ● the button +\n`)
+	test.HasNot(t, got, "✓ a")
+	test.Has(t, p.see(t, 60, 60, doc...), "✓ a")
+}
+
 func TestSurfacesFitEverySizeAndCanBeClicked(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	testPane(t)

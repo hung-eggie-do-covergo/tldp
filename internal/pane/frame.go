@@ -337,7 +337,7 @@ func (f Frame) planned(own []string) []string {
 	}
 	lines := append([]string{"", heading("Scheduled", 0, 0, f.Width, f.Known)}, jobLines(f.Jobs, f.gone(), f.Width, time.UnixMilli(int64(f.Now*1000)))...)
 	if len(own) > 0 {
-		lines = append(append(lines, ""), steps(own, f.Width, f.Known, f.spin, true)...)
+		lines = append(append(lines, ""), steps(own, f.Width, f.Known, f.spin, foldNone)...)
 	}
 	return lines
 }
@@ -430,15 +430,17 @@ func (o overview) choose(tab string, done int) (above, doc []string, _ int) {
 	return slices.Concat(o.team, o.live, o.planned, gap, o.doing), o.status, done
 }
 
-// body puts the steps under what is above them. When that is too long, finished ones become a count.
+// body puts the steps under what is above them. When that is too long, finished sections fold first, then every finished step.
 func (f Frame) body(above, status []string, done, room int) []string {
 	in := f.inner()
-	body := f.dress(slices.Concat(above, []string{""}, steps(status, in.Width, f.Known, f.spin, true)))
-	if len(body) <= room || done == 0 || f.View.All {
-		return body
+	for _, fold := range []int{foldNone, foldSections} {
+		body := f.dress(slices.Concat(above, []string{""}, steps(status, in.Width, f.Known, f.spin, fold)))
+		if len(body) <= room || done == 0 || f.View.All {
+			return body
+		}
 	}
 	count := ui.Clickable("do:done", ui.Paint(ui.Icons["good"], "good")+" "+ui.Paint(fmt.Sprintf("%d done", done), "dim"))
-	return f.dress(slices.Concat(above, []string{"", looseMark + count}, steps(status, in.Width, f.Known, f.spin, false)))
+	return f.dress(slices.Concat(above, []string{"", looseMark + count}, steps(status, in.Width, f.Known, f.spin, foldSteps)))
 }
 
 // offer updates the tabs there are. A chosen one that is gone falls back to All.
