@@ -259,3 +259,15 @@ func TestAcceptingWhatTheAgentSaysIsDone(t *testing.T) {
 	p.keys("C")
 	test.Has(t, file(), "- [x] c ^s3\n")
 }
+
+func TestLettingTldpKeepTheSteps(t *testing.T) {
+	p, see, file, inbox := stepsPane(t)
+	test.Has(t, see(), "tldp can keep these steps")
+	p.do("convert", nil)
+	test.HasNot(t, see(), "tldp can keep these steps")
+	test.Has(t, see(), "2 steps only said to be done · shift+a accepts all")
+	test.Has(t, file(), "- [?] make it ^s1\n")
+	test.Has(t, inbox(), "tldp keeps your list from now on")
+	p.do("convert", nil)
+	test.Has(t, see(), "tldp keeps these steps already")
+}

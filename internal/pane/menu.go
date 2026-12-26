@@ -117,13 +117,15 @@ func (p *Pane) preview(theme string) {
 }
 
 // ofOne are the actions on one agent, which mean nothing where all are shown.
-var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true}
+var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true, "convert": true}
 
 // unavailable says why an action can't run now, or "".
 func (p *Pane) unavailable(action string) string {
 	switch {
 	case p.D == store.Root && p.member == "" && ofOne[action]:
 		return "Choose an agent first, with ↑ ↓ or a click."
+	case action == "convert" && status.Kept(p.D):
+		return "tldp keeps these steps already."
 	case action != "go" && action != "poke" && action != "review":
 		return ""
 	case p.who == nil:

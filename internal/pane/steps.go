@@ -206,6 +206,25 @@ func (p *Pane) clearDone() {
 	}
 }
 
+// convert ends that the agent edits its list itself.
+func (p *Pane) convert() {
+	if off := p.unavailable("convert"); off != "" {
+		p.say(off, 6)
+		return
+	}
+	said, _, tell, err := status.Convert(p.D)
+	if err != nil {
+		p.say(err.Error(), 6)
+		return
+	}
+	p.reread()
+	p.look()
+	p.send(tell)
+	if said > 0 {
+		p.say(str.Plural(said, "step")+" only said to be done · "+str.Or(p.Config.KeyOf("accept_done"), "the menu")+" accepts all", 10)
+	}
+}
+
 // addApproved adds a step the agent need not ask about. If the yes can't reach it, the step is added as any other.
 func (p *Pane) addApproved(what, text string) {
 	s, text := p.step, strings.TrimSpace(text)

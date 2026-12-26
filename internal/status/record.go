@@ -158,6 +158,24 @@ func Keep(d string) error {
 	})
 }
 
+// Convert is Keep for a list that an agent has edited until now. old: where it stays as it was. tell: what the agent has to know.
+func Convert(d string) (said int, old, tell string, err error) {
+	old = filepath.Join(d, "STATUS.old.md")
+	if err = store.Write(old, store.Read(filepath.Join(d, "STATUS.md"))); err != nil {
+		return
+	}
+	if err = Keep(d); err != nil {
+		return
+	}
+	_, said, _ = Marks(Read(d))
+	return said, old, fmt.Sprintf(`tldp keeps your list from now on. Your work stays the same, only how you change the list is different.
+Don't edit STATUS.md any more: an edit is put back. Read it to see each step's id, the word after ^.
+Before a step: tldp step %[1]s start ID. After it: tldp done %[1]s ID.
+A new one: tldp step %[1]s add "..." [--section "..."] [--proof 'CMD'] [--you]. The whole list: tldp plan %[1]s < FILE.
+A step without a proof is only "said done" until the user accepts it, so give it one where a command can show the result.
+All of it: tldp skill`, filepath.Base(d)), nil
+}
+
 // Plan replaces the whole list with what the agent wrote. It can't tick, approve or take over a step that way. gone: what it left out.
 func Plan(d, doc string) (gone []string, err error) {
 	rows := parse(doc)

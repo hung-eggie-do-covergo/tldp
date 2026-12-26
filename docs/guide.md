@@ -148,6 +148,18 @@ tldp done NAME tests                             # runs the command, and ticks t
   the code changes, but in a git repository the pane then says "code changed since".
 - The agent picks the command, so look at it: `true` would pass too.
 
+### Panes from before v0.8
+
+There the agent edits `STATUS.md` itself, so a step is done when it says so. An upgrade leaves such a list alone. A line at the
+bottom of the pane then offers to let tl;dp keep the steps: click it, or choose **Let tldp keep the steps** in the menu
+(`space`). `tldp convert NAME` does the same. You don't have to explain anything to the agent:
+
+- It gets a note with the new commands, and goes on with its work.
+- Its finished steps without a proof become *said done*. `A` accepts them all, if you trust them.
+- The list as it was stays in the pane's folder, as `STATUS.old.md`.
+
+A new pane needs none of this.
+
 ## Leading agents
 
 For an agent that delegates to others, each in its own terminal. Any agent that can run a command can do both parts, and the

@@ -147,6 +147,7 @@ type Facts struct {
 	Age          float64                 // of the steps, in seconds
 	Heard, Blind bool                    // whether a note wakes the agent, and whether it misses changed checks
 	Unread       int                     // notes
+	Edited       bool                    // by the agent itself, as in older panes
 	Proofs       map[string]status.Proof // by the step's id
 	Settled      map[string]float64      // when each was done, by its id
 	Code         map[string]string       // what the folders of the proofs hold now
@@ -412,6 +413,10 @@ func (f Frame) foot(sections, steps int) []string {
 	if f.Newer != "" && f.Height > 12 {
 		text := "↑ tldp " + f.Newer + " is out: click here, or upgrade from the menu"
 		foot = append(foot, ui.Clickable("do:upgrade", ui.Paint(str.Short(text, f.Width), "accent")))
+	}
+	if f.Edited && f.Height > 12 {
+		text := "↑ tldp can keep these steps: click here, or see the menu"
+		foot = append(foot, ui.Clickable("do:convert", ui.Paint(str.Short(text, f.Width), "accent")))
 	}
 	if sections+steps > 0 {
 		foot = append(foot, f.past(sections, steps))

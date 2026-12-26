@@ -91,7 +91,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `tldp step NAME add TEXT` | Adds a step at the end, prints its id, and tells the agent if someone else adds it. `--after STEP` or `--section NAME` says where, `--proof CMD` or `--check LABEL VALUE` what proves it. `--you`: it waits for you, and `--open FILE` is what you have to look at. |
 | `tldp step NAME start ID` | The agent is on that step now. |
 | `tldp step NAME remove STEP` | Takes a step out, and tells the agent if someone else does. `STEP` is an id or words from it. |
-| `tldp convert NAME` | For a pane from before v0.8: tl;dp keeps its list from now on. A finished step without a proof becomes said done. The old file stays as `STATUS.old.md`. |
+| `tldp convert NAME` | For a pane from before v0.8: tl;dp keeps its list from now on, and the agent is told how to change it. A finished step without a proof becomes said done. The old file stays as `STATUS.old.md`. |
 
 ### Agents that lead others
 
@@ -157,6 +157,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `home` | `top` | to the top |
 | `end` | `bottom` | to the bottom |
 | none | `refresh` | run every check now |
+| none | `convert` | let tl;dp keep the steps, in a pane from before v0.8 |
 | none | `upgrade` | install the latest release |
 | none | `down`, `up` | scroll one line |
 

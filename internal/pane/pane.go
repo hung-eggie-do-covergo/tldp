@@ -466,7 +466,7 @@ func (p *Pane) look() {
 		p.facts = Facts{Known: map[string]string{}}
 		return
 	}
-	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Settled: status.Settled(p.D), Code: p.code, Heard: store.Listening(p.D)}
+	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Settled: status.Settled(p.D), Code: p.code, Edited: !status.Kept(p.D), Heard: store.Listening(p.D)}
 	p.facts.Blind = !store.Watching(p.D) && slices.ContainsFunc(p.live, func(e *checks.Entry) bool { return !e.Settled() })
 }
 

@@ -134,15 +134,22 @@ func plan(name string, _ []string) {
 	}
 }
 
-// convert makes tldp keep a list that the agent has edited until now.
+// convert makes tldp keep a list that the agent has edited until now, and tells it.
 func convert(name string, _ []string) {
 	d := store.Folder(name, true)
 	if status.Kept(d) {
 		cli.Fail("tldp keeps the list of %s already", name)
 	}
-	old := filepath.Join(d, "STATUS.old.md")
-	cli.Check(store.Write(old, store.Read(filepath.Join(d, "STATUS.md"))))
-	cli.Check(status.Keep(d))
-	_, said, _ := status.Marks(status.Read(d))
-	fmt.Printf("tldp keeps this list now. %d of its finished steps have no proof, so they are said done.\nAs it was: %s\n%s", said, old, status.How(d))
+	said, old, tell, err := status.Convert(d)
+	cli.Check(err)
+	fmt.Printf("tldp keeps this list now. %d of its finished steps have no proof, so they are said done.\nAs it was: %s\n", said, old)
+	if sender() == name {
+		fmt.Println(tell)
+		return
+	}
+	heard, err := store.Deliver(d, sender(), tell)
+	cli.Check(err)
+	if !heard {
+		undelivered(name)
+	}
 }

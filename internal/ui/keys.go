@@ -153,6 +153,7 @@ var Actions = []Action{
 	{"clear_done", "Pane", "Clear finished steps", "Takes them out of the list for good. The same key again undoes it."},
 	{"theme", "Pane", "Change theme", "Shows each theme as you move through the list."},
 	{"reload", "Pane", "Reload init.lua", "Picks up changes to your keys, actions and themes."},
+	{"convert", "Pane", "Let tldp keep the steps", "For a list that the agent still edits itself. The agent hears what changes for it, and the old list is kept."},
 	{"upgrade", "Pane", "Upgrade tldp", "Installs the latest release, if there is a newer one. Every open pane then restarts as that."},
 	{"panel", "Pane", "Menu", "This menu."},
 	{"quit", "Pane", "Close", "Closes the pane. Its steps, checks and notes stay."},
