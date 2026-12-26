@@ -137,6 +137,7 @@ type Frame struct {
 	Everyone      bool   // shows all agents
 	Newer         string // a release to upgrade to
 	PastKey       string // shows finished work
+	AcceptKey     string // accepts what is said done
 
 	spin string
 }
@@ -286,11 +287,15 @@ func (f Frame) progress(done, said, all, mine int) string {
 	if !ui.Plain() {
 		most, track = 52, ui.Edge("━", 1, ui.Track)
 	}
-	long := max(5, min(most, f.Width-26), min(24, f.Width-12))
+	claim := ""
+	if said > 0 {
+		claim = fmt.Sprintf(" %s %d said done", saidIcon, said)
+	}
+	long := max(5, min(most, f.Width-26-str.Size(claim)), min(24, f.Width-12))
 	full, upTo, count := long*done/all, long*(done+said)/all, fmt.Sprintf(" %d/%d", done, all)
 	line := ui.Paint(strings.Repeat("━", full), "good") + ui.Paint(strings.Repeat("━", upTo-full), "accent") + strings.Repeat(track, long-upTo) + count
 	used := long + str.Size(count)
-	if claim := fmt.Sprintf(" %s %d said done", saidIcon, said); said > 0 && used+str.Size(claim) < f.Width {
+	if room := f.Width - used - 15*min(1, mine); str.Size(claim) < room { // what waits for you goes first
 		line += ui.Paint(claim, "accent")
 		used += str.Size(claim)
 	}
@@ -382,14 +387,24 @@ func (f Frame) past(sections, steps int) string {
 		text += " and " + str.Plural(steps, "more step")
 	}
 	n := f.inner().Width
-	icon, end := ui.Paint(ui.Icons["good"], "good"), " done"
+	icon, end, accept := ui.Paint(ui.Icons["good"], "good"), " done", ""
 	if _, said, _ := status.Marks(f.Status); said > 0 {
 		icon, end = ui.Paint(saidIcon, "accent"), " done or said done"
+		if f.AcceptKey != "" {
+			accept = f.AcceptKey + " accept all   "
+		}
 	}
 	text = str.Short(text+end, n-2)
+	if str.Size(text+accept+f.PastKey+" open")+3 > n {
+		accept = ""
+	}
 	line := icon + " " + text
-	if room := n - 2 - str.Size(text) - str.Size(f.PastKey+" open"); f.PastKey != "" && room > 0 {
-		line += str.Spaces(room) + ui.Paint(f.PastKey, "title") + ui.Paint(" open", "dim")
+	if room := n - 2 - str.Size(text) - str.Size(accept+f.PastKey+" open"); f.PastKey != "" && room > 0 {
+		line += str.Spaces(room)
+		if accept != "" {
+			line += ui.Paint(f.AcceptKey, "title") + ui.Paint(" accept all   ", "dim")
+		}
+		line += ui.Paint(f.PastKey, "title") + ui.Paint(" open", "dim")
 	}
 	if f.surfaces() {
 		line = ui.On("  "+line, f.Width, ui.Chip)

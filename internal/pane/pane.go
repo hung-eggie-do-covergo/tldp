@@ -452,7 +452,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	lines := Frame{
 		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts, p.view.All), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Everyone: p.D == store.Root, Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(asked, height-len(foot)-7),
-		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer, PastKey: p.Config.KeyOf("done"),
+		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer, PastKey: p.Config.KeyOf("done"), AcceptKey: p.Config.KeyOf("accept_done"),
 	}.draw()
 	if p.inMenu() {
 		p.coverWithMenu(lines, n, height-len(foot))
