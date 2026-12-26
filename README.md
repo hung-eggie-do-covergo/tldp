@@ -138,7 +138,8 @@ comments still wake the agent. `"editor"` opens the diff in your `$EDITOR`.
 
 ## More
 
-**[The guide](docs/guide.md)** covers review, tabs, configuration, what works in which terminal, and safety.
+- **[The guide](docs/guide.md)** explains how it works: waking, steps, review, leading agents, terminals and safety.
+- **[The reference](docs/reference.md)** lists every command, key, setting and file.
 
 ## Built with tl;dp
 

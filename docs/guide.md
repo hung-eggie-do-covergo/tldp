@@ -3,7 +3,7 @@
 [How waking works](#how-waking-works) · [What it is about](#what-it-is-about) · [Tabs](#tabs) · [Steps](#steps) · [Leading agents](#leading-agents) · [Review](#review) · [Configuration](#configuration) ·
 [Terminals](#terminals) · [Safety](#safety) · [Tests](#tests)
 
-`tldp --help` lists every command.
+[The reference](reference.md) lists every command, key, setting and file. `tldp --help` is the short version.
 
 ## How waking works
 

@@ -131,6 +131,8 @@ func (c *Config) Title(action, other string) string {
 	return other
 }
 
+var SettingNames = []string{"prefix", "theme", "appearance", "look", "review", "side_by_side", "notify", "mouse", "updates", "old_after"}
+
 func (c *Config) set(key string, v lua.LValue) error {
 	texts := map[string]*string{"prefix": &c.Set.Prefix, "theme": &c.Set.Theme, "appearance": &c.Set.Appearance, "look": &c.Set.Look, "review": &c.Set.Review}
 	flags := map[string]*bool{"side_by_side": &c.Set.SideBySide, "notify": &c.Set.Notify, "mouse": &c.Set.Mouse, "updates": &c.Set.Updates}
@@ -153,7 +155,7 @@ func (c *Config) set(key string, v lua.LValue) error {
 		}
 		c.Set.OldAfter = float64(n)
 	} else {
-		return fmt.Errorf("unknown setting %s; there are prefix, theme, appearance, look, review, side_by_side, notify, mouse, updates, old_after", key)
+		return fmt.Errorf("unknown setting %s; there are %s", key, strings.Join(SettingNames, ", "))
 	}
 	return nil
 }
