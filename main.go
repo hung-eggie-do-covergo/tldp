@@ -64,6 +64,8 @@ Set TLDP_HOME to keep the folders somewhere else.
                                 Claude Code agent changed; DIR reviews another folder
   tldp trees NAME [DIR...]      list those worktrees, or declare them (for other agents); --auto forgets them
   tldp skill                    print the skill that teaches an agent to use this
+  tldp badge [NAME] [--icon FILE | --logo FILE] [--color #RRGGBB] [--material glass|leather] [--out FILE]
+                                make a "Built with tl;dp" badge (SVG) for your project's README
   tldp upgrade                  install the latest release over this one; open panes restart as that by themselves
   tldp config                   print the keys and themes, and check init.lua
 
@@ -84,6 +86,7 @@ var alone = map[string]func(rest []string){
 	"--version":    func([]string) { fmt.Println("tldp", version) },
 	"skill":        func([]string) { fmt.Print(skill) },
 	"upgrade":      upgrade,
+	"badge":        badge,
 	"inbox":        inbox,
 	"recall":       recall,
 	"ls":           func([]string) { list() },
