@@ -8,6 +8,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/test"
+	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
 var tabbed = []string{"# T", "intro", "## Build: api", "[x] one", "[ ] two", "## Waiting on", "- you: say yes (you)", "## Live", "same name", "## Empty", ""}
@@ -74,7 +75,7 @@ func TestMovingBetweenTabs(t *testing.T) {
 func TestOverallProgressStaysWhileTheTabHasItsOwnCount(t *testing.T) {
 	p, status := tabPane(t), []string{"# T", "## A", "[x] a", "## B", "[x] b", "[ ] c"}
 	test.Has(t, p.see(t, 60, 30, status...), "━ 2/3")
-	p.Input("5")
+	p.Input("4")
 	test.Has(t, p.see(t, 60, 30, status...), "━ 2/3", " B 1/2 ")
 }
 
@@ -105,4 +106,36 @@ func TestManyLongTabsStayOnTwoLinesThatFit(t *testing.T) {
 			test.Equal(t, str.Size(test.Strip(l)) <= w, true)
 		}
 	}
+}
+
+func TestLookingBackAtFinishedWork(t *testing.T) {
+	p, status := testPane(t), []string{"# T", "## Old", "[x] dig", "note", "## Older", "[x] draw", "## Build", "[x] pour", "[ ] roof"}
+	see := func() string { return p.see(t, 60, 30, status...) }
+	click := func(does string) { p.Pointed(ui.Mouse{Kind: "click", Does: does, X: 9}) }
+	page := see()
+	test.Has(t, page, "2 sections done", "pour", "roof")
+	test.HasNot(t, page, "Old")
+
+	p.keys("\x1b[A", "\x1b[B", "\x1b[B", "\x1b[B") // to the last step, and then the line itself
+	test.Has(t, see(), "enter see what is done")
+	p.Input("\r")
+	test.Matches(t, see(), `(?s)Finished.*Old +1/1.*Older +1/1.*Still going.*Build +1/2`)
+	p.Input("draw") // finds a step
+	test.HasNot(t, see(), "Build  ")
+	p.Input("\r")
+	page = see()
+	test.Has(t, page, " Older 1/1 ", "✓ draw", "esc back")
+	test.HasNot(t, page, "roof")
+
+	p.Input("\x1b")
+	see()
+	test.Equal(t, []any{p.mode, p.pick, p.view.Tab}, []any{"past", 1, "All"})
+	click("row:0")
+	test.Has(t, see(), "✓ dig", "note")
+	p.Input("\x1b[D") // to a tab: it is over
+	test.HasNot(t, see(), "Old")
+	click("do:done")
+	test.Has(t, see(), "Older")
+	p.keys("\x1b", "\x1b")
+	test.HasNot(t, see(), "Old")
 }

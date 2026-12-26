@@ -50,6 +50,7 @@ type Pane struct {
 	asked     *mux.Ask // what the agent waits for the human to answer
 	team      []team.Member
 	member    string // the delegated agent the human is on
+	past      bool   // the human is on the line about finished work
 	lead      string // who leads this agent
 	lookNow   chan bool
 	program   program
@@ -129,6 +130,7 @@ func (p *Pane) agentChanged(old, new *mux.Who) {
 func (p *Pane) LookOnce() {
 	p.Took(checks.Results(p.D, false))
 	p.team = team.All(p.D, nil)
+	p.view.Tab, p.view.All = "All", true
 }
 
 func (p *Pane) Took(results []checks.Result) { p.live = p.settle(p.name, p.live, results) }
@@ -277,12 +279,14 @@ func (p *Pane) Typed(keys []ui.Key) {
 }
 
 func (p *Pane) press(key string) {
-	if key == "esc" && (len(p.seq) > 0 || p.step != nil || p.member != "" || p.home != "") {
+	if key == "esc" && (len(p.seq) > 0 || p.step != nil || p.member != "" || p.past || p.view.All || p.home != "") {
 		switch {
 		case len(p.seq) > 0:
 			p.seq = nil
-		case p.step != nil || p.member != "":
-			p.step, p.member = nil, ""
+		case p.step != nil || p.member != "" || p.past:
+			p.unchoose()
+		case p.view.All:
+			p.openPast()
 		default:
 			p.show(p.home)
 		}
@@ -326,6 +330,8 @@ func (p *Pane) footer(n, height int) (lines []string) {
 		return choose("answer")
 	case p.mode == "theme":
 		return choose("keep it")
+	case p.mode == "past":
+		return choose("open")
 	case p.mode == "agents":
 		return append(lines, ui.Bar([]ui.Hint{{"↑↓", "choose"}, {"enter", "go to it"}, {"tab", "see it here"}, {"esc", "back"}}, nil, n))
 	case p.mode != "":
@@ -374,6 +380,9 @@ func (p *Pane) hints() (keys, right []ui.Hint) {
 	if p.member != "" {
 		return append([]ui.Hint{{"enter", "see its steps"}}, p.keysFor([][2]string{{"go", "go to it"}, {"note", "note"}, {"review", "review"}})...), []ui.Hint{{"esc", "back"}}
 	}
+	if p.past {
+		return []ui.Hint{{"enter", "see what is done"}}, []ui.Hint{{"esc", "back"}}
+	}
 	add := func(action, does string, useful bool) {
 		if useful && p.unavailable(action) == "" {
 			keys = append(keys, p.keysFor([][2]string{{action, does}})...)
@@ -396,7 +405,9 @@ func (p *Pane) hints() (keys, right []ui.Hint) {
 	if p.view.Most > 0 && len(p.view.Steps) == 0 {
 		keys = append(keys, ui.Hint{"↑↓", "scroll"})
 	}
-	if p.home != "" {
+	if p.view.All {
+		right = []ui.Hint{{"esc", "back"}}
+	} else if p.home != "" {
 		right = []ui.Hint{{"esc", "back to " + shownName(p.home)}}
 	} else if key := p.Config.KeyOf("panel"); key != "" {
 		right = []ui.Hint{{key, "menu"}}
@@ -411,6 +422,8 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		p.view.Step = s.At
 	} else if i := p.memberAt(); i >= 0 {
 		p.view.Step = members + i
+	} else if p.past {
+		p.view.Step = pastLine
 	} else if p.typing() && p.mode != "note" {
 		p.enter("")
 		p.say("the agent just changed that step, look again", 6)
@@ -423,7 +436,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	lines := Frame{
 		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts.Proofs), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Everyone: p.D == store.Root, Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(asked, height-len(foot)-7),
-		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer,
+		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer, PastKey: p.Config.KeyOf("done"),
 	}.draw()
 	if p.inMenu() {
 		p.coverWithMenu(lines, n, height-len(foot))

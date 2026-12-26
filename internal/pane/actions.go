@@ -37,6 +37,8 @@ func (p *Pane) do(action string, args map[string]any) {
 		return
 	}
 	switch {
+	case p.past && action == "step_tick": // enter
+		p.openPast()
 	case number > 0:
 		p.runLua(number, args)
 	case isStep:
@@ -78,7 +80,10 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 	case "refresh":
 		hurry(p.again)
 	case "done":
-		p.view.All = !p.view.All
+		p.openPast()
+	case "past":
+		p.unchoose()
+		p.view.Tab, p.view.Scroll, p.view.All = arg(args, "name"), 0, true
 	case "reload":
 		p.configure()
 		if p.Config.Error == "" {
@@ -150,7 +155,8 @@ func (p *Pane) switchTab(to int, byPlace bool) {
 		to = (slices.Index(p.view.Tabs, p.view.Tab) + to + all) % all
 	}
 	if to < all {
-		p.view.Tab, p.view.Scroll, p.step, p.member = p.view.Tabs[to], 0, nil, ""
+		p.unchoose()
+		p.view.Tab, p.view.Scroll, p.view.All = p.view.Tabs[to], 0, false
 	}
 }
 

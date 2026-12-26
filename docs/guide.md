@@ -66,13 +66,22 @@ pane of fewer than 20 lines has no box. `tldp all` shows the first line of it un
 
 ## Tabs
 
-- Each `## heading` in `STATUS.md` gets a tab. The first tab shows everything.
+- Each `## heading` in `STATUS.md` gets a tab. The first tab shows everything that isn't finished.
 - **Now** is the short version: what needs you, what is broken, what is being done and what comes next.
 - A section called Log or History stays out of the overview. It only has a tab, at the end.
 - Switch with left and right, `Tab`, or `1` to `9`.
 - Red means a check fails. Yellow means a line is marked `(you)`. The top line counts those as "for you".
 - **Scheduled** comes from Claude Code's own record, so the agent does nothing for it. It warns you if the session has
   exited, because then the task won't run.
+
+### Finished work
+
+A section whose steps are all done leaves the list and the tabs. One line at the bottom of the pane counts those sections, always in the
+same place. In a section that still goes on, finished steps stay until there is no room for them; the line then counts them too.
+
+Press `d` or click the line, and a list opens of every section with finished work. Type to search it, also for a step.
+`Enter` or a click opens a section with all its steps, where every key works as usual: `x` on one brings it back to the list. `Esc`
+goes back.
 
 ## Steps
 

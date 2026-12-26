@@ -97,17 +97,14 @@ func nowLines(parts []status.Section, live []*checks.Entry, n int, known map[str
 	return
 }
 
-// What steps leaves out: nothing, the steps of finished sections, or every finished step.
-const foldNone, foldSections, foldSteps = 0, 1, 2
-
-// steps draws STATUS.md below its title.
+// steps draws STATUS.md below its title. fold leaves out the finished ones.
 // Bright is still to do, yellow is moving or waits on the human, dim is done or background.
-func steps(doc []string, n int, known map[string]string, spin string, fold int) (body []string) {
-	over, background := false, true // prose above the first heading, and sections that hold no steps
+func steps(doc []string, n int, known map[string]string, spin string, fold bool) (body []string) {
+	background := true // prose above the first heading, and sections that hold no steps
 	for i, l := range doc {
 		l, touch := touchable(l)
 		at := status.StepRow.FindStringSubmatchIndex(l)
-		if strings.HasPrefix(l, "# ") || at != nil && l[at[2]] == 'x' && (fold == foldSteps || fold == foldSections && over) {
+		if strings.HasPrefix(l, "# ") || at != nil && l[at[2]] == 'x' && fold {
 			continue
 		}
 		yours := strings.Contains(l, "(you)")
@@ -134,7 +131,7 @@ func steps(doc []string, n int, known map[string]string, spin string, fold int) 
 				}
 			}
 			ticked, all := status.Marks(rest)
-			over, background = all > 0 && ticked == all, all == 0 && !strings.HasPrefix(strings.ToLower(name), "wait")
+			background = all == 0 && !strings.HasPrefix(strings.ToLower(name), "wait")
 			body = append(body, heading(name, ticked, all, n, known))
 		case yours:
 			body = append(body, touch(hung(yoursMark+ui.Paint("●", "warn"), spoken(strings.TrimPrefix(strings.TrimLeft(l, " "), "- ")), n, known, "warn"))...)

@@ -107,7 +107,7 @@ type View struct {
 	Tabs         []string
 	Tab          string
 	Scroll, Most int
-	All          bool  // show finished steps
+	All          bool  // looks back at finished work, so nothing is left out
 	Step         int   // the chosen line of STATUS.md, or -1
 	Follow       bool  // scroll to it
 	Steps, Rows  []int // what can be chosen, and the row each starts on
@@ -135,6 +135,7 @@ type Frame struct {
 	Over          bool   // shown in another agent's pane
 	Everyone      bool   // shows all agents
 	Newer         string // a release to upgrade to
+	PastKey       string // shows finished work
 
 	spin string
 }
@@ -173,12 +174,15 @@ func (f Frame) draw() []string {
 	if whole {
 		doc = rest
 	}
-	done, _ := status.Marks(doc)
 	var o overview
 	if len(f.Jobs) > 0 {
 		doc, o.own = status.CutSection(doc, "Scheduled")
 	}
 	o.status, o.parts, o.logs = doc, status.Sections(doc), status.Sections(logs)
+	past := 0
+	if !f.View.All {
+		o.status, past = status.CutFinished(doc)
+	}
 	in := f.inner()
 	o.live, o.broken = in.live()
 	o.planned, o.doing = in.planned(o.own), in.doing()
@@ -196,12 +200,19 @@ func (f Frame) draw() []string {
 		}
 		head = append(head, f.dress(f.Asked)...)
 	}
-	foot := f.foot()
+	above, doc := o.choose(f.View.Tab)
+	foot := f.foot(past, 0)
+	body, folded := f.body(above, doc, f.Height-len(head)-len(foot))
+	if folded > 0 {
+		foot = f.foot(past, folded)
+	}
 	head = head[:min(len(head), max(1, f.Height-len(foot)))] // the keys, a note being typed and the menu always show
 	room := max(0, f.Height-len(head)-len(foot))
 
-	above, doc, done := o.choose(f.View.Tab, done)
-	body := f.View.window(f.body(above, doc, done, room), f.Width, room)
+	body = f.View.window(body, f.Width, room)
+	if v := f.View; past+folded > 0 && (len(v.Steps) > 0 || v.Most == 0) { // else the arrows scroll
+		v.Steps, v.Rows = append(v.Steps, pastLine), append(v.Rows, v.Most+len(body))
+	}
 	blank := make([]string, room-len(body))
 	lines := slices.Concat(head, body, blank, foot)
 	return lines[max(0, len(lines)-f.Height):] // the footer keeps to the bottom
@@ -337,7 +348,7 @@ func (f Frame) planned(own []string) []string {
 	}
 	lines := append([]string{"", heading("Scheduled", 0, 0, f.Width, f.Known)}, jobLines(f.Jobs, f.gone(), f.Width, time.UnixMilli(int64(f.Now*1000)))...)
 	if len(own) > 0 {
-		lines = append(append(lines, ""), steps(own, f.Width, f.Known, f.spin, foldNone)...)
+		lines = append(append(lines, ""), steps(own, f.Width, f.Known, f.spin, false)...)
 	}
 	return lines
 }
@@ -352,7 +363,33 @@ func (f Frame) doing() []string {
 	return lines
 }
 
-func (f Frame) foot() []string {
+const pastLine = members - 1 // stands for the line about finished work where a step is chosen
+
+// past is that line. It keeps to the bottom, so that finished work is always in the same place and never in the way.
+func (f Frame) past(sections, steps int) string {
+	text := str.Plural(sections, "section")
+	if sections == 0 {
+		text = str.Plural(steps, "step")
+	} else if steps > 0 {
+		text += " and " + str.Plural(steps, "more step")
+	}
+	n := f.inner().Width
+	text = str.Short(text+" done", n-2)
+	line := ui.Paint(ui.Icons["good"], "good") + " " + text
+	if room := n - 2 - str.Size(text) - str.Size(f.PastKey+" open"); f.PastKey != "" && room > 0 {
+		line += str.Spaces(room) + ui.Paint(f.PastKey, "title") + ui.Paint(" open", "dim")
+	}
+	if f.surfaces() {
+		line = ui.On("  "+line, f.Width, ui.Chip)
+	}
+	if f.View.Step == pastLine {
+		line = ui.Tint(line, 0, f.Width)
+	}
+	return ui.Clickable("do:done", line)
+}
+
+// foot is what always shows below the list. sections and steps: how many are done and left out of it.
+func (f Frame) foot(sections, steps int) []string {
 	foot := []string{""}
 	if f.Unread > 0 {
 		text := "● " + str.Plural(f.Unread, "unread note")
@@ -364,6 +401,9 @@ func (f Frame) foot() []string {
 	if f.Newer != "" && f.Height > 12 {
 		text := "↑ tldp " + f.Newer + " is out: click here, or upgrade from the menu"
 		foot = append(foot, ui.Clickable("do:upgrade", ui.Paint(str.Short(text, f.Width), "accent")))
+	}
+	if sections+steps > 0 {
+		foot = append(foot, f.past(sections, steps))
 	}
 	return append(foot, f.Footer...)
 }
@@ -390,6 +430,9 @@ func (f Frame) tabs(o overview) []Tab {
 		tabs = append(tabs, Tab{"Scheduled", strconv.Itoa(len(f.Jobs)), str.Or(styled("bad", f.gone()), styled("warn", mentionsYou(o.own)))})
 	}
 	for _, s := range o.parts {
+		if s.Finished() && !(f.View.All && s.Name == f.View.Tab) {
+			continue
+		}
 		t := Tab{Name: s.Name, Style: styled("warn", mentionsYou(s.Lines))}
 		if done, all := status.Marks(s.Lines); all > 0 {
 			t.Count = fmt.Sprintf("%d/%d", done, all)
@@ -399,7 +442,7 @@ func (f Frame) tabs(o overview) []Tab {
 	for _, s := range o.logs { // these show nowhere else
 		tabs, enough = append(tabs, Tab{Name: s.Name, Style: "dim"}), 0
 	}
-	if len(tabs) < enough || f.Height < 14 {
+	if !f.View.All && (len(tabs) < enough || f.Height < 14) {
 		return nil
 	}
 	return tabs
@@ -407,40 +450,38 @@ func (f Frame) tabs(o overview) []Tab {
 
 func mentionsYou(lines []string) bool { return strings.Contains(strings.Join(lines, "\n"), "(you)") }
 
-// choose gives what a tab shows: finished lines, the part of STATUS.md below them, and how many of its steps are done.
-func (o overview) choose(tab string, done int) (above, doc []string, _ int) {
+// choose gives what a tab shows: finished lines, and the part of STATUS.md below them.
+func (o overview) choose(tab string) (above, doc []string) {
 	gap := make([]string, min(1, len(o.doing))) // an empty line beside it, if it is there
 	switch {
 	case tab == "Now":
-		return slices.Concat(o.doing, gap, o.now), nil, 0
+		return slices.Concat(o.doing, gap, o.now), nil
 	case tab == "Agents" && o.team != nil:
-		return o.team, nil, 0
+		return o.team, nil
 	case tab == "Live":
-		return o.live, nil, 0
+		return o.live, nil
 	case tab == "Scheduled" && o.planned != nil:
-		return o.planned, nil, 0
+		return o.planned, nil
 	case tab != "All":
 		for _, s := range slices.Concat(o.parts, o.logs) {
 			if s.Name == tab {
-				done, _ = status.Marks(s.Lines)
-				return nil, slices.Concat([]string{"## " + s.Name}, s.Lines), done
+				return nil, slices.Concat([]string{"## " + s.Name}, s.Lines)
 			}
 		}
 	}
-	return slices.Concat(o.team, o.live, o.planned, gap, o.doing), o.status, done
+	return slices.Concat(o.team, o.live, o.planned, gap, o.doing), o.status
 }
 
-// body puts the steps under what is above them. When that is too long, finished sections fold first, then every finished step.
-func (f Frame) body(above, status []string, done, room int) []string {
-	in := f.inner()
-	for _, fold := range []int{foldNone, foldSections} {
-		body := f.dress(slices.Concat(above, []string{""}, steps(status, in.Width, f.Known, f.spin, fold)))
-		if len(body) <= room || done == 0 || f.View.All {
-			return body
-		}
+// body puts the steps under what is above them. When that is too long, the finished ones are left out: folded says how many.
+func (f Frame) body(above, doc []string, room int) (body []string, folded int) {
+	draw := func(fold bool) []string {
+		return f.dress(slices.Concat(above, []string{""}, steps(doc, f.inner().Width, f.Known, f.spin, fold)))
 	}
-	count := ui.Clickable("do:done", ui.Paint(ui.Icons["good"], "good")+" "+ui.Paint(fmt.Sprintf("%d done", done), "dim"))
-	return f.dress(slices.Concat(above, []string{"", looseMark + count}, steps(status, in.Width, f.Known, f.spin, foldSteps)))
+	body = draw(false)
+	if done, _ := status.Marks(doc); done > 0 && len(body) > room && !f.View.All {
+		return draw(true), done
+	}
+	return body, 0
 }
 
 // offer updates the tabs there are. A chosen one that is gone falls back to All.
@@ -450,7 +491,7 @@ func (v *View) offer(tabs []Tab) {
 		v.Tabs = append(v.Tabs, t.Name)
 	}
 	if !slices.Contains(v.Tabs, v.Tab) {
-		v.Tab = "All"
+		v.Tab, v.All = "All", false
 	}
 }
 

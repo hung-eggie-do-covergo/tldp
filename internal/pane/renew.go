@@ -32,7 +32,7 @@ func (p program) replaced() bool {
 
 // atRest says whether a restart would take nothing away from the human.
 func (p *Pane) atRest() bool {
-	return p.mode == "" && p.said == "" && p.step == nil && p.member == "" && p.home == "" && len(p.seq) == 0 && p.Lent == nil
+	return p.mode == "" && p.said == "" && p.step == nil && p.member == "" && !p.view.All && p.home == "" && len(p.seq) == 0 && p.Lent == nil
 }
 
 // restart goes on as the new version, in the same terminal.

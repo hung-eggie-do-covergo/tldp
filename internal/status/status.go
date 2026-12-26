@@ -99,6 +99,29 @@ func Sections(status []string) (kept []Section) {
 	return
 }
 
+// Finished says whether nothing is left of a section that had steps, for the agent or the human.
+func (s Section) Finished() bool {
+	done, all := Marks(s.Lines)
+	return all > 0 && done == all && ForYou(s.Lines) == 0
+}
+
+// CutFinished takes those sections out, and says how many there were.
+func CutFinished(status []string) (rest []string, n int) {
+	for len(status) > 0 {
+		end := 1
+		for end < len(status) && !strings.HasPrefix(status[end], "## ") {
+			end++
+		}
+		if strings.HasPrefix(status[0], "## ") && (Section{Lines: status[1:end]}).Finished() {
+			n++
+		} else {
+			rest = append(rest, status[:end]...)
+		}
+		status = status[end:]
+	}
+	return
+}
+
 var logName = regexp.MustCompile(`(?i)^((work|activity|session|progress|change) ?)?(log|history)s?$`)
 
 // CutLogs takes out what agents write for themselves: it has a tab, and is in no overview.

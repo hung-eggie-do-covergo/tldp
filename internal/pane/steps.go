@@ -80,7 +80,9 @@ func (p *Pane) typing() bool {
 	return p.mode != "" && p.mode != "ask" && !p.inMenu()
 }
 
-func (p *Pane) inMenu() bool { return p.mode == "panel" || p.mode == "theme" || p.mode == "agents" }
+func (p *Pane) inMenu() bool {
+	return p.mode == "panel" || p.mode == "past" || p.mode == "theme" || p.mode == "agents"
+}
 
 // chosen is the step the human is on, as it is now.
 func (p *Pane) chosen() *status.Step {
@@ -90,11 +92,13 @@ func (p *Pane) chosen() *status.Step {
 	return p.step
 }
 
+func (p *Pane) unchoose() { p.step, p.member, p.past = nil, "", false }
+
 // choose moves to the next step on screen (by 1 or -1), or scrolls when there is none that way.
 func (p *Pane) choose(by int) {
 	at, s := -1, p.chosen()
 	for i, n := range p.view.Steps {
-		if s != nil && n == s.At || s == nil && p.member != "" && n == members+p.memberAt() {
+		if s != nil && n == s.At || s == nil && p.member != "" && n == members+p.memberAt() || p.past && n == pastLine {
 			at = i
 		}
 	}
@@ -110,7 +114,10 @@ func (p *Pane) choose(by int) {
 		return
 	}
 	id := p.view.Steps[to]
-	if p.step, p.member, p.view.Follow = nil, "", true; id < members {
+	p.unchoose()
+	if p.view.Follow = true; id == pastLine {
+		p.past = true
+	} else if id < members {
 		p.step = status.StepAt(p.status, id)
 	} else if id -= members; id < len(p.team) {
 		p.member = p.team[id].Name

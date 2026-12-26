@@ -11,6 +11,7 @@ Every command, key, setting and file. [The guide](guide.md) explains how they wo
 | --- | --- | --- |
 | A pane with the agent's steps beside its terminal | `tldp` | [Steps](guide.md#steps) |
 | Answer in the pane: tick, untick, approve, add, comment | `↑` `↓`, then a key | [Steps](guide.md#steps) |
+| Look back at finished work | `d` | [Finished work](guide.md#finished-work) |
 | Open the link or file that a step is about | `o` | [Steps](guide.md#steps) |
 | Wake the agent with a note | `n`, `tldp note` | [How waking works](guide.md#how-waking-works) |
 | Wake it when a PR, CI, a deployment, an address or any command changes | `tldp pr`, `ci`, `deploy`, `url`, `check` | [Watching](#watching) |
@@ -137,7 +138,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `o` | `step_open` | open the link or file in it. With no step chosen: in the first one that waits for you |
 | `X` | `step_remove` | take it out |
 | `C` | `clear_done` | clear all finished steps; again to undo |
-| `d` | `done` | show or fold finished steps |
+| `d` | `done` | show finished work, by section |
 | `space`, `:` or `?` | `panel` | the menu |
 | `t` | `theme` | try the themes |
 | `R` | `reload` | read `init.lua` again |

@@ -58,12 +58,12 @@ func (p *Pane) Pointed(e ui.Mouse) {
 			p.show(p.team[step].Name)
 		}
 	case step >= 0:
-		p.member = ""
 		again := p.step != nil && p.step.At == step
+		p.unchoose()
 		if p.step = status.StepAt(p.status, step); again || e.X < 2 { // the box itself, or a second click
 			p.ask("tick")
 		}
 	default:
-		p.step, p.member = nil, ""
+		p.unchoose()
 	}
 }

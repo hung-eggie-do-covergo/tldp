@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
+	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/team"
@@ -150,6 +151,8 @@ func (p *Pane) choices() (found []Row) {
 		rows = p.themeRows
 	case "agents":
 		rows = p.agentRows
+	case "past":
+		rows = p.pastRows
 	}
 	words := strings.Fields(strings.ToLower(p.text))
 	for _, x := range rows() {
@@ -166,6 +169,42 @@ func (p *Pane) themeRows() (rows []Row) {
 		rows = append(rows, Row{Group: "Themes", Title: t, Action: "theme", Args: map[string]any{"name": t}})
 	}
 	return
+}
+
+// pastRows lists the sections with finished steps, those that are over first.
+func (p *Pane) pastRows() (rows []Row) {
+	doc, _ := status.CutLogs(p.status)
+	going := []Row{}
+	for _, s := range status.Sections(doc) {
+		texts := []string{}
+		for i := range s.Lines {
+			if x := status.StepAt(s.Lines, i); x != nil && x.Done() {
+				texts = append(texts, x.Text)
+			}
+		}
+		_, all := status.Marks(s.Lines)
+		x := Row{"Finished", s.Name, fmt.Sprintf("%d/%d", len(texts), all), "past", map[string]any{"name": s.Name}, strings.Join(texts, str.Sep), ""}
+		if s.Finished() {
+			rows = append(rows, x)
+		} else if len(texts) > 0 {
+			x.Group = "Still going"
+			going = append(going, x)
+		}
+	}
+	return append(rows, going...)
+}
+
+// openPast shows that list, on the section that was open.
+func (p *Pane) openPast() {
+	p.enter("past")
+	rows := p.pastRows()
+	if len(rows) == 0 {
+		p.enter("")
+		p.say("nothing is finished yet", 6)
+	} else if p.view.All {
+		p.pick = max(0, slices.IndexFunc(rows, func(x Row) bool { return x.Title == p.view.Tab }))
+		p.view = View{}
+	}
 }
 
 func (p *Pane) actionRows() (rows []Row) {
@@ -219,6 +258,8 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 		name = " Themes "
 	} else if p.mode == "agents" {
 		name = " Agents "
+	} else if p.mode == "past" {
+		name = " Finished work "
 	}
 	out := []string{ui.Paint("┌─", "dim") + ui.Paint(name, "title") + ui.Paint(strings.Repeat("─", wide-3-str.Size(name))+"┐", "dim")}
 	if typed := str.Last(p.text, inner-3); typed != "" {
@@ -246,11 +287,12 @@ func (p *Pane) menuRows(rows []Row, at, inner int) (listed []string, chosen int)
 		return []string{menuLine(ui.Paint("nothing matches", "dim"), 15, inner)}, 0
 	}
 	empty := menuLine("", 0, inner)
-	if p.mode != "panel" {
+	grouped := p.mode == "panel" || p.mode == "past"
+	if !grouped {
 		listed = append(listed, empty)
 	}
 	for i, x := range rows {
-		if p.mode == "panel" && (i == 0 || rows[i-1].Group != x.Group) {
+		if grouped && (i == 0 || rows[i-1].Group != x.Group) {
 			listed = append(listed, empty, menuLine(ui.Paint(x.Group, "accent"), str.Size(x.Group), inner))
 		}
 		if i == at {

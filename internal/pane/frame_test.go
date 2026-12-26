@@ -75,7 +75,7 @@ func TestTheFooterSurvivesAFullPane(t *testing.T) {
 
 func TestAShortPaneFoldsFinishedStepsFirst(t *testing.T) {
 	f := Frame{Name: "n", Status: []string{"# T", "[x] one", "[x] two", "[ ] three", "## Waiting on", "- you"}, Width: 40, Height: 8}.draw()
-	test.Equal(t, test.StripAll(f[3:7]), "✓ 2 done\n○ three\nWaiting on "+strings.Repeat("─", 29)+"\n- you")
+	test.Equal(t, test.StripAll(f[3:]), "○ three\nWaiting on "+strings.Repeat("─", 29)+"\n- you\n\n✓ 2 steps done")
 }
 
 func TestFramesFitEverySize(t *testing.T) {

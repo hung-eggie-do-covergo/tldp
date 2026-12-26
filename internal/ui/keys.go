@@ -148,7 +148,7 @@ var Actions = []Action{
 	{"go", "Agent", "Go to the agent", "Switches to the terminal the agent runs in."},
 	{"poke", "Agent", "Poke", "Types a line into the agent's terminal, for when it isn't listening."},
 	{"refresh", "Pane", "Check again now", "Runs every check without waiting for the next minute."},
-	{"done", "Pane", "Show or fold finished steps", "Finished steps fold into one line when the pane is too short for everything."},
+	{"done", "Pane", "Show finished work", "Each section with what is done in it. Choose one to see it. You can also search for a step."},
 	{"clear_done", "Pane", "Clear finished steps", "Takes them out of the list for good. The same key again undoes it."},
 	{"theme", "Pane", "Change theme", "Shows each theme as you move through the list."},
 	{"reload", "Pane", "Reload init.lua", "Picks up changes to your keys, actions and themes."},
