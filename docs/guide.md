@@ -4,6 +4,7 @@
 [Terminals](#terminals) · [Safety](#safety) · [Tests](#tests)
 
 [The reference](reference.md) lists every command, key, setting and file. `tldp --help` is the short version.
+[How it works](design.md) explains the design.
 
 ## How waking works
 

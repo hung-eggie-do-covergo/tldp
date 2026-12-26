@@ -140,6 +140,7 @@ comments still wake the agent. `"editor"` opens the diff in your `$EDITOR`.
 
 - **[The guide](docs/guide.md)** explains how it works: waking, steps, review, leading agents, terminals and safety.
 - **[The reference](docs/reference.md)** lists every command, key, setting and file.
+- **[How it works](docs/design.md)** explains the design: the files, waking, checks, proof and limits.
 
 ## Built with tl;dp
 

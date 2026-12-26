@@ -60,8 +60,8 @@ Each of these adds a check, or replaces the one with the same label. It prints t
 
 | Command | It says |
 | --- | --- |
-| `tldp pr NAME OWNER/REPO#NUM` | The state of a pull request, in parts: its review (`needs review`, `approved`, `changes requested`, `no review required`), `checks running`, `checks passed` or `checks failed`, open threads, and `draft`, `merge conflicts` or `behind base`. At the end `merged` or `closed`. A URL works too. |
-| `tldp ci NAME OWNER/REPO [BRANCH]` | `checks passed`, `checks failed`, `checks running` or `no checks`, then `at` and the commit. Without a branch: the main one. |
+| `tldp pr NAME OWNER/REPO#NUM` | The state of a pull request, in parts: its review (`needs review`, `approved`, `changes requested`, `no review required`), `checks running`, `checks passed` or, for example, `2 checks failed`, open threads, and `draft`, `merge conflicts` or `behind base`. At the end `merged` or `closed`. A URL works too. |
+| `tldp ci NAME OWNER/REPO [BRANCH]` | `checks passed`, `checks running`, `no checks` or, for example, `2 checks failed`, then `at` and the commit. Without a branch: the main one. |
 | `tldp deploy NAME OWNER/REPO ENVIRONMENT` | `deployed`, `deploying` or `failed`, then `at` and the commit. `none yet` if there was none. |
 | `tldp url NAME URL` | `up`, or `down` with the reason. |
 | `tldp check NAME LABEL CMD` | The first line that your shell command prints. Quote `CMD` as one argument. |
