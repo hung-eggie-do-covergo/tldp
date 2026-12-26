@@ -107,7 +107,7 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 
 func (p *Pane) browse(url string) {
 	if err := ui.Browse(url); err != nil {
-		p.say("could not open "+url+": is it still there?", 8)
+		p.say("not opened: "+err.Error(), 10)
 	}
 }
 

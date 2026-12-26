@@ -2,6 +2,8 @@ package ui
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -45,6 +47,37 @@ func TestLinks(t *testing.T) {
 	test.Equal(t, urls("and/or/else 1/2/3 docs/a/b.md /compact ./x/y", known), []string(nil))
 	test.Equal(t, test.Strip(Fit("see /a/b/v5.mp4.", 40, nil, "")), "see v5.mp4.")
 	test.Equal(t, test.Strip(Fit("abc web#2106 tail", 10, known, "")), "abc web#2…")
+}
+
+func TestOpeningOnTheComputerThatShowsThePane(t *testing.T) {
+	d, _ := filepath.EvalSymlinks(t.TempDir())
+	os.WriteFile(filepath.Join(d, "rex"), []byte("#!/bin/sh\necho \"$@\" >> "+d+"/said\ncase $2 in *bad*) echo no client >&2; exit 1 ;; esac\n"), 0o755)
+	for _, name := range []string{"my cut.mp4", "run.command"} {
+		os.WriteFile(filepath.Join(d, name), nil, 0o755)
+	}
+	os.Symlink(filepath.Join(d, "run.command"), filepath.Join(d, "notes.txt"))
+	t.Setenv("PATH", d+":"+os.Getenv("PATH"))
+	t.Setenv("REX_BLOCK", "block:1")
+	fails := func(url, why string) {
+		t.Helper()
+		if err := Browse(url); err == nil || !strings.Contains(err.Error(), why) {
+			t.Errorf("%s: %v", url, err)
+		}
+	}
+	test.Equal(t, Browse(fileURL(d+"/my cut.mp4")), nil)
+	test.Equal(t, Browse("https://x.y/z"), nil)
+	fails(fileURL(d+"/run.command"), "only pictures")
+	fails(fileURL(d+"/notes.txt"), "only pictures") // it leads to the script
+	fails(fileURL(d+"/gone.mp4"), "there is no")
+	said, _ := os.ReadFile(d + "/said")
+	test.Equal(t, string(said), "open "+d+"/my cut.mp4\nopen https://x.y/z\n")
+	fails("https://bad", "no client")
+	t.Setenv("REX_BLOCK", "")
+	t.Setenv("TMUX", "/none,1,0")
+	os.WriteFile(filepath.Join(d, "tmux"), []byte("#!/bin/sh\necho \"$@\" >> "+d+"/said\necho SSH_CONNECTION=1\n"), 0o755)
+	fails(fileURL(d+"/my cut.mp4"), "another computer")
+	said, _ = os.ReadFile(d + "/said")
+	test.Has(t, string(said), "set-buffer -w -- "+d+"/my cut.mp4\n")
 }
 
 func TestWrapKeepsEveryWordAndLink(t *testing.T) {

@@ -91,7 +91,11 @@ Choose a step with up and down, or click it. Each key opens a line where you can
 
 A URL, a PR such as `api#12` or the full path of a file in a line is a link: click it, or press `o`. With no
 step chosen, `o` opens the first one that waits for you, and the bar at the bottom names it. Videos, pictures, sound,
-PDFs, web pages and text open. Any other file is only shown in its folder, since opening it could run it.
+PDFs, web pages and text open. No other file does, since opening it could run it.
+
+In Rex it opens on the computer you are looking at, also when the pane runs on another one: Rex sends the file over. It does the
+same for a page on `localhost`. tmux and herdr can't send anything over: over SSH, `o` copies the address to the clipboard of
+the computer you are at, if your terminal allows that.
 
 `STATUS.md` changes at once, and the agent gets a note. An approval, `Tab` included, is different: it is typed into the
 agent's own terminal, because any program can write a note, so agents don't take one as a yes. In tmux you press Enter there
