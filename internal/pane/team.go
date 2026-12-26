@@ -39,7 +39,7 @@ func (f Frame) teamLines() (body []string) {
 		pad, count = max(pad, str.Size(m.Name)), max(count, str.Size(fmt.Sprintf("%d/%d", m.Done, m.All)))
 	}
 	pad = min(pad, f.Width/3)
-	body = []string{"", heading("Agents", finished, len(f.Team), f.Width, f.Known)}
+	body = []string{"", heading("Agents", finished, 0, len(f.Team), f.Width, f.Known)}
 	for i, m := range f.Team {
 		icon, tone, text, style := "○", "dim", m.State(), "dim"
 		switch word, _, _ := strings.Cut(text, " "); word {
@@ -179,14 +179,14 @@ func (p *Pane) agentRows() (rows []Row) {
 			continue
 		}
 		doc := status.Read(store.Dir(name))
-		done, all := status.Marks(doc)
+		done, said, all := status.Marks(doc)
 		detail := status.Title(doc, "")
 		if i == 0 {
 			detail = "Leads. " + detail
 		}
 		count := ""
 		if all > 0 {
-			count = fmt.Sprintf("%d/%d", done, all)
+			count = fmt.Sprintf("%d/%d", done+said, all)
 		}
 		rows = append(rows, Row{Group: "Agents", Title: name, Key: count, Action: "agent", Args: map[string]any{"name": name}, Detail: detail})
 	}

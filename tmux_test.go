@@ -199,7 +199,7 @@ func TestTmuxPlainCommand(t *testing.T) {
 	project := filepath.Join(x.tmp, "my project")
 	os.Mkdir(project, 0o755)
 	in := func(cwd string, args ...string) string { return x.end(x.startIn(cwd, args...)) }
-	test.Has(t, in(project), "my-project/STATUS.md")
+	test.Has(t, in(project), "tldp plan my-project")
 	test.Matches(t, x.run("ls"), `my-project +running +open`)
 	x.shows(x.view("my-project"), "my-project")
 	test.Has(t, in(project), "my-project is already open")

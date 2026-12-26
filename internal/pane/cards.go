@@ -114,7 +114,7 @@ func checkLine(e *checks.Entry, pad, n int, known map[string]string, now float64
 	if e.Val == nil {
 		val, code = e.Error, 1
 	}
-	c := checks.Colour(val, code)
+	c := checks.Colour(e.Cmd, val, code)
 	icon, room, stale := ui.Icons[c], max(8, n-pad-10), e.Fails > 0 && e.Val != nil
 	if c == "warn" && waiting.MatchString(val) {
 		icon = spin

@@ -10,23 +10,26 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
-var StepRow = regexp.MustCompile(`^\s*(?:[-*] )?\[([ x~])\]`)
+var StepRow = regexp.MustCompile(`^\s*(?:[-*] )?\[([ x~?])\]`)
 
 type Section struct {
 	Name  string
 	Lines []string
 }
 
-func Marks(lines []string) (done, all int) {
+// Marks counts the steps. said: the agent says that they are done, and nothing proves it.
+func Marks(lines []string) (done, said, all int) {
 	for _, l := range lines {
 		if m := StepRow.FindStringSubmatch(l); m != nil {
 			all++
-			if m[1] == "x" {
+			switch m[1] {
+			case "x":
 				done++
+			case "?":
+				said++
 			}
 		}
 	}
@@ -34,7 +37,7 @@ func Marks(lines []string) (done, all int) {
 }
 
 func Read(d string) []string {
-	lines := str.Lines(store.Read(filepath.Join(d, "STATUS.md")))
+	lines := str.Lines(load(d))
 	for i := range lines {
 		lines[i] = str.Clean(lines[i])
 	}
@@ -50,7 +53,7 @@ func Title(status []string, other string) string {
 	return other
 }
 
-var listed = regexp.MustCompile(`^\s*(?:[-*+] |\d+[.)] |\||>|\[[ x~]\])`)
+var listed = regexp.MustCompile(`^\s*(?:[-*+] |\d+[.)] |\||>|\[[ x~?]\])`)
 
 // CutAbout takes out what the agent wrote right under the title, up to the first heading or list: what the work is about.
 func CutAbout(status []string) (rest []string, about string) {
@@ -66,7 +69,7 @@ func CutAbout(status []string) (rest []string, about string) {
 // NoAbout asks the agent for it, if there are steps but nothing says what they are for.
 func NoAbout(status []string) string {
 	_, about := CutAbout(status)
-	if _, steps := Marks(status); about != "" || steps == 0 {
+	if _, _, steps := Marks(status); about != "" || steps == 0 {
 		return ""
 	}
 	return "(STATUS.md doesn't say what this work is about: add one or two sentences right under its title, for the user.)\n"
@@ -85,7 +88,7 @@ func Sections(status []string) (kept []Section) {
 	}
 	used := map[string]bool{"All": true, "Now": true, "Live": true}
 	for i, s := range found {
-		if _, steps := Marks(s.Lines); i == 0 && steps == 0 || strings.TrimSpace(strings.Join(s.Lines, "")) == "" {
+		if _, _, steps := Marks(s.Lines); i == 0 && steps == 0 || strings.TrimSpace(strings.Join(s.Lines, "")) == "" {
 			continue
 		}
 		s.Name = str.Or(s.Name, "Untitled")
@@ -101,8 +104,8 @@ func Sections(status []string) (kept []Section) {
 
 // Finished says whether nothing is left of a section that had steps, for the agent or the human.
 func (s Section) Finished() bool {
-	done, all := Marks(s.Lines)
-	return all > 0 && done == all && ForYou(s.Lines) == 0
+	done, said, all := Marks(s.Lines)
+	return all > 0 && done+said == all && ForYou(s.Lines) == 0
 }
 
 // CutFinished takes those sections out, and says how many there were.
@@ -173,7 +176,7 @@ const Stale = 30 * 60 // seconds after which the agent is told that its steps ar
 // StepsAge gives the seconds since STATUS.md was edited, or 0 if no step is open.
 func StepsAge(d string) float64 {
 	info, err := os.Stat(filepath.Join(d, "STATUS.md"))
-	if done, all := Marks(Read(d)); err != nil || done == all {
+	if done, said, all := Marks(Read(d)); err != nil || done+said == all {
 		return 0
 	}
 	return time.Since(info.ModTime()).Seconds()

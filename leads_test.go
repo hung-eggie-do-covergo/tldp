@@ -19,7 +19,7 @@ func leads(t *testing.T) (x *tool, state func(who, s string), steps func(who, do
 	state = func(who, s string) {
 		store.Replace(filepath.Join(x.tmp, who), `{"result":{"pane":{"agent":"a","agent_status":"`+s+`"}}}`)
 	}
-	steps = func(who, doc string) { store.Replace(filepath.Join(x.tmp, "root", who, "STATUS.md"), doc) }
+	steps = func(who, doc string) { byHand(filepath.Join(x.tmp, "root", who), doc) }
 	state("api", "working")
 	state("web", "working")
 	test.Has(t, x.run("team", "p", "add", "api", "--pane", "api", "--cwd", "/shop/api", "The", "endpoint"),
@@ -100,7 +100,7 @@ func TestTmuxLeadingAgents(t *testing.T) {
 	x.until("cat", func() bool { return x.tmux("display-message", "-p", "-t", worker, "#{pane_current_command}") == "cat" })
 	x.run("team", "p", "add", "api", "--pane", worker)
 	d := filepath.Join(x.tmp, "root", "api")
-	store.Write(filepath.Join(d, "STATUS.md"), "# Endpoint\n- [ ] handler\n- [ ] tests\n")
+	byHand(d, "# Endpoint\n- [ ] handler\n- [ ] tests\n")
 	test.Has(t, x.run("team", "p"), "api: stopped with 2 steps open")
 	x.run("open", "p")
 	view := x.view("p")
@@ -141,7 +141,7 @@ func TestOrchestrateAndJoin(t *testing.T) {
 	}
 	api, other := worker(), worker()
 	x.set("TMUX_PANE", api)
-	test.Has(t, x.run("join", "shop", "api", "The", "API"), `You are "api", led by "shop"`, "api/STATUS.md", "TLDP_FROM=api tldp note shop")
+	test.Has(t, x.run("join", "shop", "api", "The", "API"), `You are "api", led by "shop"`, "tldp plan api", "TLDP_FROM=api tldp note shop")
 	test.Has(t, x.run("join", "shop", "api"), `You are "api"`)
 	x.set("TMUX_PANE", other)
 	test.Has(t, x.run("join", "shop", "api"), "another agent's pane")

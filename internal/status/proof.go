@@ -18,6 +18,7 @@ type Proof struct {
 	Dir     string  `json:"dir,omitempty"` // where the command runs
 	Check   string  `json:"check,omitempty"`
 	Value   string  `json:"value,omitempty"`
+	Code    string  `json:"code,omitempty"`   // what the work tree held then
 	Passed  float64 `json:"passed,omitempty"` // when; 0 is not yet
 	ByHuman bool    `json:"by_human,omitempty"`
 	Held    bool    `json:"held,omitempty"`    // the human unticked it, so the check may not tick it again
@@ -78,14 +79,16 @@ func Proven(d, id string, ran Proof, passed bool) error {
 		}
 		if has {
 			if p.Passed, p.ByHuman = 0, false; passed {
-				p.Passed = proc.Now()
+				p.Passed, p.Code = proc.Now(), ran.Code
 			}
 			all[id] = p
 			if err := store.Save(proofFile(d), all); err != nil {
 				return err
 			}
 		}
-		if passed {
+		if passed && !has && Kept(d) {
+			return s.change(d, "say", "")
+		} else if passed {
 			return s.change(d, "tick", "")
 		} else if s.Done() { // an open one may be marked as being worked on
 			return s.change(d, "untick", "")
@@ -110,6 +113,9 @@ func (s *Step) byHuman(d string, ticked bool) error {
 
 // Enforce unticks steps that nothing proved, and ticks those whose check says so. values: what the checks say, if known.
 func Enforce(d string, values map[string]string) error {
+	if err := putBack(d); err != nil {
+		return err
+	}
 	if !store.Exists(proofFile(d)) {
 		return nil
 	}
@@ -128,7 +134,7 @@ func Enforce(d string, values map[string]string) error {
 						return err
 					}
 				}
-			case s.Done() && p.Passed == 0:
+			case (s.Done() || s.Said()) && p.Passed == 0:
 				if err := s.change(d, "untick", ""); err != nil {
 					return err
 				}
@@ -155,15 +161,19 @@ func (s *Step) unproven(name string, p Proof) string {
 	return `I unticked "` + s.Text + `", because nothing has proved it. ` + how
 }
 
-// Text says in a few words what a step needs, or what settled it.
-func (p Proof) Text(done bool) string {
+// Text says in a few words what a step needs, or what settled it. now: what its work tree holds, or "".
+func (p Proof) Text(done bool, now string) string {
 	switch {
 	case done && p.Passed == 0:
 		return "not proved"
 	case done && p.ByHuman:
 		return "your word"
 	case done:
-		return "proved " + str.Ago(proc.Now()-p.Passed) + " ago"
+		text := "proved " + str.Ago(proc.Now()-p.Passed) + " ago"
+		if p.Code != "" && now != "" && p.Code != now {
+			text += ", code changed since"
+		}
+		return text
 	case p.Held:
 		return "you unticked it"
 	}

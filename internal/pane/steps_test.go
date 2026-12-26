@@ -237,3 +237,25 @@ func TestClearingFinishedStepsAndUndoing(t *testing.T) {
 	test.Equal(t, file(), "# T\n- [ ] new\n")
 	test.Has(t, see(), "no finished steps to clear")
 }
+
+func TestAcceptingWhatTheAgentSaysIsDone(t *testing.T) {
+	p, see, file, inbox := stepsPane(t)
+	store.Write(filepath.Join(p.D, "STATUS.md"), "# T\n- [ ] a\n- [ ] b\n- [ ] c\n")
+	status.Keep(p.D)
+	status.Plan(p.D, "# T\n- [x] a\n- [x] b\n- [x] c\n- [ ] d\n")
+	test.Has(t, see(), "0/4 ◇ 3 said done", "◇ a")
+	test.Has(t, test.StripAll(p.Lines(60, 6, 0)), "◇ 3 steps done or said done")
+	see()
+	p.keys("j")
+	test.Has(t, see(), "x accept", "shift+a accept all")
+	p.keys("x", "\r")
+	test.Has(t, file(), "- [x] a ^s1\n- [?] b ^s2\n")
+	p.keys("A")
+	test.Has(t, see(), "3/4", "accepted 2 steps as done")
+	test.Has(t, file(), "- [x] c ^s3\n- [ ] d ^s4\n")
+	test.Equal(t, inbox(), "") // nothing for the agent to do
+	p.keys("C")
+	test.Equal(t, file(), "# T\n- [ ] d ^s4\n")
+	p.keys("C")
+	test.Has(t, file(), "- [x] c ^s3\n")
+}

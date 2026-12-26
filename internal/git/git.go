@@ -2,11 +2,13 @@
 package git
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
@@ -37,6 +39,32 @@ func Base(cwd string) string {
 		}
 	}
 	return "HEAD"
+}
+
+// Content names what the work tree holds, new files included. Committing that doesn't change it. "" outside a repository.
+func Content(cwd string) string {
+	tmp, err := os.MkdirTemp("", "tldp")
+	if err != nil {
+		return ""
+	}
+	defer os.RemoveAll(tmp)
+	path := func(what string) string {
+		return gitLine(cwd, "rev-parse", "--path-format=absolute", "--git-path", what)
+	}
+	index := filepath.Join(tmp, "index")
+	os.WriteFile(index, []byte(store.Read(path("index"))), 0o600) // so that git reads only the files that changed
+	git := func(args ...string) (string, bool) {
+		cmd := exec.Command("git", append([]string{"-C", cwd, "-c", "core.fsmonitor=false"}, args...)...)
+		// Its objects go to the temporary folder, not into the user's repository.
+		cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+index, "GIT_OBJECT_DIRECTORY="+tmp, "GIT_ALTERNATE_OBJECT_DIRECTORIES="+path("objects"))
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err == nil
+	}
+	if _, ok := git("add", "-A", "--", Top(cwd)); !ok {
+		return ""
+	}
+	tree, _ := git("write-tree")
+	return tree
 }
 
 // AgentDiff gives the branch's changes since it left the main branch, uncommitted and new files included.

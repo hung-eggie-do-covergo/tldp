@@ -9,6 +9,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
 	"github.com/hung-eggie-do-covergo/tldp/internal/config"
+	"github.com/hung-eggie-do-covergo/tldp/internal/git"
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
 	"github.com/hung-eggie-do-covergo/tldp/internal/release"
@@ -31,6 +32,7 @@ type Pane struct {
 	name, D   string
 	live      []*checks.Entry
 	busy      bool
+	code      map[string]string // see proofCode
 	again     chan bool
 	who       *mux.Who
 	facts     Facts
@@ -128,9 +130,21 @@ func (p *Pane) agentChanged(old, new *mux.Who) {
 
 // LookOnce does the work of a first round, for a pane that is printed instead of shown.
 func (p *Pane) LookOnce() {
+	p.code = proofCode(p.D)
 	p.Took(checks.Results(p.D, false))
 	p.team = team.All(p.D, nil)
 	p.view.Tab, p.view.All = "All", true
+}
+
+// proofCode reads what is now in the folders where proofs passed. Only from time to time: git has to look at every file.
+func proofCode(d string) map[string]string {
+	now := map[string]string{}
+	for _, p := range status.Proofs(d) {
+		if _, known := now[p.Dir]; p.Code != "" && p.Passed > 0 && !known {
+			now[p.Dir] = git.Content(p.Dir)
+		}
+	}
+	return now
 }
 
 func (p *Pane) Took(results []checks.Result) { p.live = p.settle(p.name, p.live, results) }
@@ -173,9 +187,11 @@ func (p *Pane) poll() {
 			checks.Enforce(store.Dir(home), over)
 		}
 		checks.Enforce(d, results)
+		code := proofCode(d)
 		p.Mu.Lock()
 		if p.D == d { // else the human went to another agent meanwhile
 			p.Took(results)
+			p.code = code
 			if home != "" {
 				p.homeLive = p.settle(home, p.homeLive, over)
 			}
@@ -434,7 +450,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		lead = shownName(p.home)
 	}
 	lines := Frame{
-		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts.Proofs), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Everyone: p.D == store.Root, Busy: p.busy, Jobs: p.jobs,
+		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts, p.view.All), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Everyone: p.D == store.Root, Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(asked, height-len(foot)-7),
 		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer, PastKey: p.Config.KeyOf("done"),
 	}.draw()
@@ -450,7 +466,7 @@ func (p *Pane) look() {
 		p.facts = Facts{Known: map[string]string{}}
 		return
 	}
-	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Heard: store.Listening(p.D)}
+	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Settled: status.Settled(p.D), Code: p.code, Heard: store.Listening(p.D)}
 	p.facts.Blind = !store.Watching(p.D) && slices.ContainsFunc(p.live, func(e *checks.Entry) bool { return !e.Settled() })
 }
 

@@ -17,8 +17,9 @@ import (
 )
 
 const (
-	spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-	resting = "○○○◎◉◎" // an idle agent: slow, but visibly alive
+	saidIcon = "◇" // done by the agent's word
+	spinner  = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+	resting  = "○○○◎◉◎" // an idle agent: slow, but visibly alive
 )
 
 // agentLine says which agent this belongs to, what it is doing, and whether a note would wake it.
@@ -147,6 +148,8 @@ type Facts struct {
 	Heard, Blind bool                    // whether a note wakes the agent, and whether it misses changed checks
 	Unread       int                     // notes
 	Proofs       map[string]status.Proof // by the step's id
+	Settled      map[string]float64      // when each was done, by its id
+	Code         map[string]string       // what the folders of the proofs hold now
 }
 
 // overview is the pane's content, ready for the tabs to choose from.
@@ -270,23 +273,27 @@ func (f Frame) state(doc []string) (head []string) {
 		rest := []rune(resting)
 		head = append(head, ui.Clickable("do:go", agentLine(&who, f.Heard, f.Blind, f.Width, f.spin, string(rest[f.Tick/2%len(rest)]))))
 	}
-	if done, all := status.Marks(doc); all > 0 {
-		head = append(head, f.progress(done, all, status.ForYou(doc)))
+	if done, said, all := status.Marks(doc); all > 0 {
+		head = append(head, f.progress(done, said, all, status.ForYou(doc)))
 	}
 	return head
 }
 
 // progress is the bar, the count, and what fits beside it.
-func (f Frame) progress(done, all, mine int) string {
+func (f Frame) progress(done, said, all, mine int) string {
 	most, track := 24, ui.Paint("━", "dim")
 	if !ui.Plain() {
 		most, track = 52, ui.Edge("━", 1, ui.Track)
 	}
 	long := max(5, min(most, f.Width-26), min(24, f.Width-12))
-	full, count := long*done/all, fmt.Sprintf(" %d/%d", done, all)
-	line := ui.Paint(strings.Repeat("━", full), "good") + strings.Repeat(track, long-full) + count
+	full, upTo, count := long*done/all, long*(done+said)/all, fmt.Sprintf(" %d/%d", done, all)
+	line := ui.Paint(strings.Repeat("━", full), "good") + ui.Paint(strings.Repeat("━", upTo-full), "accent") + strings.Repeat(track, long-upTo) + count
 	used := long + str.Size(count)
-	if mine > 0 && long+20 < f.Width {
+	if claim := fmt.Sprintf(" %s %d said done", saidIcon, said); said > 0 && used+str.Size(claim) < f.Width {
+		line += ui.Paint(claim, "accent")
+		used += str.Size(claim)
+	}
+	if mine > 0 && used+15 < f.Width {
 		line += ui.Paint(str.Sep, "dim") + ui.Paint(fmt.Sprintf("%d for you", mine), "warn")
 		used += str.Size(str.Sep) + 9
 	}
@@ -312,9 +319,9 @@ func (f Frame) live() (body []string, broken bool) {
 	if len(f.Live) == 0 && (all > 0 || !f.Busy) {
 		return
 	}
-	title := heading("Live", 0, 0, f.Width, f.Known)
+	title := heading("Live", 0, 0, 0, f.Width, f.Known)
 	if f.Busy {
-		title = heading("Live", 0, 0, f.Width-2, f.Known) + ui.Paint(" "+f.spin, "warn")
+		title = heading("Live", 0, 0, 0, f.Width-2, f.Known) + ui.Paint(" "+f.spin, "warn")
 	}
 	body = []string{"", title}
 	pad, others, merged := 0, []*checks.Entry{}, []string{}
@@ -346,7 +353,7 @@ func (f Frame) planned(own []string) []string {
 	if len(f.Jobs) == 0 {
 		return nil
 	}
-	lines := append([]string{"", heading("Scheduled", 0, 0, f.Width, f.Known)}, jobLines(f.Jobs, f.gone(), f.Width, time.UnixMilli(int64(f.Now*1000)))...)
+	lines := append([]string{"", heading("Scheduled", 0, 0, 0, f.Width, f.Known)}, jobLines(f.Jobs, f.gone(), f.Width, time.UnixMilli(int64(f.Now*1000)))...)
 	if len(own) > 0 {
 		lines = append(append(lines, ""), steps(own, f.Width, f.Known, f.spin, false)...)
 	}
@@ -374,8 +381,12 @@ func (f Frame) past(sections, steps int) string {
 		text += " and " + str.Plural(steps, "more step")
 	}
 	n := f.inner().Width
-	text = str.Short(text+" done", n-2)
-	line := ui.Paint(ui.Icons["good"], "good") + " " + text
+	icon, end := ui.Paint(ui.Icons["good"], "good"), " done"
+	if _, said, _ := status.Marks(f.Status); said > 0 {
+		icon, end = ui.Paint(saidIcon, "accent"), " done or said done"
+	}
+	text = str.Short(text+end, n-2)
+	line := icon + " " + text
 	if room := n - 2 - str.Size(text) - str.Size(f.PastKey+" open"); f.PastKey != "" && room > 0 {
 		line += str.Spaces(room) + ui.Paint(f.PastKey, "title") + ui.Paint(" open", "dim")
 	}
@@ -434,8 +445,8 @@ func (f Frame) tabs(o overview) []Tab {
 			continue
 		}
 		t := Tab{Name: s.Name, Style: styled("warn", mentionsYou(s.Lines))}
-		if done, all := status.Marks(s.Lines); all > 0 {
-			t.Count = fmt.Sprintf("%d/%d", done, all)
+		if done, said, all := status.Marks(s.Lines); all > 0 {
+			t.Count = fmt.Sprintf("%d/%d", done+said, all)
 		}
 		tabs = append(tabs, t)
 	}
@@ -478,8 +489,8 @@ func (f Frame) body(above, doc []string, room int) (body []string, folded int) {
 		return f.dress(slices.Concat(above, []string{""}, steps(doc, f.inner().Width, f.Known, f.spin, fold)))
 	}
 	body = draw(false)
-	if done, _ := status.Marks(doc); done > 0 && len(body) > room && !f.View.All {
-		return draw(true), done
+	if done, said, _ := status.Marks(doc); done+said > 0 && len(body) > room && !f.View.All {
+		return draw(true), done + said
 	}
 	return body, 0
 }

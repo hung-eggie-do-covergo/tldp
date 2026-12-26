@@ -31,6 +31,9 @@ func Make(name, title string) (d string, err error) {
 		if err = store.Write(doc, fmt.Sprintf("# %s\n\n%s\n", str.Or(title, name), status.NoSteps)); err != nil {
 			return
 		}
+		if err = status.Keep(d); err != nil {
+			return
+		}
 	}
 	f, err := store.OpenLock(filepath.Join(d, "INBOX.md"))
 	if err != nil {
@@ -98,7 +101,8 @@ type Member struct {
 	Name, Title string
 	About       string   // what its work is about
 	Who         *mux.Who // nil: not linked to a terminal yet
-	Done, All   int
+	Done, All   int      // Done counts what it says is done
+	Said        int      // of these, what nothing proves
 	Doing       string   // the step marked [~]
 	Yours       []string // what waits for the human
 	Unread      bool
@@ -117,10 +121,11 @@ func Look(name string, last *mux.Who) Member {
 	doc, _ := status.CutLogs(status.Read(d))
 	m.Title = status.Title(doc, name)
 	_, m.About = status.CutAbout(doc)
-	m.Done, m.All = status.Marks(doc)
+	m.Done, m.Said, m.All = status.Marks(doc)
+	m.Done += m.Said
 	for i := range doc {
 		s := status.StepAt(doc, i)
-		if s == nil || s.Done() {
+		if s == nil || s.Done() || s.Said() {
 			continue
 		}
 		if s.Yours {
@@ -226,6 +231,9 @@ func Brief(d string) (text string) {
 		text += "\n"
 		if at := mux.AgentAt(w); at != nil && at.Cwd != "" {
 			text += "  works in " + at.Cwd + "\n"
+		}
+		if m.Said > 0 {
+			text += fmt.Sprintf("  %d of those done by its word, not proved\n", m.Said)
 		}
 		if m.Unread {
 			text += "  has not read its last note\n"

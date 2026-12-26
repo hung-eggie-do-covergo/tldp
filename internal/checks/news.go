@@ -43,7 +43,7 @@ func IsNews(old, new *Entry) bool {
 		return memberNews(a, b)
 	}
 	if IsStep(new.Cmd) {
-		return b == "done" || a == "done" || b == NoStep
+		return finished(a) != finished(b) || b == NoStep
 	}
 	if commitCmd.MatchString(new.Cmd) {
 		return !strings.HasPrefix(b, "checks running") && !strings.HasPrefix(b, "deploying")
@@ -91,7 +91,7 @@ func AlertNews(old, new *Entry) string {
 		return ""
 	}
 	if !IsPR(new.Cmd) {
-		if Colour(*new.Val, new.Code) == "bad" {
+		if Colour(new.Cmd, *new.Val, new.Code) == "bad" {
 			return *new.Val
 		}
 		return ""

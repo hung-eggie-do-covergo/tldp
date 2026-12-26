@@ -157,7 +157,7 @@ func TestQuietWhenLookingOrSwitchedOff(t *testing.T) {
 
 func TestChangedChecksStandOut(t *testing.T) {
 	p, sent, _ := alertPane(t)
-	round := func(val string) { p.Took([]checks.Result{{checks.Check{"ci", "x"}, val, "", 0}}) }
+	round := func(val string) { p.Took([]checks.Result{{checks.Check{"ci", "tldp ci-state a/b"}, val, "", 0}}) }
 	round("running")
 	test.Equal(t, p.live[0].Since, 0.0)
 	round("failed: unit")

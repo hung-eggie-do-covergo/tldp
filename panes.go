@@ -172,7 +172,7 @@ func recall([]string) {
 		name := filepath.Base(d)
 		fmt.Printf("You have a tldp pane, '%s': the user follows your work in it. Your context was just reset, so first read %s, your list of this work.\n"+
 			"Add what is missing, tick what is done, and keep it up to date as you go. New work gets its own section there, not another pane.\n"+
-			"The tldp skill has the rules.\n", name, filepath.Join(d, "STATUS.md"))
+			"The tldp skill has the rules.\n%s", name, filepath.Join(d, "STATUS.md"), status.How(d))
 		if open := status.StillOpen(status.Read(d)); open != "" {
 			fmt.Print("Still open:\n" + open)
 		}
@@ -215,7 +215,11 @@ func open(name string, rest []string) {
 	cli.Check(err)
 	cli.Check(store.Save(filepath.Join(d, ".view.json"), view))
 	cli.Check(store.Write(filepath.Join(d, ".block"), view.Pane))
-	fmt.Printf("opened %s in %s. Write the steps to %s, and run `tldp wait %s` in the background\n", name, view.Pane, steps, name)
+	write := "Write the steps to " + steps
+	if status.Kept(d) {
+		write = "Give it the steps with `tldp plan " + name + " < FILE`"
+	}
+	fmt.Printf("opened %s in %s. %s, and run `tldp wait %s` in the background\n", name, view.Pane, write, name)
 }
 
 func closePane(name string) {

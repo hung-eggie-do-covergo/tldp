@@ -101,6 +101,8 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 		}
 	case "clear_done":
 		p.clearDone()
+	case "accept_done":
+		p.accept()
 	case "upgrade":
 		p.lend("upgrade")
 	case "theme":

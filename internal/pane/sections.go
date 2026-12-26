@@ -67,7 +67,7 @@ func nowLines(parts []status.Section, live []*checks.Entry, n int, known map[str
 				mark, text = l[at[2]], strings.TrimSpace(l[at[1]:])
 			}
 			switch {
-			case mark == 'x':
+			case mark == 'x', mark == '?':
 			case strings.Contains(l, "(you)"):
 				add(0, yoursMark+ui.Paint("●", "warn"), spoken(text), "", "warn")
 			case mark == '~':
@@ -91,7 +91,7 @@ func nowLines(parts []status.Section, live []*checks.Entry, n int, known map[str
 	}
 	for i, name := range []string{"Needs you", "Broken", "Doing", "Next"} {
 		if len(groups[i]) > 0 {
-			body = append(append(body, "", heading(name, 0, 0, n, known)), groups[i]...)
+			body = append(append(body, "", heading(name, 0, 0, 0, n, known)), groups[i]...)
 		}
 	}
 	return
@@ -104,7 +104,7 @@ func steps(doc []string, n int, known map[string]string, spin string, fold bool)
 	for i, l := range doc {
 		l, touch := touchable(l)
 		at := status.StepRow.FindStringSubmatchIndex(l)
-		if strings.HasPrefix(l, "# ") || at != nil && l[at[2]] == 'x' && fold {
+		if strings.HasPrefix(l, "# ") || at != nil && (l[at[2]] == 'x' || l[at[2]] == '?') && fold {
 			continue
 		}
 		yours := strings.Contains(l, "(you)")
@@ -114,6 +114,8 @@ func steps(doc []string, n int, known map[string]string, spin string, fold bool)
 			switch l[at[2]] {
 			case 'x':
 				icon, style = ui.Paint("✓", "good"), "dim"
+			case '?':
+				icon, style = ui.Paint(saidIcon, "accent"), "dim"
 			case '~':
 				icon, style = ui.Paint(spin, "warn"), "title"
 			}
@@ -130,9 +132,9 @@ func steps(doc []string, n int, known map[string]string, spin string, fold bool)
 					break
 				}
 			}
-			ticked, all := status.Marks(rest)
+			ticked, said, all := status.Marks(rest)
 			background = all == 0 && !strings.HasPrefix(strings.ToLower(name), "wait")
-			body = append(body, heading(name, ticked, all, n, known))
+			body = append(body, heading(name, ticked, said, all, n, known))
 		case yours:
 			body = append(body, touch(hung(yoursMark+ui.Paint("●", "warn"), spoken(strings.TrimPrefix(strings.TrimLeft(l, " "), "- ")), n, known, "warn"))...)
 		default:
@@ -171,13 +173,15 @@ func hung(icon, text string, n int, known map[string]string, style string) (rows
 }
 
 // heading draws a section's name on a line that ends in how far it is.
-func heading(name string, done, all, n int, known map[string]string) string {
+func heading(name string, done, said, all, n int, known map[string]string) string {
 	count, style, tone := "", "title", "dim"
 	switch {
 	case all > 0 && done == all:
 		count, style, tone = " ✓ done", "dim", "good"
+	case all > 0 && done+said == all:
+		count, style, tone = " "+saidIcon+" said done", "dim", "accent"
 	case all > 0:
-		count, tone = fmt.Sprintf(" %d/%d", done, all), "title"
+		count, tone = fmt.Sprintf(" %d/%d", done+said, all), "title"
 	}
 	room := n - str.Size(count) - 1
 	if room < 12 {

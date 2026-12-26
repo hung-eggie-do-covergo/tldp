@@ -139,6 +139,9 @@ func upkeep(d string, merged bool) (text string) {
 	} else if status.Unmarked(doc) {
 		text = status.MarkIt
 	}
+	if text != "" {
+		text += status.How(d)
+	}
 	if open != "" && (text != "" || merged) {
 		text += "Still open in STATUS.md:\n" + open
 	}
@@ -176,7 +179,7 @@ func watch(name, label, cmd string) {
 	e, err := checks.Start(d, label, cmd)
 	cli.Check(err)
 	fmt.Printf("%s now: %s\n", label, str.Or(e.Value(), e.Error, "no output"))
-	if _, steps := status.Marks(status.Read(d)); steps == 0 {
+	if _, _, steps := status.Marks(status.Read(d)); steps == 0 {
 		fmt.Printf("%s has no steps yet, so the user sees none. Write yours there now, and `tldp prove` those that a command can show\n", store.ShortHome(filepath.Join(d, "STATUS.md")))
 	}
 }

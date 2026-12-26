@@ -21,7 +21,7 @@ var skill string
 
 const help = `tl;dp: a status pane an agent keeps beside its terminal, plus an inbox that wakes it.
 
-Each pane is a folder ~/.agent_scratchpad/NAME/ holding STATUS.md (the agent edits it),
+Each pane is a folder ~/.agent_scratchpad/NAME/ holding STATUS.md (the steps; tldp writes it),
 checks.tsv (label<TAB>shell command, re-run every minute) and INBOX.md (notes to the agent).
 Set TLDP_HOME to keep the folders somewhere else.
 
@@ -48,12 +48,15 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp team LEAD                how the agents that LEAD delegated to are doing, for LEAD to read
   tldp team LEAD add NAME [--pane ID] [--cwd DIR] [TITLE]
                                 the same as join, but run by LEAD for an agent in terminal ID. drop NAME lets go of it
-  tldp step NAME add TEXT [--after STEP]
-                                add a step to an agent's list and tell it; remove STEP takes one out
+  tldp plan NAME < FILE         make this Markdown the agent's steps: "- [ ] step" lines under "## " headings; prints their ids
+  tldp step NAME add TEXT [--after STEP] [--section S] [--proof CMD | --check LABEL VALUE] [--you] [--open FILE]
+                                add a step, and tell the agent if someone else does; --you: it waits for the user
+  tldp step NAME start ID       the agent is on that step now; remove ID takes one out
+  tldp convert NAME             let tldp keep a list that an agent edited in STATUS.md until now
   tldp prove NAME ID CMD        the step that ends in ^ID is done when CMD passes, and not before (CMD is one shell string)
   tldp prove NAME ID --check LABEL VALUE
                                 the same for a check: the step ticks itself when it says VALUE, such as merged
-  tldp done NAME ID             run that step's proof here, and tick the step if it passes
+  tldp done NAME ID             run that step's proof here; the step is done if it passes. Without a proof it is only said done
   tldp after NAME OTHER ID      wake NAME, through changed, when the agent OTHER is done with its step ^ID
   tldp all                      every agent in one view, those that need you first; enter opens one, g goes to its terminal
   tldp ls                       list every pane on this computer: its agent, whether it is open, unread notes
@@ -128,6 +131,8 @@ var onPane = map[string]func(name string, rest []string){
 	"join":        join,
 	"orchestrate": orchestrate,
 	"step":        step,
+	"plan":        plan,
+	"convert":     convert,
 	"prove":       prove,
 	"done":        done,
 	"after":       after,

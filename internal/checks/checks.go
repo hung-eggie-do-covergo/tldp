@@ -127,12 +127,15 @@ var tones = []struct {
 }{{regexp.MustCompile(`(?i)fail|error|changes_requested|closed|^down\b`), "bad"}, {regexp.MustCompile(`(?i)success|merged|approved|done|passed|^deployed|^up$`), "good"},
 	{regexp.MustCompile(`(?i)running|queued|progress|pending|required|open|^deploying`), "warn"}}
 
-func Colour(val string, code int) string {
+// ours are the checks whose words we choose. Only of these does a word say that something is wrong: of others the exit code does.
+var ours = regexp.MustCompile(`^tldp \w+-state `)
+
+func Colour(cmd, val string, code int) string {
 	if code != 0 {
 		return "bad"
 	}
 	for _, t := range tones {
-		if t.words.MatchString(val) {
+		if t.words.MatchString(val) && (t.tone != "bad" || ours.MatchString(cmd)) {
 			return t.tone
 		}
 	}
@@ -148,7 +151,7 @@ func (e *Entry) Bad() bool {
 		return e.Code != 0 || strings.HasPrefix(*e.Val, "exited with")
 	}
 	if !IsPR(e.Cmd) {
-		return Colour(*e.Val, e.Code) == "bad"
+		return Colour(e.Cmd, *e.Val, e.Code) == "bad"
 	}
 	for _, p := range strings.Split(*e.Val, str.Sep) {
 		if PartStyle(p) == "alarm" {

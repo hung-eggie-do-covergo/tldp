@@ -27,7 +27,10 @@ func StepCmd(name, id string) string { return "tldp step-state " + name + " " + 
 const NoStep = "not in its list"
 
 // Settled says whether nothing more is expected of a check.
-func (e *Entry) Settled() bool { return e.Value() == "merged" || IsStep(e.Cmd) && e.Value() == "done" }
+func (e *Entry) Settled() bool { return e.Value() == "merged" || IsStep(e.Cmd) && finished(e.Value()) }
+
+// finished: a step can be "done", or only "said done".
+func finished(step string) bool { return strings.HasSuffix(step, "done") }
 
 // Enforce settles the steps that wait for one of these results.
 func Enforce(d string, results []Result) error {

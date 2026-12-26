@@ -67,7 +67,8 @@ func TestWhatReachesTheHuman(t *testing.T) {
 	test.Equal(t, news(pr, base, "changes requested · 2 checks failed · 1 open thread", 0), "changes requested, 2 checks failed, new review comments")
 	test.Equal(t, news(pr, base, "merged", 0), "merged")
 	test.Equal(t, news(pr, base, "gh: no network", 1), "")
-	test.Equal(t, news("x", "running", "failed: x", 0), "failed: x")
+	test.Equal(t, news("x", "running", "failed: x", 1), "failed: x")
+	test.Equal(t, news("x", "running", "0 errors", 0), "") // its exit code says it is fine
 	test.Equal(t, news("x", "running", "success", 0), "")
 	test.Equal(t, AlertNews(nil, entry("l", pr, "merged")), "")
 }

@@ -47,13 +47,14 @@ func TestEveryAgentInOneView(t *testing.T) {
 	for name, doc := range map[string]string{"calm": "# C\n- [x] a\n", "hot": "# H\nHeating the house.\n- [x] a\n- say yes (you)\n", "red": "# R\n- [ ] a\n", "over": "# O\n- [x] a\n", "p": "# P\n- [x] a\n"} {
 		x.run("init", name)
 		d := filepath.Join(x.tmp, "root", name)
-		store.Write(filepath.Join(d, "STATUS.md"), doc)
+		byHand(d, doc)
 		if name != "over" && name != "p" {
 			store.Write(filepath.Join(d, ".agent.json"), `{"mux":"herdr","pane":"`+name+`"}`)
 		}
 	}
-	x.run("check", "red", "ci", "echo failed")
+	x.run("check", "red", "ci", "echo failed; exit 1")
 	x.d = filepath.Join(x.tmp, "root", "red")
+	x.run("changed", "red") // hears that it failed, so the next one goes on listening
 	x.start("changed", "red")
 	x.until("the broken check", func() bool { return strings.Contains(store.Read(filepath.Join(x.d, ".broken.json")), "ci") })
 	out := x.run("all")

@@ -117,7 +117,7 @@ func (p *Pane) preview(theme string) {
 }
 
 // ofOne are the actions on one agent, which mean nothing where all are shown.
-var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true}
+var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true}
 
 // unavailable says why an action can't run now, or "".
 func (p *Pane) unavailable(action string) string {
@@ -178,11 +178,11 @@ func (p *Pane) pastRows() (rows []Row) {
 	for _, s := range status.Sections(doc) {
 		texts := []string{}
 		for i := range s.Lines {
-			if x := status.StepAt(s.Lines, i); x != nil && x.Done() {
+			if x := status.StepAt(s.Lines, i); x != nil && (x.Done() || x.Said()) {
 				texts = append(texts, x.Text)
 			}
 		}
-		_, all := status.Marks(s.Lines)
+		_, _, all := status.Marks(s.Lines)
 		x := Row{"Finished", s.Name, fmt.Sprintf("%d/%d", len(texts), all), "past", map[string]any{"name": s.Name}, strings.Join(texts, str.Sep), ""}
 		if s.Finished() {
 			rows = append(rows, x)

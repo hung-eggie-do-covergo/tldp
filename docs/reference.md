@@ -65,7 +65,7 @@ Each of these adds a check, or replaces the one with the same label. It prints t
 | `tldp ci NAME OWNER/REPO [BRANCH]` | `checks passed`, `checks running`, `no checks` or, for example, `2 checks failed`, then `at` and the commit. Without a branch: the main one. |
 | `tldp deploy NAME OWNER/REPO ENVIRONMENT` | `deployed`, `deploying` or `failed`, then `at` and the commit. `none yet` if there was none. |
 | `tldp url NAME URL` | `up`, or `down` with the reason. |
-| `tldp check NAME LABEL CMD` | The first line that your shell command prints. Quote `CMD` as one argument. |
+| `tldp check NAME LABEL CMD` | The first line that your shell command prints. It is red when the command ends with another exit code than 0. Quote `CMD` as one argument. |
 | `tldp uncheck NAME LABEL` | Drops a check. The label of a PR is `REPO#NUM`. |
 | `tldp changed NAME` | For the agent, in the background: ends when a check changes, also if that was since its last run, and prints what changed. |
 
@@ -85,10 +85,13 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | --- | --- |
 | `tldp prove NAME ID CMD` | The step is done when `CMD` ends with exit code 0, and not before. It runs in the folder where you ran `prove`. |
 | `tldp prove NAME ID --check LABEL VALUE` | The step ticks itself when that check says `VALUE`, such as `merged`. |
-| `tldp done NAME ID` | Runs the proof and ticks the step if it passes. A step without a proof is just ticked. A step marked `(you)` is refused. |
+| `tldp done NAME ID` | Runs the proof, and the step is done if it passes. Without a proof it is only *said done*, until you accept it. A step marked `(you)` is refused. |
 | `tldp after NAME OTHER ID` | Wakes `NAME`, through `changed`, when the agent `OTHER` is done with its step. |
-| `tldp step NAME add TEXT [--after STEP]` | Adds a step to an agent's list, at the end or after another step, and tells the agent. |
-| `tldp step NAME remove STEP` | Takes a step out, and tells the agent. |
+| `tldp plan NAME < FILE` | Makes this Markdown the agent's list, and prints it with an id for each step. What was done stays done, if its words are the same. `[x]` counts as said done. |
+| `tldp step NAME add TEXT` | Adds a step at the end, prints its id, and tells the agent if someone else adds it. `--after STEP` or `--section NAME` says where, `--proof CMD` or `--check LABEL VALUE` what proves it. `--you`: it waits for you, and `--open FILE` is what you have to look at. |
+| `tldp step NAME start ID` | The agent is on that step now. |
+| `tldp step NAME remove STEP` | Takes a step out, and tells the agent if someone else does. `STEP` is an id or words from it. |
+| `tldp convert NAME` | For a pane from before v0.8: tl;dp keeps its list from now on. A finished step without a proof becomes said done. The old file stays as `STATUS.old.md`. |
 
 ### Agents that lead others
 
@@ -137,6 +140,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `c` | `step_comment` | tell the agent something about it |
 | `o` | `step_open` | open the link or file in it. With no step chosen: in the first one that waits for you |
 | `X` | `step_remove` | take it out |
+| `A` | `accept_done` | accept every step that is only said to be done; `x` accepts one |
 | `C` | `clear_done` | clear all finished steps; again to undo |
 | `d` | `done` | show finished work, by section |
 | `space`, `:` or `?` | `panel` | the menu |
@@ -188,15 +192,18 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 
 ## STATUS.md
 
-The agent's list, in Markdown. You can edit it too.
+The agent's list, in Markdown. tl;dp writes it from `steps.json`. If someone edits the file, tl;dp puts it back, keeps that version as
+`STATUS.edited.md` and tells the agent. `tldp plan` reads the same Markdown.
+
+In a pane from before v0.8, without a `steps.json`, the agent edits the file itself, and so can you.
 
 | Written | Means |
 | --- | --- |
 | `# Title`, then plain text | what the work is about, in a box at the top |
 | `## Heading` | a section, with its own tab |
-| `- [ ] step`, `- [~] step`, `- [x] step` | open, being worked on, done. Indent one to put it under another |
+| `- [ ] step`, `- [~] step`, `- [?] step`, `- [x] step` | open, being worked on, said done, done. Indent one to put it under another |
 | `(you)` in a line | it waits for you: shown in yellow, counted as "for you", and first in **Now** |
-| `^id` at the end of a step | a name for `prove`, `done` and `after`; the pane hides it |
+| `^id` at the end of a step | its name for the commands; the pane hides it. A step without one gets `^s1`, `^s2` and so on |
 | `## Waiting on` | what the work waits for |
 | `## Scheduled` | what is planned; what Claude Code schedules is added by itself |
 | `## Log`, `## History` | left out of the overview |
@@ -257,7 +264,8 @@ A pane is a folder, `~/.agent_scratchpad/NAME/`:
 
 | File | |
 | --- | --- |
-| `STATUS.md` | the steps |
+| `steps.json` | the steps, as tl;dp keeps them |
+| `STATUS.md` | the same to read |
 | `INBOX.md` | every note, oldest first |
 | `checks.tsv` | the checks: a label, a tab and a shell command per line |
 

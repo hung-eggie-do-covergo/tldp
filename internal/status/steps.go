@@ -2,8 +2,8 @@ package status
 
 import (
 	"fmt"
-	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
@@ -14,7 +14,7 @@ import (
 type Step struct {
 	Line    string // as it stands in the file, without control characters
 	At      int
-	Mark    byte   // x, ~, a space, or 0 without a checkbox
+	Mark    byte   // x, ?, ~, a space, or 0 without a checkbox
 	Text    string // without its id
 	ID      string // what follows ^, or ""
 	Section string
@@ -49,6 +49,9 @@ func StepAt(status []string, i int) *Step {
 }
 
 func (s *Step) Done() bool { return s.Mark == 'x' }
+
+// Said is done by the agent's word alone.
+func (s *Step) Said() bool { return s.Mark == '?' }
 
 // Find looks for the step in a newer status: nearest first, since two sections can hold the same words.
 func (s *Step) Find(status []string) *Step {
@@ -90,7 +93,7 @@ func (s *Step) Answer(what, text string) string {
 		return `I added "` + text + `" right ` + strings.Fields(what)[0] + " " + name + ", and I approve it: when its turn comes, go ahead with that, and only that, " +
 			"without asking me again. If it isn't clear what I mean, or takes more than it says, ask me first. " + readAgain + " (Sent with the approve key in my tl;dp pane.)"
 	case "comment":
-		state := map[byte]string{'x': "ticked as done", '~': "in progress", ' ': "still open"}[s.Mark]
+		state := map[byte]string{'x': "ticked as done", '?': "done, you say", '~': "in progress", ' ': "still open"}[s.Mark]
 		return "About " + name + str.Or(map[bool]string{true: ", " + state}[state != ""], "") + ": " + text
 	case "untick":
 		if s.Yours {
@@ -110,6 +113,11 @@ func (s *Step) Answer(what, text string) string {
 			add("Check that it's there, then carry on with what was waiting for it.")
 			break
 		}
+		if s.Said() {
+			add("I accept " + name + " as done.")
+			mine("But note: ")
+			break
+		}
 		add("I ticked " + name + ": it's already done, by me or somewhere else. Don't do it again.")
 		mine("Details: ")
 		if s.Mark == '~' {
@@ -119,7 +127,7 @@ func (s *Step) Answer(what, text string) string {
 	case "remove":
 		add("I removed " + name + " from the list, with what was indented under it.")
 		mine("Why: ")
-		if s.Done() {
+		if s.Done() || s.Said() {
 			add("It was done, so leave the result as it is unless I say otherwise.")
 			break
 		}
@@ -132,7 +140,7 @@ func (s *Step) Answer(what, text string) string {
 	case "before":
 		add(`Something has to come first. I added "` + text + `" right before ` + name + ".")
 		switch s.Mark {
-		case 'x':
+		case 'x', '?':
 			add("That step is already done, so do the new one next, then check whether the old one has to be redone.")
 		case '~':
 			add("You are on that step now. Pause it and do the new one first, unless stopping halfway would break something.")
@@ -171,10 +179,10 @@ func FindStep(status []string, words string) (found *Step) {
 		if s == nil {
 			continue
 		}
-		if s.Text == words {
+		if s.Text == words || s.ID != "" && s.ID == strings.TrimPrefix(words, "^") {
 			return s
 		}
-		if !s.Done() && strings.Contains(strings.ToLower(s.Text), strings.ToLower(words)) {
+		if !s.Done() && !s.Said() && strings.Contains(strings.ToLower(s.Text), strings.ToLower(words)) {
 			found, n = s, n+1
 		}
 	}
@@ -184,21 +192,34 @@ func FindStep(status []string, words string) (found *Step) {
 	return
 }
 
-// Append adds a step after the last one, or as the first.
-func Append(d, text string) error {
+// add puts a step at the end of the section, or with none after the last step, or as the first.
+func add(d, section, text string) error {
+	old, line := load(d), "- [ ] "+text
+	if section != "" {
+		lines := strings.Split(strings.TrimRight(old, "\n"), "\n")
+		i := slices.Index(lines, "## "+section)
+		if i < 0 {
+			return save(d, strings.Join(slices.Insert(lines, len(lines), "", "## "+section, line), "\n")+"\n")
+		}
+		for i++; i < len(lines) && !strings.HasPrefix(lines[i], "## "); {
+			i++
+		}
+		for lines[i-1] == "" {
+			i--
+		}
+		return save(d, strings.Join(slices.Insert(lines, i, line), "\n")+"\n")
+	}
 	doc := Read(d)
 	rest, _ := CutLogs(doc)
 	for i := len(rest) - 1; i >= 0; i-- {
 		if s := StepAt(rest, i); s != nil && s.Mark != 0 && Indented(s.Line) == 0 && !s.Yours && !waitingName.MatchString("## "+s.Section) {
-			return s.Change(d, "after", text)
+			return s.change(d, "after", text)
 		}
 	}
-	f := filepath.Join(d, "STATUS.md")
-	old := store.Read(f)
 	if strings.Contains(old, NoSteps) {
-		return store.Replace(f, strings.Replace(old, NoSteps, "- [ ] "+text, 1))
+		return save(d, strings.Replace(old, NoSteps, line, 1))
 	}
-	return store.Replace(f, strings.TrimRight(old, "\n")+"\n\n## Steps\n- [ ] "+text+"\n")
+	return save(d, strings.TrimRight(old, "\n")+"\n\n## Steps\n"+line+"\n")
 }
 
 func Added(text string) string {
@@ -239,21 +260,17 @@ func under(lines []string, i int) int {
 
 // Change makes the human's edit in STATUS.md. Their tick or untick outweighs a proof.
 func (s *Step) Change(d, what, text string) error {
-	if what != "tick" && what != "untick" {
-		return s.change(d, what, text)
-	}
 	return store.Locked(d, func() error {
-		if err := s.change(d, what, text); err != nil {
+		if err := s.change(d, what, text); err != nil || what != "tick" && what != "untick" {
 			return err
 		}
 		return s.byHuman(d, what == "tick")
 	})
 }
 
-// change works on the file as it is now, since the agent writes it too.
+// change works on the list as it is now, since the agent changes it too.
 func (s *Step) change(d, what, text string) error {
-	f := filepath.Join(d, "STATUS.md")
-	lines := strings.Split(store.Read(f), "\n")
+	lines := strings.Split(load(d), "\n")
 	plain := make([]string, len(lines))
 	for i, l := range lines {
 		plain[i] = str.Clean(strings.TrimSuffix(l, "\r"))
@@ -265,8 +282,8 @@ func (s *Step) change(d, what, text string) error {
 	i, l := now.At, lines[now.At]
 	at := StepRow.FindStringSubmatchIndex(l)
 	switch what {
-	case "tick", "untick":
-		mark := map[string]string{"tick": "x", "untick": " "}[what]
+	case "tick", "untick", "say", "start":
+		mark := map[string]string{"tick": "x", "untick": " ", "say": "?", "start": "~"}[what]
 		if at != nil {
 			lines[i] = l[:at[2]] + mark + l[at[3]:]
 		} else {
@@ -293,5 +310,5 @@ func (s *Step) change(d, what, text string) error {
 	default:
 		return nil
 	}
-	return store.Replace(f, strings.Join(lines, "\n"))
+	return save(d, strings.Join(lines, "\n"))
 }

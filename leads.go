@@ -9,7 +9,6 @@ import (
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
-	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/team"
@@ -75,19 +74,20 @@ func join(lead string, rest []string) {
 			cli.Fail("'%s' is another agent's pane: join with another name", name)
 		}
 	}
-	d := create(name, strings.Join(rest[1:], " "))
+	create(name, strings.Join(rest[1:], " "))
 	_, err := team.Join(lead, name)
 	cli.Check(err)
-	fmt.Print(duties(lead, name, d))
+	fmt.Print(duties(lead, name))
 }
 
-func duties(lead, name, d string) string {
+func duties(lead, name string) string {
 	return fmt.Sprintf(`You are "%[1]s", led by "%[2]s", which sees your steps.
-1. Read %[3]s, write your steps there as "- [ ] step", and keep them up to date: [~] on it, [x] done.
+1. Write your steps as "- [ ] step" in a file and run "tldp plan %[1]s < FILE". It prints them with an id each. Then keep them
+   up to date: "tldp step %[1]s start ID" before you begin one, "tldp done %[1]s ID" when it is done.
 2. Run in the background, and again each time it ends: tldp wait %[1]s
    It ends when there is a note for you. If you can't run things in the background, run "tldp inbox %[1]s" between steps.
 3. When you finish or get stuck, say so in one or two lines: TLDP_FROM=%[1]s tldp note %[2]s "..."
-`, name, lead, filepath.Join(d, "STATUS.md"))
+`, name, lead)
 }
 
 func checkNames(names ...string) {
@@ -127,7 +127,7 @@ func addMember(lead, name string, rest []string) {
 	}
 	now, err := team.Join(lead, name)
 	cli.Check(err)
-	fmt.Printf("%s now: %s\nTell it this:\n%s", name, now, duties(lead, name, d))
+	fmt.Printf("%s now: %s\nTell it this:\n%s", name, now, duties(lead, name))
 }
 
 // flag takes "--name value" out of the arguments.
@@ -142,41 +142,4 @@ func flag(rest *[]string, name string) string {
 	value := (*rest)[i+1]
 	*rest = slices.Delete(slices.Clone(*rest), i, i+2)
 	return value
-}
-
-// step changes another agent's list and tells it, in one go.
-func step(name string, rest []string) {
-	d := store.Folder(name, true)
-	next := flag(&rest, "--after")
-	if len(rest) < 2 || !slices.Contains([]string{"add", "remove"}, rest[0]) {
-		usage("step")
-	}
-	what, text := rest[0], strings.TrimSpace(strings.Join(rest[1:], " "))
-	doc := status.Read(d)
-	about := text
-	if what == "add" {
-		about = next
-	}
-	var s *status.Step
-	if about != "" {
-		if s = status.FindStep(doc, about); s == nil {
-			cli.Fail("no single step of %s matches '%s'", name, about)
-		}
-	}
-	switch {
-	case what == "remove":
-		cli.Check(s.Change(d, "remove", ""))
-		text = s.Answer("remove", "")
-	case s != nil:
-		cli.Check(s.Change(d, "after", text))
-		text = s.Answer("after", text)
-	default:
-		cli.Check(status.Append(d, text))
-		text = status.Added(text)
-	}
-	heard, err := store.Deliver(d, sender(), text)
-	cli.Check(err)
-	if !heard {
-		undelivered(name)
-	}
 }

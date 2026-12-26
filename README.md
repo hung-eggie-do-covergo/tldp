@@ -67,7 +67,7 @@ Eight review comments in five minutes, for one key press.
 - **Everything at a glance:** what the work is about, steps, PRs, checks and scheduled tasks.
 - **Answer its questions** and permission prompts from the pane.
 - **A checklist you can answer:** untick a step to have it checked again, add one, or approve one.
-- **Proof.** Give a step a command, and it is done when that passes, not when the agent says so.
+- **Proof.** Give a step a command, and it is done when that passes. What the agent only says is done is shown as just that.
 - **Notes** to the agent, from you or from another agent.
 - **Agents that lead agents.** One pane shows every agent yours delegated to. Open one to change its steps, or jump to its
   terminal. The lead hears when one finishes or gets stuck, and one agent can wait for another's step.

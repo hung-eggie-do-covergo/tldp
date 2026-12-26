@@ -10,13 +10,27 @@ import (
 // ClearDone takes the finished steps out of STATUS.md, and gives how many and what undoes it.
 func ClearDone(d string) (n int, undo func() bool, err error) {
 	f := filepath.Join(d, "STATUS.md")
-	old := store.Read(f)
-	now, n := withoutDone(old)
-	if n == 0 {
+	var old, now, was string
+	err = store.Locked(d, func() error {
+		old, was = load(d), store.Read(recordFile(d))
+		if now, n = withoutDone(old); n == 0 {
+			return nil
+		}
+		err := save(d, now)
+		now = load(d)
+		return err
+	})
+	undo = func() (ok bool) { // unless someone wrote it since
+		store.Locked(d, func() error {
+			if ok = load(d) == now; ok && Kept(d) { // as it was, times included
+				ok = store.Replace(recordFile(d), was) == nil
+			}
+			ok = ok && store.Replace(f, old) == nil
+			return nil
+		})
 		return
 	}
-	undo = func() bool { return store.Read(f) == now && store.Replace(f, old) == nil } // unless someone wrote it since
-	return n, undo, store.Replace(f, now)
+	return
 }
 
 // withoutDone keeps a finished step while something under it is open, and drops a heading that loses all it had.

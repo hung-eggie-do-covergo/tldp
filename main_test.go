@@ -46,6 +46,7 @@ func newTool(t *testing.T) *tool {
 	x.set("TLDP_HOME", filepath.Join(x.tmp, "root"))
 	x.run("init", "p", "Title")
 	x.d = filepath.Join(x.tmp, "root", "p")
+	x.steps(x.doc())
 	return x
 }
 
@@ -136,6 +137,12 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func (x *tool) steps(doc string) { store.Replace(filepath.Join(x.d, "STATUS.md"), doc) }
+// steps writes a list as an agent does in a pane whose list tldp doesn't keep.
+func (x *tool) steps(doc string) { byHand(x.d, doc) }
+
+func byHand(d, doc string) {
+	os.Remove(filepath.Join(d, "steps.json"))
+	store.Replace(filepath.Join(d, "STATUS.md"), doc)
+}
 
 func (x *tool) doc() string { return store.Read(filepath.Join(x.d, "STATUS.md")) }

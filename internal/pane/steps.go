@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
+	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/team"
@@ -19,7 +20,8 @@ var stepMark = regexp.MustCompile(ui.ZoneMark + `step:(\d+)\x1b`)
 
 // numbered marks each step with its line number, which clean text can't contain, so that drawing can say which is which.
 // A step's id gives way to its proof, if it has one.
-func numbered(doc []string, proofs map[string]status.Proof) []string {
+// Finished work without a proof says when, if ago is set.
+func numbered(doc []string, f Facts, ago bool) []string {
 	out := append([]string{}, doc...)
 	for i := range out {
 		s := status.StepAt(doc, i)
@@ -27,8 +29,10 @@ func numbered(doc []string, proofs map[string]status.Proof) []string {
 			continue
 		}
 		out[i], _ = status.CutID(out[i])
-		if p, ok := proofs[s.ID]; ok {
-			out[i] = strings.TrimRight(out[i], " ") + proofMark + "· " + p.Text(s.Done())
+		if p, ok := f.Proofs[s.ID]; ok {
+			out[i] = strings.TrimRight(out[i], " ") + proofMark + "· " + p.Text(s.Done(), f.Code[p.Dir])
+		} else if at := f.Settled[s.ID]; at > 0 && ago {
+			out[i] = strings.TrimRight(out[i], " ") + proofMark + "· " + map[bool]string{true: "said ", false: ""}[s.Said()] + str.Ago(proc.Now()-at) + " ago"
 		}
 		out[i] += "\x00" + strconv.Itoa(i)
 	}
@@ -133,7 +137,7 @@ func (p *Pane) ask(what string) {
 		p.pick = p.asked.On
 	case s == nil:
 		p.say("choose a step first, with ↑ ↓ or a click", 6)
-	case what == "approve" && s.Done():
+	case what == "approve" && (s.Done() || s.Said()):
 		p.say("that step is done already", 6)
 	default:
 		if what == "tick" && s.Done() {
@@ -159,8 +163,25 @@ func (p *Pane) tell(what, text string) {
 		return
 	}
 	p.reread()
+	if what == "tick" && s.Said() && text == "" { // nothing changes for the agent
+		return
+	}
 	p.send(s.Answer(what, text))
 	team.Tell(p.D, s.News(what, text))
+}
+
+// accept is the same for all of those steps.
+func (p *Pane) accept() {
+	n, err := status.Accept(p.D)
+	p.reread()
+	switch {
+	case err != nil:
+		p.say(err.Error(), 6)
+	case n == 0:
+		p.say("no step is waiting for that: none is only said to be done", 6)
+	default:
+		p.say("accepted "+str.Plural(n, "step")+" as done", 6)
+	}
 }
 
 // clearDone needs no note: the agent has nothing to do about it.
@@ -250,14 +271,20 @@ func (p *Pane) toOpen() (link ui.Segment) {
 // stepHints are the keys for the chosen step.
 func (p *Pane) stepHints(s *status.Step) []ui.Hint {
 	tick := map[bool]string{true: "untick", false: "tick"}[s.Done()]
+	if s.Said() {
+		tick = "accept"
+	}
 	list := [][2]string{{"step_tick", tick}, {"step_after", "add after"}, {"step_before", "add before"}, {"step_comment", "comment"}, {"step_remove", "remove"}}
 	if s.Yours && !s.Done() {
 		list = append([][2]string{{"step_approve", "approve"}, {"step_tick", "done"}}, list[1:]...)
-	} else if !s.Done() && !strings.Contains(s.Line, "(approved)") {
+	} else if !s.Done() && !s.Said() && !strings.Contains(s.Line, "(approved)") {
 		list = append(list, [2]string{"step_approve", "approve"})
 	}
 	if link := p.toOpen(); link.URL != "" {
 		list = append([][2]string{{"step_open", "open " + str.Short(link.Text, 24)}}, list...)
+	}
+	if s.Said() {
+		list = slices.Insert(list, 1, [2]string{"accept_done", "accept all"})
 	}
 	if s.Done() {
 		list = slices.Insert(list, 2, [2]string{"clear_done", "clear all done"})
@@ -281,6 +308,8 @@ func (p *Pane) stepBox(n, rows int) []string {
 	case "tick":
 		if s.Yours {
 			title, hint, does = "done", "anything the agent should know", "send"
+		} else if s.Said() {
+			title, hint, does = "accept", "a remark for the agent, if you have one", "accept"
 		}
 	case "approve":
 		title, hint, does = "approve", "any condition? the agent goes ahead with this", "approve"

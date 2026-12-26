@@ -14,7 +14,7 @@ each run `tldp`, and they meet in that folder.
 
 ```mermaid
 flowchart LR
-  agent["Agent's terminal"] -- "edits" --> status["STATUS.md"]
+  agent["Agent's terminal"] -- "tldp plan, step, done" --> status["steps.json"]
   status --> pane["Pane"]
   you["You"] -- "keys" --> pane
   pane -- "ticks, adds, removes" --> status
@@ -47,7 +47,8 @@ they run in the background ends. So `tldp wait` does nothing until there is a no
 
 | File | |
 | --- | --- |
-| `STATUS.md` | the steps, written by the agent and by your keys |
+| `steps.json` | the steps: words, id, state, whose it is, and since when |
+| `STATUS.md` | the same as Markdown, written from it |
 | `INBOX.md` | the notes, only ever added to |
 | `checks.tsv` | a label, a tab and a shell command per line |
 | `.inbox_read` | how many bytes of the inbox were read |
@@ -63,11 +64,11 @@ they run in the background ends. So `tldp wait` does nothing until there is a no
 | `.reminded` | how far the list was at the last reminder |
 | `.lock`, `.wait.lock`, `.changed.lock` | see below |
 
-**Writing.** Changes to the inbox mark, checks and proofs take a lock on `.lock` (`flock`), one program at a time. The files that
+**Writing.** Changes to the steps, the inbox mark, checks and proofs take a lock on `.lock` (`flock`), one program at a time. The files that
 others read while they change, such as `STATUS.md` and `checks.tsv`, are written under another name and then renamed, so nobody reads half a file.
 
-**Changing a step.** The agent can edit `STATUS.md` at the same moment as you. So a key doesn't write back what the pane had read: it reads
-the file again, finds the step by its words and its section, nearest to where it was, and changes only that. If the step is gone, or was ticked
+**Changing a step.** The agent can change the list at the same moment as you. So a key doesn't write back what the pane had read: it reads
+the list again, finds the step by its words and its section, nearest to where it was, and changes only that. If the step is gone, or was ticked
 meanwhile, the pane says so and changes nothing.
 
 **Listening.** `wait` and `changed` hold a shared lock for as long as they run. To know whether an agent listens, the pane tries
@@ -121,8 +122,16 @@ The pane and `changed` each run the checks for themselves, because either can be
 A step ends in an id, such as `^tests`, and `.proofs.json` says what proves it. `tldp done` runs the command and records the time if its exit
 code is 0. A proof that is a check is recorded when the check says the right value.
 
-This is enforced from outside the agent. The pane, `wait`, `changed` and `team` all compare `STATUS.md` with the record when they look. A step
-that is ticked without a pass is unticked, and the agent gets a note. A step that is opened again loses its pass.
+There is no command that lets an agent call an unproved step done: `tldp done` makes it "said done", and `tldp plan` reads `[x]` as that. A plan
+also can't approve a step, or take over one that is yours. A step that is opened again loses its pass.
+
+With a pass goes the id of the git tree that the folder held, new files included, built with a temporary index and object folder. The
+pane builds it again every minute. Another id means "code changed since". A commit alone doesn't change it.
+
+The pane, `wait`, `changed` and `team` compare `STATUS.md` with `steps.json` when they look, and put an edited file back.
+
+**Older panes.** Without a `steps.json`, `STATUS.md` is the list, and the agent edits it. There a step that is ticked without a pass is
+unticked afterwards, and an agent's tick on a step without a proof counts. `tldp convert` ends that.
 
 Your own tick is recorded as yours and needs no proof, and a check can't tick again what you unticked. If the agent replaces a proof, the old pass
 no longer counts, and the pane says that it changed.
@@ -152,7 +161,7 @@ if it is still the same question and the cursor is on the answer you chose.
 
 | | How it reaches the agent | Why |
 | --- | --- | --- |
-| tick, untick, add, remove, comment, review | `STATUS.md` changes, and a note says what is expected | it is information |
+| tick, untick, add, remove, comment, review | the list changes, and a note says what is expected | it is information |
 | approve | typed into the agent's terminal | the agent can take it as yours |
 | answer to a question | keys, pressed in its terminal | it is the agent's own dialog |
 
@@ -227,7 +236,7 @@ Go, with three modules from others: Lua, `x/sys` and `x/text`. Commands are in t
 | Package | |
 | --- | --- |
 | `store` | the folder: files, notes and locks |
-| `status` | reads and changes `STATUS.md`, and enforces proofs |
+| `status` | keeps the steps, writes `STATUS.md`, and enforces proofs |
 | `checks` | runs the checks, and tells news from noise |
 | `mux` | Rex, tmux and herdr, and the agent in a terminal |
 | `team` | agents that lead and are led |
@@ -249,7 +258,7 @@ called. A release is built and published by GitHub Actions when a version is tag
 - **One computer.** The agent and its pane share a disk and a multiplexer.
 - **Your user account is the only barrier.** Any program that runs as you can write notes, and could type into your terminals too. Proofs and typed approvals keep an
   honest agent honest; they don't stop a hostile program.
-- **An edit can be lost.** An agent's editor doesn't take the lock. If it saves `STATUS.md` in the instant between tl;dp reading and writing it, one
+- **An edit can be lost in an older pane.** An agent's editor doesn't take the lock. If it saves `STATUS.md` in the instant between tl;dp reading and writing it, one
   of the two changes is lost.
 - **Up to 5 seconds late.** Files are looked at, not watched, and checks on the outside up to a minute late.
 - **tmux is a guess.** A still screen counts as idle, and a question is recognised by its shape.

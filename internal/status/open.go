@@ -24,7 +24,7 @@ func open(status []string) (rows, waits []string) {
 		}
 		m := StepRow.FindStringSubmatch(l)
 		switch {
-		case strings.Contains(l, "(you)") || nothing.MatchString(l) || m != nil && m[1] == "x":
+		case strings.Contains(l, "(you)") || nothing.MatchString(l) || m != nil && (m[1] == "x" || m[1] == "?"):
 		case m != nil:
 			rows = append(rows, strings.TrimSpace(l))
 		case waiting && Indented(l) == 0:
@@ -57,7 +57,7 @@ func Unowned(status []string) bool {
 // Ticked gives the steps that are done, which tells whether the agent got on since.
 func Ticked(status []string) (text string) {
 	for _, l := range status {
-		if m := StepRow.FindStringSubmatch(l); m != nil && m[1] == "x" {
+		if m := StepRow.FindStringSubmatch(l); m != nil && (m[1] == "x" || m[1] == "?") {
 			text += l + "\n"
 		}
 	}

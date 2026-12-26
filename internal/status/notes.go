@@ -24,7 +24,7 @@ func TakeNotes(d string) (found bool, err error) {
 			return err
 		}
 		if Unmarked(Read(d)) {
-			os.Stdout.WriteString(MarkIt)
+			os.Stdout.WriteString(MarkIt + How(d))
 		}
 		found = true
 		return store.Write(filepath.Join(d, ".inbox_read"), strconv.Itoa(len(b)))

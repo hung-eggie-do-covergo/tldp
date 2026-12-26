@@ -24,7 +24,7 @@ A note that is saved while nothing listens gives `tldp note` exit code 3, so the
 Apart from PRs and your own commands, tl;dp can watch a branch (`tldp ci`), a GitHub deployment (`tldp deploy`) and whether an
 address answers (`tldp url`).
 
-Checks run every minute, and the first line of output is the value. A single failed run, such as a network error, is ignored.
+Checks run every minute, and the first line of output is the value. Another exit code than 0 makes it red. A single failed run, such as a network error, is ignored.
 
 If the agent isn't listening, `p` pokes it: that types a line into its terminal. It never does so while the agent is asking
 you something or has exited.
@@ -76,7 +76,7 @@ pane of fewer than 20 lines has no box. `tldp all` shows the first line of it un
 
 ### Finished work
 
-A section whose steps are all done leaves the list and the tabs. One line at the bottom of the pane counts those sections, always in the
+A section whose steps are all done, or said done, leaves the list and the tabs. One line at the bottom of the pane counts those sections, always in the
 same place. In a section that still goes on, finished steps stay until there is no room for them; the line then counts them too.
 
 Press `d` or click the line, and a list opens of every section with finished work. Type to search it, also for a step.
@@ -90,6 +90,7 @@ Choose a step with up and down, or click it. Each key opens a line where you can
 | Key | | The agent is told |
 | --- | --- | --- |
 | `x` | untick | you doubt it: check the real result again, fix it, and say what it found |
+| `x` | accept, on a step said done | nothing, unless you type a remark |
 | `x` | tick | it's done already, by you or elsewhere: don't redo it |
 | `x` | done, on a step marked `(you)` | you did your part: carry on |
 | `y` | approve | go ahead with this and nothing more |
@@ -112,7 +113,7 @@ agent's own terminal, because any program can write a note, so agents don't take
 yourself. It isn't sent while the agent is asking you something else: a step you add with `Tab` is then still
 added, just not approved, and the pane says so.
 
-`C` clears all finished steps out of the list; `C` again puts them back, as long as nobody has changed `STATUS.md` since. The
+`C` clears all finished steps out of the list; `C` again puts them back, as long as nobody has changed the list since. The
 agent isn't told, since there is nothing for it to do. A finished step stays while something under it is still open.
 
 **When the agent asks you something**, such as permission to run a command, the pane shows the question and what it is about.
@@ -125,8 +126,10 @@ working, because then they should have moved.
 
 ### Proof
 
-A step can have a proof. It is then done when the proof passes, not when the agent says so. The step ends in an id, which the
-pane hides:
+The agent can't make a step done by saying so. A step is done when its proof passes, or when you tick it. What the agent only calls done is
+*said done*: it has a `◇` instead of a `✓`, and the top line counts it apart. `x` accepts one such step, `A` all of them.
+
+A proof belongs to the id at the end of a step, which the pane hides:
 
 ```markdown
 - [ ] Tests pass ^tests
@@ -140,10 +143,9 @@ tldp done NAME tests                             # runs the command, and ticks t
 ```
 
 - The pane shows the proof next to the step, and when it passed. A proof that was replaced says "changed".
-- If the agent ticks the step without a pass, tl;dp unticks it and tells the agent.
 - Your own tick or untick with `x` outweighs the proof. The step then says "your word" or "you unticked it".
-- A command runs only when someone runs `tldp done`, in the folder where `tldp prove` was run. A pass is from that moment: it
-  isn't run again when the code changes.
+- A command runs only when someone runs `tldp done`, in the folder where `tldp prove` was run. It isn't run again when
+  the code changes, but in a git repository the pane then says "code changed since".
 - The agent picks the command, so look at it: `true` would pass too.
 
 ## Leading agents
