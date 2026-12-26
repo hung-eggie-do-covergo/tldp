@@ -60,12 +60,20 @@ func (r *rest) reminder(d string) string {
 		store.Write(f, ticked)
 		return ""
 	}
-	if told == ticked || !status.Unowned(doc) || store.Watching(d) ||
-		len(session.StillPlanned(jobs, r.who, time.Now())) > 0 {
+	open, missing := status.StillOpen(doc), "no step is marked [~]"
+	if told == ticked || open == "" || store.Watching(d) {
 		return ""
 	}
-	text := "(From tldp, not a note.) You stopped, no step is marked [~], and these lines of STATUS.md are still open:\n" + status.StillOpen(doc) +
-		"Compare the whole file with how things really are. Tick what is done, wherever it is written, and mark what you wait for [~].\n"
+	if !status.Unowned(doc) { // a job can be planned and the user still not know that a step waits for them
+		if missing = "nothing is marked (you)"; status.ForYou(doc) > 0 {
+			return ""
+		}
+	} else if len(session.StillPlanned(jobs, r.who, time.Now())) > 0 {
+		return ""
+	}
+	text := "(From tldp, not a note.) You stopped, " + missing + ", and these lines of STATUS.md are still open:\n" + open +
+		"Compare the whole file with how things really are. Tick what is done, wherever it is written. Mark what waits for the user \"(you)\",\n" +
+		"with the full path or link they need: without it the pane shows it as your work. Mark what waits for anything else [~].\n"
 	if unheard := unheard(d); len(unheard) > 0 {
 		text += "Nothing listens to " + strings.Join(unheard, ", ") + ": start `tldp changed " + filepath.Base(d) + "` in the background.\n"
 	}

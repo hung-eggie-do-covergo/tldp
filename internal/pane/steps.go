@@ -227,6 +227,19 @@ func (p *Pane) approve(s *status.Step, text string) {
 	p.say(said, 6)
 }
 
+// toOpen is the link in the chosen step. With none chosen, it is the first that waits for the human.
+func (p *Pane) toOpen() (link ui.Segment) {
+	if p.step != nil {
+		return ui.FirstLink(p.step.Line, p.facts.Known)
+	}
+	for i := range p.status {
+		if s := status.StepAt(p.status, i); s != nil && s.Yours && !s.Done() && link.URL == "" {
+			link = ui.FirstLink(s.Line, p.facts.Known)
+		}
+	}
+	return
+}
+
 // stepHints are the keys for the chosen step.
 func (p *Pane) stepHints(s *status.Step) []ui.Hint {
 	tick := map[bool]string{true: "untick", false: "tick"}[s.Done()]
@@ -235,6 +248,9 @@ func (p *Pane) stepHints(s *status.Step) []ui.Hint {
 		list = append([][2]string{{"step_approve", "approve"}, {"step_tick", "done"}}, list[1:]...)
 	} else if !s.Done() && !strings.Contains(s.Line, "(approved)") {
 		list = append(list, [2]string{"step_approve", "approve"})
+	}
+	if link := p.toOpen(); link.URL != "" {
+		list = append([][2]string{{"step_open", "open " + str.Short(link.Text, 24)}}, list...)
 	}
 	if s.Done() {
 		list = slices.Insert(list, 2, [2]string{"clear_done", "clear all done"})

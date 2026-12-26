@@ -15,6 +15,10 @@ func (p *Pane) Pointed(e ui.Mouse) {
 	row, tab, step := e.Number("row"), e.Number("tab"), e.Number("step")
 	answer := e.Number("ask")
 	action, does := strings.CutPrefix(e.Does, "do:")
+	if url, ok := strings.CutPrefix(e.Does, "open:"); ok && e.Kind == "click" { // it failed once; say so
+		p.browse(url)
+		return
+	}
 	switch {
 	case p.inMenu():
 		switch {

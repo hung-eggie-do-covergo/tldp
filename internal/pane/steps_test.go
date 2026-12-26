@@ -40,6 +40,19 @@ func TestUntickingAsksTheAgentToCheckAgain(t *testing.T) {
 	test.Has(t, see(), "○ make it", "x tick") // still on the same step
 }
 
+func TestOpeningWhatAStepIsAbout(t *testing.T) {
+	p, see, _, _ := stepsPane(t)
+	store.Write(filepath.Join(p.D, "STATUS.md"), "# T\n- [ ] Review the cut /a/b/v5.mp4 (you)\n- [ ] ship it\n")
+	p.reread()
+	opened = nil
+	test.Has(t, see(), "Review the cut v5.mp4", "o open v5.mp4")
+	p.keys("o", "j")
+	test.Has(t, see(), "o open v5.mp4", "y approve")
+	p.keys("o", "j")
+	test.Equal(t, opened, []string{"file:///a/b/v5.mp4", "file:///a/b/v5.mp4"})
+	test.HasNot(t, see(), "o open")
+}
+
 func TestTickingSaysItIsDone(t *testing.T) {
 	p, see, file, inbox := stepsPane(t)
 	p.keys("j", "j", "j")

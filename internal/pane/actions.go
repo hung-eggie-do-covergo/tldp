@@ -87,8 +87,12 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 	case "quit":
 		p.Over = true
 	case "open":
-		if err := ui.Browse(arg(args, "url")); err != nil {
-			p.say("could not open the browser: "+err.Error(), 6)
+		p.browse(arg(args, "url"))
+	case "step_open":
+		if link := p.toOpen(); link.URL != "" {
+			p.browse(link.URL)
+		} else {
+			p.say("no link or file to open there", 6)
 		}
 	case "clear_done":
 		p.clearDone()
@@ -98,6 +102,12 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 		p.useTheme(arg(args, "name"))
 	case "go", "poke", "review":
 		p.doWithAgent(action)
+	}
+}
+
+func (p *Pane) browse(url string) {
+	if err := ui.Browse(url); err != nil {
+		p.say("could not open "+url+": is it still there?", 8)
 	}
 }
 

@@ -55,6 +55,11 @@ func TestAnAgentThatStopsWithStepsLeftIsReminded(t *testing.T) {
 	x.quiet(p, "about a step it is on")
 	doc(twoLists + "[x] more\n")
 	test.Has(t, x.end(p), "SHOP-1")
+
+	p = x.start("wait", "p")
+	x.quiet(p, "again")
+	doc("# T\n[x] cut\n[~] v5 with Sam for review\n")
+	test.Has(t, x.end(p), "nothing is marked (you)", "v5 with Sam")
 }
 
 func TestAnAgentIsToldOnceWhenItsStepsAreOlderThanYourMessage(t *testing.T) {
@@ -74,7 +79,7 @@ func TestAnAgentIsToldOnceWhenItsStepsAreOlderThanYourMessage(t *testing.T) {
 	typed := `{"type":"user","timestamp":%q,"origin":{"kind":"human"},"message":{"content":"and the help page"}}`
 	wrote(typed)
 	time.Sleep(20 * time.Millisecond)
-	store.Replace(filepath.Join(x.d, "STATUS.md"), "# T\n[~] Apple reviews it\n")
+	store.Replace(filepath.Join(x.d, "STATUS.md"), "# T\n[~] Apple reviews it\n[ ] upload it (you)\n")
 	p := x.start("wait", "p")
 	wrote(`{"type":"user","timestamp":%q,"origin":{"kind":"task-notification"},"message":{"content":"done"}}`)
 	x.quiet(p, "about a message it had seen, or one from a command")

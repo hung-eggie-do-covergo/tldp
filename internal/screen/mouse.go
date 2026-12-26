@@ -42,10 +42,9 @@ func (s *Screen) mouse(button, x, y int, down bool) {
 			}
 			return
 		}
-		if url, ok := strings.CutPrefix(e.Does, "open:"); ok {
-			ui.Browse(url)
-			return
-		}
+	}
+	if url, ok := strings.CutPrefix(e.Does, "open:"); ok && e.Kind == "click" && ui.Browse(url) == nil {
+		return
 	}
 	s.Page.Pointed(e)
 }

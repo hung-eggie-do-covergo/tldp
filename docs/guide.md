@@ -10,8 +10,8 @@
 The agent runs two commands in the background. Each one ends when something happens, and that wakes an agent that is told
 when its background commands end, such as Claude Code.
 
-- `tldp wait NAME` ends when a note arrives. It also ends once if the agent has been idle for 5 minutes with steps left, none
-  of them marked `[~]`, and nothing that will wake it. The agent gets the lines that are still open, so it can tick what it
+- `tldp wait NAME` ends when a note arrives. It also ends once if the agent has been idle for 5 minutes with steps left and
+  nothing that will wake it, when none is marked `[~]`, or none `(you)` so that you may not know it waits for you. The agent gets the lines that are still open, so it can tick what it
   forgot. It is reminded again only after it has ticked something else. This needs a terminal that shows whether the agent is
   idle: tmux, herdr or Rex.
   With Claude Code it also ends once if the agent hasn't edited its steps 5 minutes after you wrote to it, even while it works,
@@ -87,6 +87,11 @@ Choose a step with up and down, or click it. Each key opens a line where you can
 | `a` `b`, then `Tab` to send | add and approve | the same, and it needn't ask you again when it gets there |
 | `X` | remove | don't do it, and say so if work on it had started |
 | `c` | comment | what you typed, and which step it is about |
+| `o` | open the link or file in it | nothing |
+
+A URL, a PR such as `api#12` or the full path of a file in a line is a link: click it, or press `o`. With no
+step chosen, `o` opens the first one that waits for you, and the bar at the bottom names it. Videos, pictures, sound,
+PDFs, web pages and text open. Any other file is only shown in its folder, since opening it could run it.
 
 `STATUS.md` changes at once, and the agent gets a note. An approval, `Tab` included, is different: it is typed into the
 agent's own terminal, because any program can write a note, so agents don't take one as a yes. In tmux you press Enter there

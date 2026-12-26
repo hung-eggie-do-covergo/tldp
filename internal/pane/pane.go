@@ -380,6 +380,8 @@ func (p *Pane) hints() (keys, right []ui.Hint) {
 		}
 	}
 	add("step_approve", "answer", p.asked != nil)
+	link := p.toOpen()
+	add("step_open", "open "+str.Short(link.Text, 24), link.URL != "")
 	add("note", "note", true)
 	add("review", "review", true)
 	add("go", "agent", true)

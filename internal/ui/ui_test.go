@@ -41,7 +41,9 @@ func TestLinks(t *testing.T) {
 	test.Equal(t, urls("web#2 and foo/bar#2", known), []string{"https://github.com/acme/web/pull/2", "https://github.com/foo/bar/pull/2"})
 	test.Equal(t, urls("[T](https://x.y/z) https://x.y/a#b", known), []string{"https://x.y/z", "https://x.y/a#b"})
 	test.Equal(t, urls("a#1", nil), []string(nil))
-	test.Equal(t, urls("/a/b/api#1 x", known), []string(nil))
+	test.Equal(t, urls("Review /a/b/v5.mp4, [notes](/a/my notes.md) or `/a/c.md`", nil), []string{"file:///a/b/v5.mp4", "file:///a/my%20notes.md", "file:///a/c.md"})
+	test.Equal(t, urls("and/or/else 1/2/3 docs/a/b.md /compact ./x/y", known), []string(nil))
+	test.Equal(t, test.Strip(Fit("see /a/b/v5.mp4.", 40, nil, "")), "see v5.mp4.")
 	test.Equal(t, test.Strip(Fit("abc web#2106 tail", 10, known, "")), "abc web#2…")
 }
 

@@ -63,7 +63,8 @@ notes and returns at once.
 When one fires: act on it, update STATUS.md, start it again. Never poll with `sleep`.
 Then go on with the next open step. Don't stop to ask whether to continue: stop only when every step left waits for something,
 or for the user's yes.
-If you stop with steps open, none marked [~] and no `changed` running, `wait` wakes you once with the lines still open.
+If you stop with steps open and no `changed` running, `wait` wakes you once with the lines still open, when none is marked [~]
+or none "(you)".
 It also tells you once, even while you work, if the user wrote to you and you haven't edited STATUS.md 5 minutes later.
 The pane shows "not listening" while no `wait` runs, so the user knows a note would sit unread.
 
@@ -130,7 +131,9 @@ result, don't argue from memory. An approval is typed into your terminal, never 
   take what is over out of "Waiting on".
 - Never write a log or history: ticked steps already say what was done. A "## Log" section is hidden from the overview.
 - Keep STATUS.md short: one line per step, no commit ids or background. Put what the user must do under "Waiting on",
-  marked "(you)". When you need a yes, name the exact action and target: the user can approve that line as it stands.
+  marked "(you)": a review, an answer, an upload. Only that mark makes the pane show it as theirs, not their name or [~]. Give
+  the full path or URL, so they can open it from the pane: "Review the video /full/path/v5.mp4 (you)". Write a path with
+  spaces as `[v5](/full/path/my cut.mp4)`. When you need a yes, name the exact action and target: the user can approve that line as it stands.
 - Make checks print only states worth waking for: `running` until a job has completed, then its result.
 - Checks run in a shell every minute. Never build one from text you did not write yourself.
 - Write to another agent with `TLDP_FROM=<you> tldp note <their-name> "<one line>"`; `tldp ls` lists names.

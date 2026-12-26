@@ -1,9 +1,7 @@
 package ui
 
 import (
-	"os/exec"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -141,18 +139,4 @@ func canPress(key string) bool {
 		}
 	}
 	return key != ""
-}
-
-// Browse opens a page in the human's browser.
-var Browse = func(url string) error {
-	opener := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		opener = "open"
-	}
-	cmd := exec.Command(opener, url)
-	err := cmd.Start()
-	if err == nil {
-		go cmd.Wait()
-	}
-	return err
 }

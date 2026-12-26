@@ -2,19 +2,24 @@ package ui
 
 import (
 	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
-var links = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)>\]]+)|(?:([\p{L}\p{N}_.-]+)/)?([\p{L}\p{N}_.-]+)#(\d+)`)
+var links = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^)\s]+|~?/[^)]+)\)|(https?://[^\s)>\]]+)|(~/[^\s)>\]\x60"']+|/[^\s/)>\]\x60"']+/[^\s)>\]\x60"']+)|(?:([\p{L}\p{N}_.-]+)/)?([\p{L}\p{N}_.-]+)#(\d+)`)
 
 type Segment struct{ Text, URL string }
 
-// segments splits text at its links: markdown links, bare URLs and repo#123.
+// segments splits text at its links: markdown links, bare URLs, full paths of files and repo#123.
 func segments(text string, known map[string]string) (found []Segment) {
-	if !strings.Contains(text, "#") && !strings.Contains(text, "http") {
+	if !strings.ContainsAny(text, "#/") {
 		return []Segment{{text, ""}}
 	}
 	done := 0
@@ -30,16 +35,22 @@ func segments(text string, known map[string]string) (found []Segment) {
 			return text[at+m[2*i] : at+m[2*i+1]]
 		}
 		from, to := at+m[0], at+m[1]
-		label, url := part(0), part(2)+part(3)
+		label, url, repo := part(0), part(2)+part(3), part(6)
 		if part(1) != "" {
 			label = part(1)
 		}
-		if repo := part(5); repo != "" {
-			if str.InWord(text[:from]) {
-				at = from + len(str.First(text[from:], 1))
-				continue
-			}
-			owner := part(4)
+		if (repo != "" || part(4) != "") && str.InWord(text[:from]) {
+			at = from + len(str.First(text[from:], 1))
+			continue
+		}
+		if path := strings.TrimRight(part(4), ".,;:!?"); path != "" { // its name is enough to read, and leaves room
+			label, url, to = filepath.Base(path), path, from+len(path)
+		}
+		if strings.HasPrefix(url, "/") || strings.HasPrefix(url, "~") {
+			url = fileURL(url)
+		}
+		if repo != "" {
+			owner := part(5)
 			if owner == "" {
 				owner = known[repo]
 			}
@@ -47,7 +58,7 @@ func segments(text string, known map[string]string) (found []Segment) {
 				owner = known[""]
 			}
 			if owner != "" {
-				url = PRURL(owner, repo, part(6))
+				url = PRURL(owner, repo, part(7))
 			}
 		}
 		found = append(found, Segment{text[done:from], ""}, Segment{label, url})
@@ -73,6 +84,53 @@ func cells(text string, known map[string]string) (row []Cell) {
 
 func PRURL(owner, repo, number string) string {
 	return fmt.Sprintf("https://github.com/%s/%s/pull/%s", owner, repo, number)
+}
+
+func fileURL(path string) string {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		home, _ := os.UserHomeDir()
+		path = filepath.Join(home, rest)
+	}
+	return (&url.URL{Scheme: "file", Path: path}).String()
+}
+
+// FirstLink gives the first link in a text, or an empty one.
+func FirstLink(text string, known map[string]string) (none Segment) {
+	for _, s := range segments(text, known) {
+		if s.URL != "" {
+			return s
+		}
+	}
+	return
+}
+
+// Opening one of these shows it. Opening anything else could run it, so that is only shown in its folder.
+var viewable = regexp.MustCompile(`(?i)\.(mp4|mov|m4v|webm|mp3|wav|m4a|png|jpe?g|gif|webp|heic|svg|pdf|html?|md|txt|csv|json|log)$`)
+
+// Browse opens a page, or a file on this computer, for the human.
+var Browse = func(address string) error {
+	args := []string{address}
+	if at, err := url.Parse(address); err == nil && at.Scheme == "file" {
+		path, err := filepath.EvalSymlinks(at.Path)
+		if err != nil {
+			return err
+		}
+		if args[0] = path; !viewable.MatchString(path) {
+			if args[0] = filepath.Dir(path); runtime.GOOS == "darwin" {
+				args = []string{"-R", path}
+			}
+		}
+	}
+	opener := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		opener = "open"
+	}
+	cmd := exec.Command(opener, args...)
+	err := cmd.Start()
+	if err == nil {
+		go cmd.Wait()
+	}
+	return err
 }
 
 // Hyper makes text a clickable link (OSC 8).
