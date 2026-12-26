@@ -203,11 +203,22 @@ func note(name string, rest []string) {
 	if strings.TrimSpace(text) == "" {
 		usage("note")
 	}
-	heard, err := store.Deliver(d, str.Or(os.Getenv("TLDP_FROM"), store.UserName("?")), text)
+	heard, err := store.Deliver(d, sender(), text)
 	cli.Check(err)
 	if !heard {
 		undelivered(name)
 	}
+}
+
+// sender signs a note with the agent of this terminal, so that it can't pass for the user's.
+func sender() string {
+	if from := os.Getenv("TLDP_FROM"); from != "" {
+		return from
+	}
+	for _, d := range openHere() {
+		return filepath.Base(d)
+	}
+	return store.UserName("?")
 }
 
 const notDelivered = 3 // the exit code for a note that is saved, while nothing listens for it

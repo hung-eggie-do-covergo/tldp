@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -164,7 +163,6 @@ func step(name string, rest []string) {
 			cli.Fail("no single step of %s matches '%s'", name, about)
 		}
 	}
-	from := str.Or(os.Getenv("TLDP_FROM"), store.UserName("?"))
 	switch {
 	case what == "remove":
 		cli.Check(s.Change(d, "remove", ""))
@@ -176,7 +174,7 @@ func step(name string, rest []string) {
 		cli.Check(status.Append(d, text))
 		text = status.Added(text)
 	}
-	heard, err := store.Deliver(d, from, text)
+	heard, err := store.Deliver(d, sender(), text)
 	cli.Check(err)
 	if !heard {
 		undelivered(name)
