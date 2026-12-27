@@ -2,6 +2,7 @@
 package pane
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -54,6 +55,7 @@ type Pane struct {
 	member    string // the delegated agent the human is on
 	past      bool   // the human is on the line about finished work
 	scratch   bool   // the scratch pad is open
+	page      Browser
 	lead      string // who leads this agent
 	lookNow   chan bool
 	program   program
@@ -72,7 +74,7 @@ func New(name string) *Pane {
 		store.Folder(name, true)
 	}
 	p := &Pane{name: name, D: store.Dir(name), again: make(chan bool, 1), lookNow: make(chan bool, 1), lastAlert: map[string]time.Time{}}
-	p.Page, p.lead, p.program = p, team.Lead(p.D), thisProgram()
+	p.Page, p.Place, p.lead, p.program = p, p.place, team.Lead(p.D), thisProgram()
 	p.configure()
 	return p
 }
@@ -452,12 +454,15 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	if p.home != "" {
 		lead = shownName(p.home)
 	}
-	lines := Frame{
+	p.page.OpenKey, p.page.SmallKey = p.Config.KeyOf("browser"), p.Config.KeyOf("browser_small")
+	f := Frame{
 		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts, p.view.All), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Everyone: p.D == store.Root, Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(asked, height-len(foot)-7),
 		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer, PastKey: p.Config.KeyOf("done"), AcceptKey: p.Config.KeyOf("accept_done"),
-		ScratchOpen: p.scratch && len(p.facts.Scratch) > 0, ScratchKey: p.Config.KeyOf("scratch"), EditKey: p.Config.KeyOf("scratch_edit"),
-	}.draw()
+		ScratchOpen: p.scratch && len(p.facts.Scratch) > 0, ScratchKey: p.Config.KeyOf("scratch"), EditKey: p.Config.KeyOf("scratch_edit"), Browser: p.page,
+	}
+	lines := f.draw()
+	p.page.cols, p.page.rows = f.pictureSize(n - 4)
 	if p.inMenu() {
 		p.coverWithMenu(lines, n, height-len(foot))
 	}
@@ -498,6 +503,9 @@ func (p *Pane) Lines(n, height, tick int) []string {
 func (p *Pane) Run() {
 	go proc.Guard(p.poll)
 	go proc.Guard(p.watch)
+	if os.Getenv("REX_BLOCK") != "" {
+		go proc.Guard(p.follow)
+	}
 	if p.Loop(); p.renew {
 		cli.Check(p.restart())
 	}

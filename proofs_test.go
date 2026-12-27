@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/test"
@@ -90,4 +91,25 @@ func TestWaitingForAnotherAgentsStep(t *testing.T) {
 	store.Write(filepath.Join(x.tmp, "up"), "")
 	x.run("done", "api", "endpoint")
 	test.Has(t, x.end(p), "api ^endpoint: ", "-> done")
+}
+
+func TestAProofCanKeepAPicture(t *testing.T) {
+	x := newTool(t)
+	x.steps("# T\n- [ ] page is live ^live\n")
+	x.run("prove", "p", "live", `echo png > "$TLDP_PROOF"`)
+	x.run("done", "p", "live")
+	test.Equal(t, store.Read(status.Shot(x.d, "live")), "png\n")
+	x.run("prove", "p", "live", "true") // this one makes none
+	x.run("done", "p", "live")
+	test.Equal(t, store.Exists(status.Shot(x.d, "live")), false)
+}
+
+func TestTheStateForOtherPrograms(t *testing.T) {
+	x := newTool(t)
+	x.steps("# T\n- [x] a ^a\n- [~] b ^b\n- [ ] c ^c\n- [ ] sign in (you) ^d\n")
+	store.Save(filepath.Join(x.d, ".agent.json"), mux.Place{Mux: "rex", Pane: "block:7"})
+	want := `{"name":"p","doing":[{"id":"b","text":"b"}],"next":[{"id":"c","text":"c"}],"waiting":[{"id":"d","text":"sign in"}],"done":1,"all":4}` + "\n"
+	test.Equal(t, x.run("state", "p"), want)
+	test.Equal(t, x.run("state", "--at", "block:7"), want)
+	test.Has(t, x.run("state", "--at", "block:8"), "no pane belongs to the terminal block:8")
 }

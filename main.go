@@ -58,6 +58,8 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp prove NAME ID --check LABEL VALUE
                                 the same for a check: the step ticks itself when it says VALUE, such as merged
   tldp done NAME ID             run that step's proof here; the step is done if it passes. Without a proof it is only said done
+  tldp state NAME | --at TERMINAL
+                                as JSON, for other programs: what the agent is on, what is next, and what waits for the user
   tldp after NAME OTHER ID      wake NAME, through changed, when the agent OTHER is done with its step ^ID
   tldp all                      every agent in one view, those that need you first; enter opens one, g goes to its terminal
   tldp ls                       list every pane on this computer: its agent, whether it is open, unread notes
@@ -138,6 +140,7 @@ var onPane = map[string]func(name string, rest []string){
 	"prove":       prove,
 	"done":        done,
 	"after":       after,
+	"state":       state,
 	"render":      func(name string, _ []string) { render(pane.New(name)) },
 }
 

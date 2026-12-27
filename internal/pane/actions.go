@@ -96,11 +96,19 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 	case "step_open":
 		if link := p.toOpen(); link.URL != "" {
 			p.browse(link.URL)
+		} else if p.asksIn(p.step) {
+			p.openBrowser()
 		} else {
 			p.say("no link or file to open there", 6)
 		}
 	case "clear_done":
 		p.clearDone()
+	case "browser", "browser_page":
+		p.openBrowser()
+	case "browser_small":
+		p.page.Small = !p.page.Small
+	case "browser_done", "browser_no":
+		p.answerBrowser(action == "browser_done")
 	case "scratch":
 		p.toggleScratch()
 	case "scratch_edit":

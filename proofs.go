@@ -1,14 +1,18 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
 	"github.com/hung-eggie-do-covergo/tldp/internal/git"
+	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
@@ -78,7 +82,10 @@ func done(name string, rest []string) {
 	var err error
 	if has {
 		cmd := ui.Attached("/bin/sh", "-c", p.Cmd)
-		cmd.Dir = p.Dir
+		shot := status.Shot(d, id)
+		cli.Check(os.MkdirAll(filepath.Dir(shot), 0o755))
+		os.Remove(shot) // an earlier one shows something else
+		cmd.Dir, cmd.Env = p.Dir, append(os.Environ(), "TLDP_PROOF="+shot)
 		if err = cmd.Run(); err == nil {
 			p.Code = git.Content(p.Dir)
 		}
@@ -100,6 +107,54 @@ func after(name string, rest []string) {
 	}
 	other, id := rest[0], strings.TrimPrefix(rest[1], "^")
 	watch(name, other+" ^"+id, checks.StepCmd(other, id))
+}
+
+// state tells other programs, such as rex-browser, what an agent is on and what waits for the human.
+func state(name string, rest []string) {
+	if name == "--at" && len(rest) == 1 {
+		if name = paneOf(rest[0]); name == "" {
+			cli.Fail("no pane belongs to the terminal %s", rest[0])
+		}
+	}
+	d := store.Folder(name, true)
+	doc, _ := status.CutLogs(status.Read(d))
+	type item struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	}
+	said := struct {
+		Name    string `json:"name"`
+		Doing   []item `json:"doing"`
+		Next    []item `json:"next"`
+		Waiting []item `json:"waiting"`
+		Done    int    `json:"done"`
+		All     int    `json:"all"`
+	}{Name: name, Doing: []item{}, Next: []item{}, Waiting: []item{}}
+	said.Done, _, said.All = status.Marks(doc)
+	for i := range doc {
+		switch s := status.StepAt(doc, i); {
+		case s == nil || s.Done() || s.Said():
+		case s.Yours:
+			said.Waiting = append(said.Waiting, item{s.ID, s.Text})
+		case s.Mark == '~':
+			said.Doing = append(said.Doing, item{s.ID, s.Text})
+		default:
+			said.Next = append(said.Next, item{s.ID, s.Text})
+		}
+	}
+	cli.Check(json.NewEncoder(os.Stdout).Encode(said))
+}
+
+// paneOf gives the pane of the agent in that terminal: the one linked last, if it has had more.
+func paneOf(terminal string) (name string) {
+	last := time.Time{}
+	for _, d := range store.Panes() {
+		at, err := os.Stat(filepath.Join(d, ".agent.json"))
+		if err == nil && mux.AgentAt(d).ID() == terminal && at.ModTime().After(last) {
+			name, last = filepath.Base(d), at.ModTime()
+		}
+	}
+	return
 }
 
 // stepState is the check behind after.

@@ -210,6 +210,10 @@ them from changing anything during a frame.
 What you can click is marked in the lines with invisible codes. They are read back from the finished frame, so what lights up is
 exactly what was drawn.
 
+The live picture of the agent's browser is a real image over the text (kitty's graphics codes, which Rex takes). The frame leaves its place
+empty, and the picture only shows while all of that place is free, so a menu is never covered. The pane asks rex-browser for the page
+once a second over its private socket, and only sends a picture that changed.
+
 Colours are mixed from the background that your terminal reports (OSC 11).
 
 Control characters are taken out of all text from outside, such as notes, screens and command output, so none of it can control your terminal.
@@ -242,6 +246,7 @@ Go, with three modules from others: Lua, `x/sys` and `x/text`. Commands are in t
 | `mux` | Rex, tmux and herdr, and the agent in a terminal |
 | `team` | agents that lead and are led |
 | `session` | Claude Code's record |
+| `browser` | the agent's page in rex-browser |
 | `git` | worktrees and diffs |
 | `pane` | the pane |
 | `review` | the review |

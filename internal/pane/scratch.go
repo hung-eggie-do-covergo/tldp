@@ -41,20 +41,25 @@ func (f Frame) scratch() (lines []string) {
 	if len(f.Facts.Scratch) == 0 {
 		hints = []ui.Hint{{f.ScratchKey, "write"}}
 	}
-	name, n := str.Short("Scratch pad", f.Width-6), f.Width-4
+	return f.card("Scratch pad", "do:scratch", hints, f.sheet())
+}
+
+// card is a place at the bottom that a click on its top line opens and closes.
+func (f Frame) card(name, does string, hints []ui.Hint, body []string) (lines []string) {
+	name, n := str.Short(name, f.Width-6), f.Width-4
 	keys, wide := fitting(hints, n-6-str.Size(name))
-	title, sheet := ui.Paint(name, "title"), f.sheet()
+	title := ui.Paint(name, "title")
 	bar := title + str.Spaces(n-str.Size(name)-wide) + keys
 	switch {
 	case !f.surfaces():
-		lines = box(title, keys, sheet, f.Width)
-		lines[0] = ui.Clickable("do:scratch", lines[0])
+		lines = box(title, keys, body, f.Width)
+		lines[0] = ui.Clickable(does, lines[0])
 	case ui.Look == "glass":
-		lines = f.lit(append([]string{bar}, sheet...))
-		lines[1] = ui.Clickable("do:scratch", lines[1])
+		lines = f.lit(append([]string{bar}, body...))
+		lines[1] = ui.Clickable(does, lines[1])
 	default:
-		lines = []string{ui.Clickable("do:scratch", ui.On("  "+bar, f.Width, ui.Top))}
-		for _, l := range sheet {
+		lines = []string{ui.Clickable(does, ui.On("  "+bar, f.Width, ui.Top))}
+		for _, l := range body {
 			lines = append(lines, ui.Paint("▎", "dim")+" "+l)
 		}
 	}

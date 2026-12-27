@@ -44,6 +44,8 @@ type Terminal struct {
 	shown    []string // the last frame
 	w, h     int
 	mouse    bool
+	picture  Picture
+	image    int    // which of two ids the picture has
 	asked    int    // the tick at which it was last asked for its background colour
 	partial  []byte // the start of a character
 }
@@ -59,16 +61,17 @@ func TakeTerminal() *Terminal {
 		unix.IoctlSetTermios(stdin, setTermios, &raw)
 	}
 	os.Stdout.WriteString(enterScreen)
+	t := &Terminal{keyboard: before != nil, asked: -1}
 	var once sync.Once
 	proc.Restore = func() {
 		once.Do(func() {
-			os.Stdout.WriteString(leaveScreen)
+			os.Stdout.WriteString(t.removePicture() + leaveScreen)
 			if before != nil {
 				unix.IoctlSetTermios(stdin, setTermios, before)
 			}
 		})
 	}
-	return &Terminal{keyboard: before != nil, asked: -1}
+	return t
 }
 
 func (t *Terminal) AskBackground(tick int) {
@@ -95,11 +98,11 @@ func (t *Terminal) WantMouse(on bool) {
 func (t *Terminal) Redraw() { t.w = 0 }
 
 // Show draws a frame. Only changed lines are written, so animation doesn't flicker.
-func (t *Terminal) Show(lines []string, w, h int, base, alerts string) {
+func (t *Terminal) Show(lines []string, w, h int, base, alerts string, picture Picture) {
 	var out strings.Builder
 	if w != t.w || h != t.h {
-		t.w, t.h, t.shown = w, h, nil
-		out.WriteString("\033[2J")
+		out.WriteString(t.removePicture() + "\033[2J")
+		t.w, t.h, t.shown, t.picture = w, h, nil, Picture{}
 	}
 	for i := range lines {
 		lines[i] = base + strings.ReplaceAll(lines[i], "\033[0m", base)
@@ -109,6 +112,7 @@ func (t *Terminal) Show(lines []string, w, h int, base, alerts string) {
 	}
 	t.shown = lines
 	out.WriteString(alerts)
+	out.WriteString(t.replace(picture))
 	if out.Len() > 0 {
 		os.Stdout.WriteString(out.String())
 	}
@@ -159,6 +163,14 @@ func (t *Terminal) whole(got []byte) string {
 func IsTerminal(f *os.File) bool {
 	_, err := unix.IoctlGetTermios(int(f.Fd()), getTermios)
 	return err == nil
+}
+
+// CellShape is how wide a character is for its height.
+func CellShape() float64 {
+	if w, err := unix.IoctlGetWinsize(int(os.Stdout.Fd()), unix.TIOCGWINSZ); err == nil && w.Col > 0 && w.Ypixel > 0 && w.Xpixel > 0 {
+		return float64(w.Xpixel) / float64(w.Col) * float64(w.Row) / float64(w.Ypixel)
+	}
+	return 0.5
 }
 
 func TerminalSize() (int, int) {

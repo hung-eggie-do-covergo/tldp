@@ -141,6 +141,7 @@ type Frame struct {
 	ScratchOpen   bool
 	ScratchKey    string // opens and closes the scratch pad
 	EditKey       string // edits it
+	Browser       Browser
 
 	spin string
 }
@@ -466,7 +467,7 @@ func (f Frame) foot(sections, steps int) []string {
 			foot = append(foot, "") // sets the scratch pad apart, as the edge of its card does in glass
 		}
 	}
-	return slices.Concat(foot, f.scratch(), f.Footer)
+	return slices.Concat(foot, f.browser(), f.scratch(), f.Footer)
 }
 
 // tabs gives the tabs, or none if there is too little to separate or no room to spare.

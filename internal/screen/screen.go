@@ -36,8 +36,9 @@ type Screen struct {
 	Alerts  []string
 	Zones   []ui.Zone // what can be clicked in the last frame
 	Pointer Pointer
-	Lent    []string          // a command to give the terminal to
-	Back    func(said string) // gets its result
+	Place   func(zones []ui.Zone) ui.Picture // the picture on the page, if it can have one
+	Lent    []string                         // a command to give the terminal to
+	Back    func(said string)                // gets its result
 	Config  *config.Config
 	Theme   string
 	Dark    bool
@@ -163,11 +164,15 @@ func (s *Screen) Loop() {
 		}
 		w, h := ui.TerminalSize()
 		lines, alerts := s.frame(w, h, tick)
+		picture := ui.Picture{}
+		if s.Place != nil {
+			picture = s.Place(s.Zones)
+		}
 		base := "\033[0;" + ui.BaseColour + "m"
 		s.Mu.Unlock()
 
 		term.WantMouse(s.Config.Set.Mouse)
-		term.Show(lines, w, h, base, alerts)
+		term.Show(lines, w, h, base, alerts, picture)
 		if text := term.Read(next); text != "" {
 			s.Mu.Lock()
 			s.Input(text)

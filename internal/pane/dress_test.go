@@ -59,6 +59,7 @@ func TestSurfacesFitEverySizeAndCanBeClicked(t *testing.T) {
 		n++
 		p.Config.Set.Look = []string{"glass", "quiet"}[n%2]
 		p.Input(darkGround)
+		p.page = somePage()
 		p.who = &mux.Who{State: "idle", Name: "claude-code"}
 		return &p.Screen, func(w, h int) []string {
 			lines := p.draw(tabbed, w, h, 0)

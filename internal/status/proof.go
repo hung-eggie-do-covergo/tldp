@@ -52,6 +52,9 @@ func ByID(status []string, id string) (found *Step) {
 
 func proofFile(d string) string { return filepath.Join(d, ".proofs.json") }
 
+// Shot is where a proof can leave a picture of what it saw.
+func Shot(d, id string) string { return filepath.Join(d, "proofs", id+".png") }
+
 func Proofs(d string) map[string]Proof {
 	all := map[string]Proof{}
 	store.Load(proofFile(d), &all)

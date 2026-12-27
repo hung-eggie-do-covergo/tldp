@@ -179,6 +179,7 @@ func TestNoKeyAtAnySizeBreaksThePane(t *testing.T) {
 		p := New("p")
 		n++
 		p.live = []*checks.Entry{entry("c", "x", strings.Repeat("漢", n))}
+		p.page = somePage()
 		return &p.Screen, func(w, h int) []string { return p.draw(tabbed, w, h, 0) }
 	})
 }

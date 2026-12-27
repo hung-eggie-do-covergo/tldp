@@ -92,6 +92,21 @@ in the editor.
 The agent adds a line with `tldp scratch NAME TEXT`, and you can do the same from any terminal. It wakes nobody: to tell the
 agent something, write it a [note](#how-waking-works). It is a plain file, so don't keep passwords in it.
 
+## The browser
+
+This is for [Rex](https://www.superlogical.com/rex) only. [rex-browser](https://github.com/hung-eggie-do-covergo/rex-browser)
+gives your agents a real browser that you can take over from an iPad or another Mac, and the two know each other. While your
+agent has a page open there, the pane shows it:
+
+- **A live picture of the page**, with the agent's cursor on it and what it is doing. Click it, or press `w`, and the page opens
+  on the device you are at. `W` hides the picture.
+- **What the agent needs from you there**, such as a sign-in, with **Done** and **Can't**. They do the same as the buttons in the
+  browser, and so does ticking the step.
+- **Pictures as proof.** A step that `rex-browser-do check URL TEXT` proves keeps a picture of that moment. `o` on the step opens it.
+
+There is nothing to set up: install both, and run the agent in Rex. The live picture stays in memory and is never saved. A page with
+a filled-in password field isn't shown.
+
 ## Steps
 
 Choose a step with up and down, or click it. Each key opens a line where you can say more, `Enter` sends, `Esc` cancels.

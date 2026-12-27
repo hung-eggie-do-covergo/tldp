@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/hung-eggie-do-covergo/tldp/internal/browser"
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
 	"github.com/hung-eggie-do-covergo/tldp/internal/config"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
@@ -125,13 +126,17 @@ func (p *Pane) preview(name string) {
 }
 
 // ofOne are the actions on one agent, which mean nothing where all are shown.
-var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true, "convert": true, "scratch": true, "scratch_edit": true}
+var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true, "convert": true, "scratch": true, "browser": true, "browser_small": true, "browser_done": true, "browser_no": true, "scratch_edit": true}
 
 // unavailable says why an action can't run now, or "".
 func (p *Pane) unavailable(action string) string {
 	switch {
 	case p.D == store.Root && p.member == "" && ofOne[action]:
 		return "Choose an agent first, with ↑ ↓ or a click."
+	case strings.HasPrefix(action, "browser") && p.inRex() == "":
+		return "Only in Rex, for an agent that is linked."
+	case action == "browser" && !browser.Installed():
+		return "rex-browser isn't installed: see its page on GitHub."
 	case action == "convert" && status.Kept(p.D):
 		return "tldp keeps these steps already."
 	case action != "go" && action != "poke" && action != "review":
@@ -232,7 +237,7 @@ func (p *Pane) openPast() {
 
 func (p *Pane) actionRows() (rows []Row) {
 	for _, a := range p.Config.Actions {
-		if a.Name != "panel" && (a.Group != "Step" || p.step != nil) {
+		if a.Name != "panel" && (a.Group != "Step" || p.step != nil) && (a.Group != "Browser" || p.inRex() != "") {
 			rows = append(rows, Row{a.Group, a.Title, p.Config.KeyOf(a.Name), a.Name, nil, a.Detail, p.unavailable(a.Name)})
 		}
 	}
@@ -241,7 +246,7 @@ func (p *Pane) actionRows() (rows []Row) {
 			rows = append(rows, Row{Group: "Pull requests", Title: "Open " + e.Label, Action: "open", Args: map[string]any{"url": prURL(ref)}, Detail: e.Extra})
 		}
 	}
-	groups := []string{"Step", "Agent", "Pull requests", "Yours", "Pane"}
+	groups := []string{"Step", "Agent", "Browser", "Pull requests", "Yours", "Pane"}
 	slices.SortStableFunc(rows, func(a, b Row) int { return slices.Index(groups, a.Group) - slices.Index(groups, b.Group) })
 	return
 }

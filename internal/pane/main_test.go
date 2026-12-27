@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/hung-eggie-do-covergo/tldp/internal/browser"
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store/storetest"
@@ -22,6 +23,10 @@ func TestMain(m *testing.M) {
 	mux.Press = func(*mux.Place, string) bool { return false }
 	mux.TypeIn = func(*mux.Place, string, string) (string, bool) { return "", true }
 	ui.Browse = func(url string) error { opened = append(opened, url); return nil }
+	browser.Socket = func() string { return "/nonexistent" }
+	browser.Show = func(string) error { return nil }
+	browser.Answer = func(string, bool) error { return nil }
+	background = func(do func()) { do() }
 	os.Exit(m.Run())
 }
 

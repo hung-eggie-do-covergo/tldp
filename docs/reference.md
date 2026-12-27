@@ -13,6 +13,7 @@ Every command, key, setting and file. [The guide](guide.md) explains how they wo
 | Answer in the pane: tick, untick, approve, add, comment | `↑` `↓`, then a key | [Steps](guide.md#steps) |
 | Look back at finished work | `d` | [Finished work](guide.md#finished-work) |
 | Keep something at hand, for you and the agent | `s`, `tldp scratch` | [Scratch pad](guide.md#scratch-pad) |
+| See and open the page your agent is on, in Rex | `w`, with [rex-browser](https://github.com/hung-eggie-do-covergo/rex-browser) | [The browser](guide.md#the-browser) |
 | Open the link or file that a step is about | `o` | [Steps](guide.md#steps) |
 | Wake the agent with a note | `n`, `tldp note` | [How waking works](guide.md#how-waking-works) |
 | Wake it when a PR, CI, a deployment, an address or any command changes | `tldp pr`, `ci`, `deploy`, `url`, `check` | [Watching](#watching) |
@@ -87,6 +88,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `tldp prove NAME ID CMD` | The step is done when `CMD` ends with exit code 0, and not before. It runs in the folder where you ran `prove`. |
 | `tldp prove NAME ID --check LABEL VALUE` | The step ticks itself when that check says `VALUE`, such as `merged`. |
 | `tldp done NAME ID` | Runs the proof, and the step is done if it passes. Without a proof it is only *said done*, until you accept it. A step marked `(you)` is refused. |
+| `tldp state NAME`, `tldp state --at TERMINAL` | Prints JSON for other programs: what the agent is on, what is next, and what waits for you. `TERMINAL` is the agent's, such as `$REX_BLOCK`. |
 | `tldp after NAME OTHER ID` | Wakes `NAME`, through `changed`, when the agent `OTHER` is done with its step. |
 | `tldp plan NAME < FILE` | Makes this Markdown the agent's list, and prints it with an id for each step. What was done stays done, if its words are the same. `[x]` counts as said done. |
 | `tldp step NAME add TEXT` | Adds a step at the end, prints its id, and tells the agent if someone else adds it. `--after STEP` or `--section NAME` says where, `--proof CMD` or `--check LABEL VALUE` what proves it. `--you`: it waits for you, and `--open FILE` is what you have to look at. |
@@ -153,6 +155,8 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `d` | `done` | show finished work, by section |
 | `s` | `scratch` | open or close the scratch pad |
 | `e` | `scratch_edit` | edit it |
+| `w` | `browser` | in Rex: open rex-browser on your device, on the agent's page |
+| `W` | `browser_small` | show or hide the live picture of that page |
 | `space`, `:` or `?` | `panel` | the menu |
 | `t` | `theme` | try the themes |
 | `R` | `reload` | read `init.lua` again |
@@ -167,6 +171,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `home` | `top` | to the top |
 | `end` | `bottom` | to the bottom |
 | none | `look` | try the looks: `glass`, `quiet` and `plain` |
+| none | `browser_done`, `browser_no` | say in the pane that you did what the agent asked for in the browser, or can't |
 | none | `refresh` | run every check now |
 | none | `convert` | let tl;dp keep the steps, in a pane from before v0.8 |
 | none | `upgrade` | install the latest release |
@@ -268,6 +273,7 @@ In a pane from before v0.8, without a `steps.json`, the agent edits the file its
 | `TLDP_HOME` | where the folders of the panes are, instead of `~/.agent_scratchpad` |
 | `TLDP_CONFIG` | the config file, instead of `~/.config/tldp/init.lua` |
 | `TLDP_FROM` | who a note or a changed step is from |
+| `TLDP_PROOF` | set for the command of a proof: where it can leave a PNG of what it saw. `o` on the step then opens that |
 | `VISUAL`, `EDITOR` | the editor for the scratch pad and `review = "editor"`; without them Neovim, or else vi |
 
 ## Files

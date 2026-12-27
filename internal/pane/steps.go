@@ -2,6 +2,7 @@ package pane
 
 import (
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
+	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"github.com/hung-eggie-do-covergo/tldp/internal/team"
 	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
@@ -163,6 +165,12 @@ func (p *Pane) tell(what, text string) {
 		return
 	}
 	p.reread()
+	if p.asksIn(s) && (what == "tick" || what == "remove") {
+		p.answerBrowser(what == "tick")
+		if text == "" { // the agent waits in the browser, so it hears it there
+			return
+		}
+	}
 	if what == "tick" && s.Said() && text == "" { // nothing changes for the agent
 		return
 	}
@@ -277,7 +285,11 @@ func (p *Pane) approve(s *status.Step, text string) {
 // toOpen is the link in the chosen step. With none chosen, it is the first that waits for the human.
 func (p *Pane) toOpen() (link ui.Segment) {
 	if p.step != nil {
-		return ui.FirstLink(p.step.Line, p.facts.Known)
+		link = ui.FirstLink(p.step.Line, p.facts.Known)
+		if shot := status.Shot(p.D, p.step.ID); link.URL == "" && p.step.Done() && store.Exists(shot) {
+			link = ui.Segment{Text: "what proved it", URL: (&url.URL{Scheme: "file", Path: shot}).String()}
+		}
+		return
 	}
 	for i := range p.status {
 		if s := status.StepAt(p.status, i); s != nil && s.Yours && !s.Done() && link.URL == "" {
@@ -301,6 +313,8 @@ func (p *Pane) stepHints(s *status.Step) []ui.Hint {
 	}
 	if link := p.toOpen(); link.URL != "" {
 		list = append([][2]string{{"step_open", "open " + str.Short(link.Text, 24)}}, list...)
+	} else if p.asksIn(s) {
+		list = append([][2]string{{"step_open", "open the browser"}}, list...)
 	}
 	if s.Said() {
 		list = slices.Insert(list, 1, [2]string{"accept_done", "accept all"})
