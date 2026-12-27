@@ -351,3 +351,15 @@ func TestTmuxCloseNeverClosesTheAgent(t *testing.T) {
 	test.Has(t, x.run("close", "p"), "agent's own terminal")
 	test.Equal(t, x.tmux("list-panes", "-a", "-F", "#{pane_id}"), x.agent)
 }
+
+func TestTmuxComesBackWholeFromAShortResize(t *testing.T) {
+	x := newTmux(t)
+	store.Write(filepath.Join(x.d, "STATUS.md"), "# The top line\n[ ] a step\n")
+	pane := x.tmux("new-window", "-dP", "-F", "#{pane_id}", "env", "TLDP_HOME="+filepath.Join(x.tmp, "root"), filepath.Join(x.tmp, "tldp"), "render", "p")
+	x.shows(pane, "The top line")
+	for range 5 {
+		x.tmux("resize-window", "-t", pane, "-x", "30", "-y", "8", ";", "resize-window", "-t", pane, "-x", "160", "-y", "30")
+		time.Sleep(300 * time.Millisecond)
+		x.shows(pane, "The top line")
+	}
+}

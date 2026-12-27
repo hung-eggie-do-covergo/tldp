@@ -83,6 +83,10 @@ func (t *Terminal) WantMouse(on bool) {
 	}
 }
 
+// Redraw makes the next frame a whole one. A terminal that was narrow for a moment has cut its lines,
+// also when it is back at the size we knew.
+func (t *Terminal) Redraw() { t.w = 0 }
+
 // Show draws a frame. Only changed lines are written, so animation doesn't flicker.
 func (t *Terminal) Show(lines []string, w, h int, base, alerts string) {
 	var out strings.Builder

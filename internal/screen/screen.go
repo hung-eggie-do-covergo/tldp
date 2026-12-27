@@ -122,6 +122,9 @@ func (s *Screen) Loop() {
 	quit := make(chan os.Signal, 9)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(quit)
+	resized := make(chan os.Signal, 1)
+	signal.Notify(resized, syscall.SIGWINCH)
+	defer signal.Stop(resized)
 
 	tick, next := 0, time.Now().Add(frameTime)
 	for {
@@ -134,6 +137,8 @@ func (s *Screen) Loop() {
 			s.Config.Stop()
 			proc.Restore()
 			os.Exit(0)
+		case <-resized:
+			term.Redraw()
 		default:
 		}
 		if tick%25 == 0 {
