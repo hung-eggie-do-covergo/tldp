@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
+	"github.com/hung-eggie-do-covergo/tldp/internal/config"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
@@ -23,7 +24,7 @@ func (p *Pane) write(k ui.Key, pasted bool) {
 	at := min(p.pick, last)
 	switch k.Name {
 	case "esc":
-		if p.mode == "theme" {
+		if p.trying() {
 			p.preview(p.before)
 		}
 		p.enter("")
@@ -63,7 +64,7 @@ func (p *Pane) write(k ui.Key, pasted bool) {
 			p.text, p.pick = p.text+k.Char, 0
 		}
 	}
-	if p.mode == "theme" {
+	if p.trying() {
 		if found := p.choices(); len(found) > 0 {
 			p.preview(arg(found[min(p.pick, len(found)-1)].Args, "name"))
 		}
@@ -111,8 +112,15 @@ func (p *Pane) runRow(x Row) {
 	}
 }
 
-func (p *Pane) preview(theme string) {
-	p.Theme = theme
+// trying says whether the list is one that shows each choice on the pane itself.
+func (p *Pane) trying() bool { return p.mode == "theme" || p.mode == "look" }
+
+func (p *Pane) preview(name string) {
+	if p.mode == "look" {
+		p.Config.Set.Look = name
+	} else {
+		p.Theme = name
+	}
 	p.Recolour()
 }
 
@@ -151,6 +159,8 @@ func (p *Pane) choices() (found []Row) {
 	switch p.mode {
 	case "theme":
 		rows = p.themeRows
+	case "look":
+		rows = p.lookRows
 	case "agents":
 		rows = p.agentRows
 	case "past":
@@ -169,6 +179,17 @@ func (p *Pane) choices() (found []Row) {
 func (p *Pane) themeRows() (rows []Row) {
 	for _, t := range p.Config.Themes.Names {
 		rows = append(rows, Row{Group: "Themes", Title: t, Action: "theme", Args: map[string]any{"name": t}})
+	}
+	return
+}
+
+func (p *Pane) lookRows() (rows []Row) {
+	for _, name := range config.Looks {
+		key := ""
+		if name == p.before {
+			key = "in use"
+		}
+		rows = append(rows, Row{Group: "Looks", Title: name, Key: key, Action: "look", Args: map[string]any{"name": name}})
 	}
 	return
 }
@@ -229,7 +250,7 @@ func (p *Pane) actionRows() (rows []Row) {
 func (p *Pane) coverWithMenu(lines []string, n, height int) {
 	box, wide := p.menu(n, height)
 	top := (height - len(box)) / 3
-	if p.mode == "theme" { // sits low, so the cards above it show the preview
+	if p.trying() { // sits low, so the cards above it show the preview
 		top = height - len(box)
 	}
 	top = max(0, top)
@@ -258,6 +279,8 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 	name := " Menu "
 	if p.mode == "theme" {
 		name = " Themes "
+	} else if p.mode == "look" {
+		name = " Looks "
 	} else if p.mode == "agents" {
 		name = " Agents "
 	} else if p.mode == "past" {
@@ -340,7 +363,7 @@ func (p *Pane) themeRow(name string, inner int) string {
 
 // menuDetail is the part below the rows: a line, then what the chosen one does or why it can't be used.
 func (p *Pane) menuDetail(rows []Row, at, inner, height int) []string {
-	if p.mode == "theme" || height < 14 {
+	if p.trying() || height < 14 {
 		return nil
 	}
 	text, tone := []string{}, "dim"

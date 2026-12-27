@@ -56,6 +56,24 @@ func TestClickingTheMenu(t *testing.T) {
 	test.Equal(t, p.mode, "")
 }
 
+func TestTryingTheLooks(t *testing.T) {
+	t.Setenv("COLORTERM", "truecolor")
+	p := testPane(t)
+	t.Cleanup(func() { ui.Look = "plain" })
+	p.Input(darkGround)
+	p.keys(" ", "change look", "\r")
+	test.Equal(t, []string{p.mode, ui.Look}, []string{"look", "glass"})
+	test.Matches(t, p.see(t, 60, 30), "glass +in use")
+	p.keys("\x1b[B")
+	test.Equal(t, ui.Look, "quiet")
+	p.keys("\x1b")
+	test.Equal(t, []string{p.mode, ui.Look}, []string{"", "glass"})
+	p.do("look", nil)
+	p.keys("plain", "\r")
+	test.Equal(t, []string{p.mode, ui.Look}, []string{"", "plain"})
+	test.Has(t, p.see(t, 80, 30), `keep it with tldp.set{ look = "plain" }`)
+}
+
 func TestTheWheelScrolls(t *testing.T) {
 	p, status := testPane(t), []string{"# T"}
 	for i := 0; i < 60; i++ {

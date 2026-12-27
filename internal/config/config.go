@@ -175,11 +175,14 @@ func (c *Config) prefix() ([]string, error) {
 	return ui.ParseKeys(c.Set.Prefix, nil)
 }
 
+// Looks are the ways to draw the screens.
+var Looks = []string{"glass", "quiet", "plain"}
+
 func (c *Config) apply() error {
 	for _, x := range []struct {
 		name, value string
 		allowed     []string
-	}{{"appearance", c.Set.Appearance, []string{"auto", "light", "dark"}}, {"look", c.Set.Look, []string{"glass", "quiet", "plain"}}, {"review", c.Set.Review, []string{"builtin", "editor", "tuicr"}}} {
+	}{{"appearance", c.Set.Appearance, []string{"auto", "light", "dark"}}, {"look", c.Set.Look, Looks}, {"review", c.Set.Review, []string{"builtin", "editor", "tuicr"}}} {
 		if !slices.Contains(x.allowed, x.value) {
 			return fmt.Errorf("%s must be one of %s", x.name, strings.Join(x.allowed, ", "))
 		}

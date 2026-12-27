@@ -85,7 +85,7 @@ func (p *Pane) typing() bool {
 }
 
 func (p *Pane) inMenu() bool {
-	return p.mode == "panel" || p.mode == "past" || p.mode == "theme" || p.mode == "agents"
+	return p.mode == "panel" || p.mode == "past" || p.trying() || p.mode == "agents"
 }
 
 // chosen is the step the human is on, as it is now.

@@ -166,6 +166,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `pageup` | `page_up` | scroll up |
 | `home` | `top` | to the top |
 | `end` | `bottom` | to the bottom |
+| none | `look` | try the looks: `glass`, `quiet` and `plain` |
 | none | `refresh` | run every check now |
 | none | `convert` | let tl;dp keep the steps, in a pane from before v0.8 |
 | none | `upgrade` | install the latest release |

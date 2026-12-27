@@ -113,6 +113,8 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 		p.lend("upgrade")
 	case "theme":
 		p.useTheme(arg(args, "name"))
+	case "look":
+		p.useLook(arg(args, "name"))
 	case "go", "poke", "review":
 		p.doWithAgent(action)
 	}
@@ -179,6 +181,19 @@ func (p *Pane) useTheme(name string) {
 		if name != p.Config.Set.Theme {
 			p.say(fmt.Sprintf(`%s; keep it with tldp.set{ theme = "%s" }`, name, name), 6)
 		}
+	}
+}
+
+func (p *Pane) useLook(name string) {
+	switch {
+	case name == "":
+		p.enter("look")
+	case !slices.Contains(config.Looks, name):
+		p.say(fmt.Sprintf("no look '%s'", name), 6)
+	default:
+		p.Config.Set.Look = name
+		p.Recolour()
+		p.say(fmt.Sprintf(`%s; keep it with tldp.set{ look = "%s" }`, name, name), 6)
 	}
 }
 

@@ -280,6 +280,8 @@ func (p *Pane) enter(mode string) {
 	p.mode, p.text, p.pick, p.seq = mode, "", 0, nil
 	if mode == "theme" {
 		p.before, p.pick = p.Theme, slices.Index(p.Config.Themes.Names, p.Theme)
+	} else if mode == "look" {
+		p.before, p.pick = p.Config.Set.Look, slices.Index(config.Looks, p.Config.Set.Look)
 	}
 }
 
@@ -345,7 +347,7 @@ func (p *Pane) footer(n, height int) (lines []string) {
 		return p.stepBox(n, rows)
 	case p.mode == "ask":
 		return choose("answer")
-	case p.mode == "theme":
+	case p.trying():
 		return choose("keep it")
 	case p.mode == "past":
 		return choose("open")

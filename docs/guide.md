@@ -263,7 +263,8 @@ tldp.theme("mine", { extends = "gruvbox", dark = { bg = "#101014" } })
 | `updates = false` | don't ask GitHub once a day for a newer release |
 
 The cards are shades of your terminal's own background, so they fit any colours. A terminal that doesn't report its background
-or has no full colour gets `plain`, and so does the `mono` theme.
+or has no full colour gets `plain`, and so does the `mono` theme. **Change look** in the menu shows each of them on your own pane, as **Change theme** does for
+themes. What you choose there lasts until the pane closes; the setting keeps it.
 
 `TLDP_HOME` moves the task folders (default `~/.agent_scratchpad`), and `TLDP_CONFIG` the config file.
 

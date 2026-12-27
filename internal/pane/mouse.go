@@ -29,7 +29,7 @@ func (p *Pane) Pointed(e ui.Mouse) {
 		case e.Kind != "click" || e.Does == "none":
 		case row < 0:
 			p.write(ui.Key{Name: "esc"}, false)
-		case p.mode == "theme" && row != p.pick: // shows it; a second click keeps it
+		case p.trying() && row != p.pick: // shows it; a second click keeps it
 			if found := p.choices(); row < len(found) {
 				p.pick = row
 				p.preview(arg(found[row].Args, "name"))
