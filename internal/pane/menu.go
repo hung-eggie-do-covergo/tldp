@@ -117,7 +117,7 @@ func (p *Pane) preview(theme string) {
 }
 
 // ofOne are the actions on one agent, which mean nothing where all are shown.
-var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true, "convert": true}
+var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true, "convert": true, "scratch": true, "scratch_edit": true}
 
 // unavailable says why an action can't run now, or "".
 func (p *Pane) unavailable(action string) string {
@@ -233,7 +233,7 @@ func (p *Pane) coverWithMenu(lines []string, n, height int) {
 		top = height - len(box)
 	}
 	top = max(0, top)
-	bare := strings.NewReplacer("┌", " ", "┐", " ", "└", " ", "┘", " ", "├", " ", "┤", " ", "│", " ", "─", " ")
+	bare := strings.NewReplacer("╭", " ", "╮", " ", "╰", " ", "╯", " ", "├", " ", "┤", " ", "│", " ", "─", " ")
 	for i, l := range box[:min(len(box), len(lines)-top)] {
 		if !strings.Contains(l, ui.ZoneMark) {
 			l = ui.Clickable("none", l) // a click between the rows must not close the box
@@ -263,7 +263,7 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 	} else if p.mode == "past" {
 		name = " Finished work "
 	}
-	out := []string{ui.Paint("┌─", "dim") + ui.Paint(name, "title") + ui.Paint(strings.Repeat("─", wide-3-str.Size(name))+"┐", "dim")}
+	out := []string{ui.Paint("╭─", "dim") + ui.Paint(name, "title") + ui.Paint(strings.Repeat("─", wide-3-str.Size(name))+"╮", "dim")}
 	if typed := str.Last(p.text, inner-3); typed != "" {
 		out = append(out, menuLine(ui.Paint("› ", "accent")+typed+ui.Paint("▏", "accent"), 3+str.Size(typed), inner))
 	} else {
@@ -280,7 +280,7 @@ func (p *Pane) menu(n, height int) ([]string, int) {
 	}
 	out = append(out, listed[start:min(len(listed), start+room)]...)
 	out = append(out, about...)
-	return append(out, ui.Paint("└"+strings.Repeat("─", wide-2)+"┘", "dim")), wide
+	return append(out, ui.Paint("╰"+strings.Repeat("─", wide-2)+"╯", "dim")), wide
 }
 
 // menuRows draws the rows with their group headings, and says on which line the chosen one is.

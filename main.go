@@ -38,6 +38,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp url NAME URL             watch whether an address answers
   tldp uncheck NAME LABEL       drop a check or a PR (its label is REPO#NUM)
   tldp note NAME TEXT           leave a note in NAME's inbox (human or another agent); exit code 3: saved, but nothing listens
+  tldp scratch NAME [TEXT]      add TEXT to the scratch pad at the bottom of the pane; without it, print the pad
   tldp wait NAME                block until the inbox gets a note, print the new ones
   tldp inbox [NAME]             print the new notes without waiting, for hooks; by default those for this terminal
   tldp recall                   for a hook that runs when an agent lost its context: tells it of its pane and open steps
@@ -122,6 +123,7 @@ var onPane = map[string]func(name string, rest []string){
 	"url":         addURL,
 	"uncheck":     dropCheck,
 	"note":        note,
+	"scratch":     scratch,
 	"wait":        func(name string, _ []string) { wait(store.Folder(name, true)) },
 	"changed":     func(name string, _ []string) { changed(store.Folder(name, true)) },
 	"path":        func(name string, _ []string) { fmt.Println(store.Folder(name, true)) },
@@ -142,7 +144,7 @@ var onPane = map[string]func(name string, rest []string){
 // wantsHelp looks only where a flag can be: a note or a check may well contain --help.
 func wantsHelp(args []string) bool {
 	for i, a := range args[:min(3, len(args))] {
-		if (a == "-h" || a == "--help") && (i < 2 || args[0] != "note" && args[0] != "check" && args[0] != "step") {
+		if (a == "-h" || a == "--help") && (i < 2 || args[0] != "note" && args[0] != "scratch" && args[0] != "check" && args[0] != "step") {
 			return true
 		}
 	}

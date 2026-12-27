@@ -102,4 +102,15 @@ func AddNote(d, who, text string) error {
 	return err
 }
 
+// Scratch is the file that the human and the agent both write in.
+const Scratch = "SCRATCH.txt"
+
+// AddScratch puts text at the end of it.
+func AddScratch(d, text string) error {
+	return Locked(d, func() error {
+		f := filepath.Join(d, Scratch)
+		return Replace(f, strings.TrimLeft(strings.TrimRight(Read(f), "\n")+"\n"+strings.TrimSpace(text)+"\n", "\n"))
+	})
+}
+
 func UserName(fallback string) string { return str.Or(os.Getenv("USER"), fallback) }

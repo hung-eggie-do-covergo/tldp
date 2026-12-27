@@ -14,6 +14,7 @@ import (
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 	"golang.org/x/sys/unix"
 )
 
@@ -21,6 +22,12 @@ func Attached(name string, args ...string) *exec.Cmd {
 	cmd := exec.Command(name, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return cmd
+}
+
+// Editor is the command that edits a file for the human.
+func Editor() string {
+	nvim, _ := exec.LookPath("nvim")
+	return str.Or(os.Getenv("VISUAL"), os.Getenv("EDITOR"), nvim, "vi")
 }
 
 const (

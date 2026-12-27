@@ -101,6 +101,10 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 		}
 	case "clear_done":
 		p.clearDone()
+	case "scratch":
+		p.toggleScratch()
+	case "scratch_edit":
+		p.editScratch()
 	case "accept_done":
 		p.accept()
 	case "convert":

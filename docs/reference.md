@@ -12,6 +12,7 @@ Every command, key, setting and file. [The guide](guide.md) explains how they wo
 | A pane with the agent's steps beside its terminal | `tldp` | [Steps](guide.md#steps) |
 | Answer in the pane: tick, untick, approve, add, comment | `↑` `↓`, then a key | [Steps](guide.md#steps) |
 | Look back at finished work | `d` | [Finished work](guide.md#finished-work) |
+| Keep something at hand, for you and the agent | `s`, `tldp scratch` | [Scratch pad](guide.md#scratch-pad) |
 | Open the link or file that a step is about | `o` | [Steps](guide.md#steps) |
 | Wake the agent with a note | `n`, `tldp note` | [How waking works](guide.md#how-waking-works) |
 | Wake it when a PR, CI, a deployment, an address or any command changes | `tldp pr`, `ci`, `deploy`, `url`, `check` | [Watching](#watching) |
@@ -93,6 +94,13 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `tldp step NAME remove STEP` | Takes a step out, and tells the agent if someone else does. `STEP` is an id or words from it. |
 | `tldp convert NAME` | For a pane from before v0.8: tl;dp keeps its list from now on, and the agent is told how to change it. A finished step without a proof becomes said done. The old file stays as `STATUS.old.md`. |
 
+### Scratch pad
+
+| Command | |
+| --- | --- |
+| `tldp scratch NAME TEXT` | Adds `TEXT` to the end of the [scratch pad](guide.md#scratch-pad). Nobody is woken. |
+| `tldp scratch NAME` | Prints the pad. |
+
 ### Agents that lead others
 
 | Command | |
@@ -143,6 +151,8 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `A` | `accept_done` | accept every step that is only said to be done; `x` accepts one |
 | `C` | `clear_done` | clear all finished steps; again to undo |
 | `d` | `done` | show finished work, by section |
+| `s` | `scratch` | open or close the scratch pad |
+| `e` | `scratch_edit` | edit it |
 | `space`, `:` or `?` | `panel` | the menu |
 | `t` | `theme` | try the themes |
 | `R` | `reload` | read `init.lua` again |
@@ -257,7 +267,7 @@ In a pane from before v0.8, without a `steps.json`, the agent edits the file its
 | `TLDP_HOME` | where the folders of the panes are, instead of `~/.agent_scratchpad` |
 | `TLDP_CONFIG` | the config file, instead of `~/.config/tldp/init.lua` |
 | `TLDP_FROM` | who a note or a changed step is from |
-| `VISUAL`, `EDITOR` | the editor for `review = "editor"` |
+| `VISUAL`, `EDITOR` | the editor for the scratch pad and `review = "editor"`; without them Neovim, or else vi |
 
 ## Files
 
@@ -268,6 +278,7 @@ A pane is a folder, `~/.agent_scratchpad/NAME/`:
 | `steps.json` | the steps, as tl;dp keeps them |
 | `STATUS.md` | the same to read |
 | `INBOX.md` | every note, oldest first |
+| `SCRATCH.txt` | the scratch pad |
 | `checks.tsv` | the checks: a label, a tab and a shell command per line |
 
 What starts with a dot there is tl;dp's own. To remove a pane for good, close it and delete its folder.

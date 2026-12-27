@@ -62,3 +62,13 @@ func TestEveryAgentInOneView(t *testing.T) {
 	test.HasNot(t, out, "over")
 	test.Equal(t, store.Exists(filepath.Join(x.tmp, "root", ".wait.lock")), false)
 }
+
+func TestTheScratchPadIsShared(t *testing.T) {
+	x := newTool(t)
+	x.run("init", "p")
+	test.Equal(t, x.run("scratch", "p"), "")
+	x.run("scratch", "p", "port", "8080")
+	x.run("scratch", "p", "see --help")
+	test.Equal(t, strings.TrimSpace(x.run("scratch", "p")), "port 8080\nsee --help")
+	test.Equal(t, store.UnreadNotes(x.d), 0)
+}

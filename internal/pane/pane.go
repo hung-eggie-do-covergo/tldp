@@ -53,6 +53,7 @@ type Pane struct {
 	team      []team.Member
 	member    string // the delegated agent the human is on
 	past      bool   // the human is on the line about finished work
+	scratch   bool   // the scratch pad is open
 	lead      string // who leads this agent
 	lookNow   chan bool
 	program   program
@@ -453,6 +454,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts, p.view.All), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Everyone: p.D == store.Root, Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(asked, height-len(foot)-7),
 		Width: n, Height: height, Now: proc.Now(), Tick: tick, Footer: foot, View: &p.view, OldAfter: p.Config.Set.OldAfter, Newer: p.newer, PastKey: p.Config.KeyOf("done"), AcceptKey: p.Config.KeyOf("accept_done"),
+		ScratchOpen: p.scratch && len(p.facts.Scratch) > 0, ScratchKey: p.Config.KeyOf("scratch"), EditKey: p.Config.KeyOf("scratch_edit"),
 	}.draw()
 	if p.inMenu() {
 		p.coverWithMenu(lines, n, height-len(foot))
@@ -466,7 +468,7 @@ func (p *Pane) look() {
 		p.facts = Facts{Known: map[string]string{}}
 		return
 	}
-	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Settled: status.Settled(p.D), Code: p.code, Edited: !status.Kept(p.D), Heard: store.Listening(p.D)}
+	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Settled: status.Settled(p.D), Code: p.code, Scratch: readScratch(p.D), Edited: !status.Kept(p.D), Heard: store.Listening(p.D)}
 	p.facts.Blind = !store.Watching(p.D) && slices.ContainsFunc(p.live, func(e *checks.Entry) bool { return !e.Settled() })
 }
 

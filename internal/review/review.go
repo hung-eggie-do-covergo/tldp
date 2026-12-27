@@ -130,8 +130,7 @@ func editorReview(cwd string, args []string) []git.Said {
 	defer os.RemoveAll(tmp)
 	f := filepath.Join(tmp, "review.diff")
 	cli.Check(store.Write(f, editorHelp+diff))
-	editor := str.Or(os.Getenv("VISUAL"), str.Or(os.Getenv("EDITOR"), "vi"))
-	if ui.Attached("/bin/sh", "-c", editor+" "+mux.Quote(f)).Run() != nil {
+	if ui.Attached("/bin/sh", "-c", ui.Editor()+" "+mux.Quote(f)).Run() != nil {
 		os.RemoveAll(tmp)
 		cli.Fail("the editor failed, nothing sent")
 	}

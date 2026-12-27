@@ -83,6 +83,15 @@ Press `d` or click the line, and a list opens of every section with finished wor
 `Enter` or a click opens a section with all its steps, where every key works as usual: `x` on one brings it back to the list. `Esc`
 goes back.
 
+### Scratch pad
+
+A place at the bottom of the pane for what you or the agent want at hand: an address, a command, an id. `s` or a click opens and closes it,
+and `e` edits it in your `$EDITOR`, or else in Neovim or vi. Links in it can be clicked. When it is longer than a third of the pane, the rest is
+in the editor.
+
+The agent adds a line with `tldp scratch NAME TEXT`, and you can do the same from any terminal. It wakes nobody: to tell the
+agent something, write it a [note](#how-waking-works). It is a plain file, so don't keep passwords in it.
+
 ## Steps
 
 Choose a step with up and down, or click it. Each key opens a line where you can say more, `Enter` sends, `Esc` cancels.

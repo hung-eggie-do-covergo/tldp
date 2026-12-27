@@ -95,10 +95,7 @@ func (f Frame) header(title, about string, facts []string) (rows []string, whole
 		}
 		rows, facts = append(rows, facts...), nil
 	}
-	for i, r := range rows {
-		rows[i] = ui.On("  "+r, f.Width, ui.Top-(ui.Top-ui.Raised)*float64(i)/float64(max(1, len(rows)-1)))
-	}
-	rows = append(append([]string{ui.Edge("▄", f.Width, ui.Top)}, rows...), ui.Edge("▀", f.Width, ui.Raised))
+	rows = f.lit(rows)
 	for _, l := range facts {
 		rows = append(rows, "  "+l)
 	}
@@ -106,6 +103,14 @@ func (f Frame) header(title, about string, facts []string) (rows []string, whole
 		rows = append(rows, "")
 	}
 	return rows, whole
+}
+
+// lit puts rows on one card, lit from above.
+func (f Frame) lit(rows []string) []string {
+	for i, r := range rows {
+		rows[i] = ui.On("  "+r, f.Width, ui.Top-(ui.Top-ui.Raised)*float64(i)/float64(max(1, len(rows)-1)))
+	}
+	return append(append([]string{ui.Edge("▄", f.Width, ui.Top)}, rows...), ui.Edge("▀", f.Width, ui.Raised))
 }
 
 // aboutLines wraps what the work is about. whole: nothing had to be left out.

@@ -138,6 +138,9 @@ type Frame struct {
 	Newer         string // a release to upgrade to
 	PastKey       string // shows finished work
 	AcceptKey     string // accepts what is said done
+	ScratchOpen   bool
+	ScratchKey    string // opens and closes the scratch pad
+	EditKey       string // edits it
 
 	spin string
 }
@@ -151,6 +154,7 @@ type Facts struct {
 	Edited       bool                    // by the agent itself, as in older panes
 	Proofs       map[string]status.Proof // by the step's id
 	Settled      map[string]float64      // when each was done, by its id
+	Scratch      []string                // the lines of the scratch pad
 	Code         map[string]string       // what the folders of the proofs hold now
 }
 
@@ -234,16 +238,25 @@ func (f Frame) about(title, text string) (rows []string, whole bool) {
 	in := f.Width - 4
 	title = str.Short(title, in-2)
 	lines, whole := f.aboutLines(text, in)
+	return box(ui.Fit(title, in, f.Known, "title"), "", lines, f.Width), whole
+}
+
+// box is a thin outline n wide, with a title and what goes to the right of it in the border.
+func box(title, right string, lines []string, n int) (rows []string) {
 	line := func(s string) string { return ui.Paint(s, "dim") }
-	rows = []string{line("┌─ ") + ui.Fit(title, in, f.Known, "title") + line(" "+strings.Repeat("─", f.Width-5-str.Size(title))+"┐")}
+	if right != "" {
+		right = " " + right + line(" ─")
+	}
+	rule := strings.Repeat("─", max(0, n-5-str.Size(str.Clean(title+right))))
+	rows = []string{line("╭─ ") + title + line(" "+rule) + right + line("╮")}
 	for _, l := range lines {
 		wide := 0
 		for _, ch := range str.Clean(l) {
 			wide += str.Columns(ch)
 		}
-		rows = append(rows, line("│ ")+l+str.Spaces(in-wide)+line(" │"))
+		rows = append(rows, line("│ ")+l+str.Spaces(n-4-wide)+line(" │"))
 	}
-	return append(rows, line("└"+strings.Repeat("─", f.Width-2)+"┘")), whole
+	return append(rows, line("╰"+strings.Repeat("─", n-2)+"╯"))
 }
 
 // head is the title, the agent and the progress.
@@ -390,26 +403,14 @@ func (f Frame) past(sections, steps int) string {
 	} else if steps > 0 {
 		text += " and " + str.Plural(steps, "more step")
 	}
-	n := f.inner().Width
-	icon, end, accept := ui.Paint(ui.Icons["good"], "good"), " done", ""
+	icon, end, hints := ui.Paint(ui.Icons["good"], "good"), " done", []ui.Hint{{f.PastKey, "open"}}
 	if _, said, _ := status.Marks(f.Status); said > 0 {
-		icon, end = ui.Paint(saidIcon, "accent"), " done or said done"
-		if f.AcceptKey != "" {
-			accept = f.AcceptKey + " accept all   "
-		}
+		icon, end, hints = ui.Paint(saidIcon, "accent"), " done or said done", []ui.Hint{{f.AcceptKey, "accept all"}, {f.PastKey, "open"}}
 	}
-	text = str.Short(text+end, n-2)
-	if str.Size(text+accept+f.PastKey+" open")+3 > n {
-		accept = ""
-	}
-	line := icon + " " + text
-	if room := n - 2 - str.Size(text) - str.Size(accept+f.PastKey+" open"); f.PastKey != "" && room > 0 {
-		line += str.Spaces(room)
-		if accept != "" {
-			line += ui.Paint(f.AcceptKey, "title") + ui.Paint(" accept all   ", "dim")
-		}
-		line += ui.Paint(f.PastKey, "title") + ui.Paint(" open", "dim")
-	}
+	n := f.inner().Width - 2
+	text = str.Short(text+end, n)
+	keys, wide := fitting(hints, n-str.Size(text)-1)
+	line := strings.TrimRight(icon+" "+text+str.Spaces(n-str.Size(text)-wide)+keys, " ")
 	if f.surfaces() {
 		line = ui.On("  "+line, f.Width, ui.Chip)
 	}
@@ -417,6 +418,22 @@ func (f Frame) past(sections, steps int) string {
 		line = ui.Tint(line, 0, f.Width)
 	}
 	return ui.Clickable("do:done", line)
+}
+
+// fitting gives the keys that fit in room, the last ones first, and how wide they are.
+func fitting(hints []ui.Hint, room int) (keys string, wide int) {
+	for i := len(hints) - 1; i >= 0; i-- {
+		h := hints[i]
+		size := str.Size(h.Key+" "+h.Does) + 3*min(1, wide)
+		if h.Key == "" {
+			continue
+		}
+		if wide+size > room {
+			break
+		}
+		keys, wide = ui.Paint(h.Key, "title")+ui.Paint(" "+h.Does, "dim")+str.Spaces(3*min(1, wide))+keys, wide+size
+	}
+	return
 }
 
 // offer is a line to click. how says so, if there is room for all of it.
@@ -445,8 +462,11 @@ func (f Frame) foot(sections, steps int) []string {
 	}
 	if sections+steps > 0 {
 		foot = append(foot, f.past(sections, steps))
+		if f.surfaces() && ui.Look != "glass" {
+			foot = append(foot, "") // sets the scratch pad apart, as the edge of its card does in glass
+		}
 	}
-	return append(foot, f.Footer...)
+	return slices.Concat(foot, f.scratch(), f.Footer)
 }
 
 // tabs gives the tabs, or none if there is too little to separate or no room to spare.

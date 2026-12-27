@@ -176,6 +176,9 @@ func recall([]string) {
 		if open := status.StillOpen(status.Read(d)); open != "" {
 			fmt.Print("Still open:\n" + open)
 		}
+		if store.Exists(filepath.Join(d, store.Scratch)) {
+			fmt.Printf("The scratch pad you share with the user: `tldp scratch %s` prints it.\n", name)
+		}
 		if !store.Listening(d) {
 			fmt.Printf("Nothing listens for notes: run `tldp wait %s` in the background.\n", name)
 		}

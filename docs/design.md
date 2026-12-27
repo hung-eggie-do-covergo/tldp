@@ -50,6 +50,7 @@ they run in the background ends. So `tldp wait` does nothing until there is a no
 | `steps.json` | the steps: words, id, state, whose it is, and since when |
 | `STATUS.md` | the same as Markdown, written from it |
 | `INBOX.md` | the notes, only ever added to |
+| `SCRATCH.txt` | the scratch pad, written by the user and the agent |
 | `checks.tsv` | a label, a tab and a shell command per line |
 | `.inbox_read` | how many bytes of the inbox were read |
 | `.agent.json` | the agent's terminal, its folder and its Claude Code session |

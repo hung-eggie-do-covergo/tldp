@@ -213,6 +213,16 @@ func note(name string, rest []string) {
 	}
 }
 
+// scratch adds to the pad that the user and the agent share. Nobody is woken: it is for looking things up.
+func scratch(name string, rest []string) {
+	d, text := store.Folder(name, true), strings.Join(rest, " ")
+	if strings.TrimSpace(text) == "" {
+		fmt.Print(store.Read(filepath.Join(d, store.Scratch)))
+		return
+	}
+	cli.Check(store.AddScratch(d, text))
+}
+
 // sender signs a note with the agent of this terminal, so that it can't pass for the user's.
 func sender() string {
 	if from := os.Getenv("TLDP_FROM"); from != "" {

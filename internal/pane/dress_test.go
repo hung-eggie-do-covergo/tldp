@@ -41,7 +41,7 @@ func TestFinishedSectionsMakeRoomForWhatIsLeft(t *testing.T) {
 		got := p.see(t, 60, h, doc...)
 		test.Matches(t, got, `Waiting on +\n▄{60}\n  Build +1/2  \n  ✓ e +\n▎ ● look; then go +\n`)
 		test.Matches(t, got, `▎ ● the button +\n`)
-		test.Matches(t, got, `\n  ✓ 2 sections done +d open  \n[^\n]*\n[^\n]*$`)
+		test.Matches(t, got, `\n  ✓ 2 sections done +d open  \n▄+\n  Scratch pad +s write  \n▀+\n[^\n]*\n[^\n]*$`)
 		test.HasNot(t, got, "Old")
 	}
 }
