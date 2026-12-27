@@ -105,6 +105,8 @@ func (p *Pane) doNamed(action string, args map[string]any) {
 		p.clearDone()
 	case "browser", "browser_page":
 		p.openBrowser()
+	case "browser_close":
+		p.closeBrowser()
 	case "browser_small":
 		p.page.Small = !p.page.Small
 	case "browser_done", "browser_no":

@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 	mux.TypeIn = func(*mux.Place, string, string) (string, bool) { return "", true }
 	ui.Browse = func(url string) error { opened = append(opened, url); return nil }
 	browser.Socket = func() string { return "/nonexistent" }
-	browser.Show = func(string) error { return nil }
+	browser.Run = func(string, string) error { return nil }
 	browser.Answer = func(string, bool) error { return nil }
 	background = func(do func()) { do() }
 	os.Exit(m.Run())

@@ -157,6 +157,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `e` | `scratch_edit` | edit it |
 | `w` | `browser` | in Rex: open rex-browser on your device, on the agent's page |
 | `W` | `browser_small` | show or hide the live picture of that page |
+| `Q` | `browser_close` | close the agent's page |
 | `space`, `:` or `?` | `panel` | the menu |
 | `t` | `theme` | try the themes |
 | `R` | `reload` | read `init.lua` again |

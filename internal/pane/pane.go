@@ -454,7 +454,7 @@ func (p *Pane) draw(status []string, n, height, tick int) []string {
 	if p.home != "" {
 		lead = shownName(p.home)
 	}
-	p.page.OpenKey, p.page.SmallKey = p.Config.KeyOf("browser"), p.Config.KeyOf("browser_small")
+	p.page.OpenKey, p.page.SmallKey, p.page.CloseKey = p.Config.KeyOf("browser"), p.Config.KeyOf("browser_small"), p.Config.KeyOf("browser_close")
 	f := Frame{
 		Name: shownName(p.name), Facts: p.facts, Status: numbered(status, p.facts, p.view.All), Live: p.live, Team: p.team, Lead: lead, Over: p.home != "", Everyone: p.D == store.Root, Busy: p.busy, Jobs: p.jobs,
 		Who: p.who, Doing: p.unlisted(), Asked: p.askLines(asked, height-len(foot)-7),

@@ -126,7 +126,7 @@ func (p *Pane) preview(name string) {
 }
 
 // ofOne are the actions on one agent, which mean nothing where all are shown.
-var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true, "convert": true, "scratch": true, "browser": true, "browser_small": true, "browser_done": true, "browser_no": true, "scratch_edit": true}
+var ofOne = map[string]bool{"note": true, "review": true, "go": true, "poke": true, "clear_done": true, "accept_done": true, "convert": true, "scratch": true, "browser": true, "browser_small": true, "browser_close": true, "browser_done": true, "browser_no": true, "scratch_edit": true}
 
 // unavailable says why an action can't run now, or "".
 func (p *Pane) unavailable(action string) string {

@@ -101,9 +101,9 @@ var Answer = func(block string, done bool) error {
 
 func Installed() bool { return proc.LookPath(command, os.Environ()) != "" }
 
-// Show opens the browser on the human's device, on the page of the agent in that terminal.
-var Show = func(block string) error {
-	if out, code := proc.Run([]string{command, "show"}, append(os.Environ(), "REX_BLOCK="+block), 30*time.Second); code != 0 {
+// Run does "show" or "close" as the agent in that terminal: its page opens on the human's device, or its tabs close.
+var Run = func(what, block string) error {
+	if out, code := proc.Run([]string{command, what}, append(os.Environ(), "REX_BLOCK="+block), 30*time.Second); code != 0 {
 		return errors.New(strings.Join(out, " "))
 	}
 	return nil

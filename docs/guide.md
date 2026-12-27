@@ -99,7 +99,8 @@ gives your agents a real browser that you can take over from an iPad or another 
 agent has a page open there, the pane shows it:
 
 - **A live picture of the page**, with the agent's cursor on it and what it is doing. Click it, or press `w`, and the page opens
-  on the device you are at. `W` hides the picture.
+  on the device you are at. `W` hides the picture, and `Q` closes the page when it's no
+  longer needed.
 - **What the agent needs from you there**, such as a sign-in, with **Done** and **Can't**. They do the same as the buttons in the
   browser, and so does ticking the step.
 - **Pictures as proof.** A step that `rex-browser-do check URL TEXT` proves keeps a picture of that moment. `o` on the step opens it.

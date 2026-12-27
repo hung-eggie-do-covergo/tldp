@@ -30,7 +30,7 @@ func browsing(t *testing.T) *Pane {
 func TestThePageOfTheAgent(t *testing.T) {
 	p := browsing(t)
 	shown := ""
-	test.Swap(t, &browser.Show, func(block string) error { shown = block; return nil })
+	test.Swap(t, &browser.Run, func(what, block string) error { shown = what + block; return nil })
 	at := func(w, h int) ui.Picture {
 		lines := p.draw([]string{"# T", "- [ ] a"}, w, h, 0)
 		p.Zones = ui.FindZones(lines)
@@ -46,7 +46,9 @@ func TestThePageOfTheAgent(t *testing.T) {
 	p.keys("\x1b", "W")
 	test.Equal(t, at(80, 50).Rows, 0)
 	p.keys("w")
-	test.Equal(t, shown, "block:agent")
+	test.Equal(t, shown, "showblock:agent")
+	p.keys("Q")
+	test.Equal(t, shown, "closeblock:agent")
 	p.show(Everyone) // another agent has another page
 	test.HasNot(t, p.see(t, 80, 50), "Settings")
 }

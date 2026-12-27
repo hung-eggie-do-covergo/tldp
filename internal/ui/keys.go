@@ -148,6 +148,7 @@ var Actions = []Action{
 	{"go", "Agent", "Go to the agent", "Switches to the terminal the agent runs in."},
 	{"poke", "Agent", "Poke", "Types a line into the agent's terminal, for when it isn't listening."},
 	{"browser", "Browser", "Open the browser", "Shows rex-browser on your device, on the agent's page."},
+	{"browser_close", "Browser", "Close the agent's page", "Its tabs in rex-browser. The browser stays open for other agents, and logins stay."},
 	{"browser_small", "Browser", "Show or hide the picture", "The live picture of the agent's page, in the pane."},
 	{"browser_done", "Browser", "Done in the browser", "You did what the agent asked for there, so it goes on."},
 	{"browser_no", "Browser", "Can't do that in the browser", "The agent hears that you couldn't do what it asked for there."},
@@ -167,7 +168,7 @@ var Actions = []Action{
 }
 
 var DefaultKeys = [][2]string{{"n", "note"}, {"g", "go"}, {"p", "poke"}, {"r", "review"}, {"space", "panel"}, {":", "panel"}, {"?", "panel"}, {"t", "theme"}, {"R", "reload"}, {"q", "quit"}, {"d", "done"},
-	{"x", "step_tick"}, {"enter", "step_tick"}, {"y", "step_approve"}, {"a", "step_after"}, {"b", "step_before"}, {"c", "step_comment"}, {"o", "step_open"}, {"X", "step_remove"}, {"C", "clear_done"}, {"A", "accept_done"}, {"s", "scratch"}, {"e", "scratch_edit"}, {"w", "browser"}, {"W", "browser_small"}, {"f", "agents"},
+	{"x", "step_tick"}, {"enter", "step_tick"}, {"y", "step_approve"}, {"a", "step_after"}, {"b", "step_before"}, {"c", "step_comment"}, {"o", "step_open"}, {"X", "step_remove"}, {"C", "clear_done"}, {"A", "accept_done"}, {"s", "scratch"}, {"e", "scratch_edit"}, {"w", "browser"}, {"W", "browser_small"}, {"Q", "browser_close"}, {"f", "agents"},
 	{"down", "next_step"}, {"up", "previous_step"}, {"j", "next_step"}, {"k", "previous_step"}, {"pagedown", "page_down"}, {"pageup", "page_up"}, {"home", "top"}, {"end", "bottom"},
 	{"right", "next_tab"}, {"left", "previous_tab"}, {"tab", "next_tab"}, {"shift+tab", "previous_tab"},
 	{"1", "tab_1"}, {"2", "tab_2"}, {"3", "tab_3"}, {"4", "tab_4"}, {"5", "tab_5"}, {"6", "tab_6"}, {"7", "tab_7"}, {"8", "tab_8"}, {"9", "tab_9"}}

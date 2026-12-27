@@ -23,6 +23,7 @@ type Browser struct {
 	Small      bool        // without the picture
 	OpenKey    string      // shows the page on the human's device
 	SmallKey   string
+	CloseKey   string
 	cols, rows int // of the picture in the last frame
 }
 
@@ -87,7 +88,17 @@ func (p *Pane) inBackground(do func() error) {
 func (p *Pane) openBrowser() {
 	block := p.inRex()
 	p.say("opening the browser", 4)
-	p.inBackground(func() error { return browser.Show(block) })
+	p.inBackground(func() error { return browser.Run("show", block) })
+}
+
+func (p *Pane) closeBrowser() {
+	block := p.inRex()
+	if p.page.Page == nil {
+		p.say("the agent has no page open", 6)
+		return
+	}
+	p.say("closing the agent's page", 4)
+	p.inBackground(func() error { return browser.Run("close", block) })
 }
 
 func (p *Pane) answerBrowser(done bool) {
@@ -127,7 +138,7 @@ func (f Frame) browser() (lines []string) {
 	} else {
 		lines = append(lines, f.onPage(n)...)
 	}
-	return f.card("Browser", "do:browser_small", []ui.Hint{{b.OpenKey, "open"}, {b.SmallKey, map[bool]string{true: "picture", false: "hide"}[b.Small]}}, lines)
+	return f.card("Browser", "do:browser_small", []ui.Hint{{b.CloseKey, "close"}, {b.SmallKey, map[bool]string{true: "picture", false: "hide"}[b.Small]}, {b.OpenKey, "open"}}, lines)
 }
 
 // onPage says in n columns where the agent is, and what it does or needs there.
