@@ -287,21 +287,25 @@ func (f Frame) progress(done, said, all, mine int) string {
 	if !ui.Plain() {
 		most, track = 52, ui.Edge("━", 1, ui.Track)
 	}
-	claim := ""
+	claim, yours, count := "", "", fmt.Sprintf(" %d/%d", done, all)
 	if said > 0 {
 		claim = fmt.Sprintf(" %s %d said done", saidIcon, said)
 	}
+	if mine > 0 {
+		yours = fmt.Sprintf("%s%d for you", str.Sep, mine)
+	}
 	long := max(5, min(most, f.Width-26-str.Size(claim)), min(24, f.Width-12))
-	full, upTo, count := long*done/all, long*(done+said)/all, fmt.Sprintf(" %d/%d", done, all)
+	long = max(5, min(long, f.Width-str.Size(count+yours))) // what waits for you goes first
+	full, upTo := long*done/all, long*(done+said)/all
 	line := ui.Paint(strings.Repeat("━", full), "good") + ui.Paint(strings.Repeat("━", upTo-full), "accent") + strings.Repeat(track, long-upTo) + count
 	used := long + str.Size(count)
-	if room := f.Width - used - 15*min(1, mine); str.Size(claim) < room { // what waits for you goes first
+	if used+str.Size(claim+yours) <= f.Width {
 		line += ui.Paint(claim, "accent")
 		used += str.Size(claim)
 	}
-	if mine > 0 && used+15 < f.Width {
-		line += ui.Paint(str.Sep, "dim") + ui.Paint(fmt.Sprintf("%d for you", mine), "warn")
-		used += str.Size(str.Sep) + 9
+	if used+str.Size(yours) <= f.Width {
+		line += ui.Paint(yours, "warn")
+		used += str.Size(yours)
 	}
 	if f.OldAfter == 0 || f.Age < f.OldAfter*60 {
 		return line
@@ -415,6 +419,14 @@ func (f Frame) past(sections, steps int) string {
 	return ui.Clickable("do:done", line)
 }
 
+// offer is a line to click. how says so, if there is room for all of it.
+func (f Frame) offer(does, what, how string) string {
+	if str.Size(what+how) <= f.Width {
+		what += how
+	}
+	return ui.Clickable(does, ui.Paint(str.Short(what, f.Width), "accent"))
+}
+
 // foot is what always shows below the list. sections and steps: how many are done and left out of it.
 func (f Frame) foot(sections, steps int) []string {
 	foot := []string{""}
@@ -426,12 +438,10 @@ func (f Frame) foot(sections, steps int) []string {
 		foot = append(foot, ui.Paint(str.Short(text, f.Width), "warn"))
 	}
 	if f.Newer != "" && f.Height > 12 {
-		text := "↑ tldp " + f.Newer + " is out: click here, or upgrade from the menu"
-		foot = append(foot, ui.Clickable("do:upgrade", ui.Paint(str.Short(text, f.Width), "accent")))
+		foot = append(foot, f.offer("do:upgrade", "↑ tldp "+f.Newer+" is out", ": click here, or upgrade from the menu"))
 	}
 	if f.Edited && f.Height > 12 {
-		text := "↑ tldp can keep these steps: click here, or see the menu"
-		foot = append(foot, ui.Clickable("do:convert", ui.Paint(str.Short(text, f.Width), "accent")))
+		foot = append(foot, f.offer("do:convert", "↑ tldp can keep these steps", ": click here, or see the menu"))
 	}
 	if sections+steps > 0 {
 		foot = append(foot, f.past(sections, steps))

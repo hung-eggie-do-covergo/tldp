@@ -132,3 +132,13 @@ func TestWhatTheWorkIsAboutStaysOnTop(t *testing.T) {
 		}
 	}
 }
+
+func TestANarrowPaneKeepsWhatIsForYou(t *testing.T) {
+	doc := []string{"# T", "- [x] a", "- [ ] b (you)"}
+	f := Frame{Name: "p", Status: doc, Width: 30, Height: 20, OldAfter: 10, Facts: Facts{Age: 720, Edited: true}, Newer: "v9.9.9"}
+	seen := test.StripAll(f.draw())
+	test.Has(t, seen, "1/2 · 1 for you", "↑ tldp v9.9.9 is out\n", "↑ tldp can keep these steps")
+	test.HasNot(t, seen, "click")
+	f.Width = 80
+	test.Has(t, test.StripAll(f.draw()), "1 for you · updated 12m ago", "these steps: click here, or see the menu")
+}
