@@ -127,6 +127,10 @@ tldp check NAME deploy 'any shell command'   # anything else
 tldp all                                     # every agent, those that need you first
 ```
 
+It follows you to wherever your terminal goes. Here an agent on a Mac, with its pane, in Rex on an iPad:
+
+<img src="docs/ipad.jpg" alt="An iPad with a keyboard. On the left Claude Code edits a script. On the right tl;dp lists the steps, with four of them highlighted because they wait for the user. Beside it a handheld console, behind it a Kirby plush with a snorkel." width="100%">
+
 ## Make it yours
 
 Keys, themes and your own actions, in a small Lua file. See the [example](examples/init.lua).
