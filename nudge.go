@@ -40,9 +40,7 @@ func (r *rest) reminder(d string) string {
 		return ""
 	}
 	if r.plan.Told.After(edited(filepath.Join(d, "STATUS.md"))) && r.plan.Told.After(edited(f)) { // also while it works: that can take hours
-		return "(From tldp, not a note.) The user wrote to you after your last edit of STATUS.md. Compare the whole file with what they asked for\n" +
-			"and what you did since: add what is missing as steps, also when it is done, and tick what is over. If it is right as it is, leave it.\n" +
-			"Then go on with what you were doing.\n" + status.How(d)
+		return "(From tldp, not a note.) The user wrote since you last changed your steps. Add what they asked for, finish what is over, and go on.\n"
 	}
 	if r.who = at.Agent(r.who); r.who.State != "idle" {
 		r.idle = time.Time{}
@@ -73,7 +71,7 @@ func (r *rest) reminder(d string) string {
 	}
 	text := "(From tldp, not a note.) You stopped, " + missing + ", and these lines of STATUS.md are still open:\n" + open +
 		"Compare the whole file with how things really are. Tick what is done, wherever it is written. Mark what waits for the user \"(you)\",\n" +
-		"with the full path or link they need: without it the pane shows it as your work. Mark what waits for anything else [~].\n" + status.How(d)
+		"with the full path or link they need: without it the pane shows it as your work. Mark what waits for anything else [~].\n"
 	if unheard := unheard(d); len(unheard) > 0 {
 		text += "Nothing listens to " + strings.Join(unheard, ", ") + ": start `tldp changed " + filepath.Base(d) + "` in the background.\n"
 	}

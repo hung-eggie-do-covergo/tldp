@@ -141,9 +141,6 @@ func upkeep(d string, merged bool) (text string) {
 	} else if status.Unmarked(doc) {
 		text = status.MarkIt
 	}
-	if text != "" {
-		text += status.How(d)
-	}
 	if open != "" && (text != "" || merged) {
 		text += "Still open in STATUS.md:\n" + open
 	}

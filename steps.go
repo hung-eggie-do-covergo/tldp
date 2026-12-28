@@ -11,6 +11,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
+	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
 // keptFolder gives the folder of a pane whose list tldp keeps.
@@ -43,7 +44,6 @@ func step(name string, rest []string) {
 			cli.Fail("%q is done already", s.Text)
 		}
 		cli.Check(s.Change(d, "start", ""))
-		fmt.Println("started: " + s.Text)
 		return
 	default:
 		usage("step")
@@ -113,7 +113,7 @@ func addStep(name, d string, rest []string) string {
 		cli.Check(status.Prove(d, id, by))
 	}
 	if id != "" {
-		fmt.Printf("^%s %s\n", id, line)
+		fmt.Println("^" + id)
 	}
 	if after != nil {
 		return after.Answer("after", text)
@@ -126,15 +126,21 @@ func plan(name string, _ []string) {
 	d := keptFolder(name)
 	doc, err := io.ReadAll(os.Stdin)
 	cli.Check(err)
+	had := status.Read(d)
 	gone, err := status.Plan(d, string(doc))
 	cli.Check(err)
-	fmt.Println(strings.TrimSpace(strings.Join(status.Read(d), "\n")))
+	now := status.Read(d)
+	for i := range now {
+		if s := status.StepAt(now, i); s != nil && status.ByID(had, s.ID) == nil && !strings.Contains(string(doc), "^"+s.ID) {
+			fmt.Printf("^%s %s\n", s.ID, str.Short(s.Text, 40))
+		}
+	}
 	for _, text := range gone {
 		fmt.Println("left out: " + text)
 	}
 }
 
-// showSteps prints the list as it stands.
+// showSteps prints the steps that are left. What is done is in STATUS.md, and would only cost the agent.
 func showSteps(names []string) {
 	if len(names) == 0 {
 		for _, d := range openHere() {
@@ -145,7 +151,12 @@ func showSteps(names []string) {
 		usage("list")
 	}
 	for _, name := range names {
-		fmt.Println(strings.TrimSpace(strings.Join(status.Read(store.Folder(name, true)), "\n")))
+		doc := status.Read(store.Folder(name, true))
+		for i := range doc {
+			if s := status.StepAt(doc, i); s != nil && !s.Done() && !s.Said() {
+				fmt.Println(strings.TrimSpace(s.Line))
+			}
+		}
 	}
 }
 

@@ -67,7 +67,7 @@ func (s *Step) Find(status []string) *Step {
 
 // --- what the agent is told
 
-const readAgain = "STATUS.md already shows this, so read it again before you edit it."
+const readAgain = "The list already shows this."
 
 // Answer is the message for the agent. what: tick, untick, after, before, comment or approve, or "after approved".
 func (s *Step) Answer(what, text string) string {

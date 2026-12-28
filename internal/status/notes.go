@@ -25,9 +25,6 @@ func TakeNotes(d string, from int64) (found bool, err error) {
 		if _, err := os.Stdout.WriteString(strings.ToValidUTF8(string(b[from:]), "\uFFFD")); err != nil { // before the mark: better twice than never
 			return err
 		}
-		if Unmarked(Read(d)) {
-			os.Stdout.WriteString(MarkIt + How(d))
-		}
 		found = true
 		return store.Took(d, len(b))
 	})

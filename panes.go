@@ -170,8 +170,8 @@ func openHere() (all []string) {
 func recall([]string) {
 	for _, d := range openHere() {
 		name := filepath.Base(d)
-		fmt.Printf("You have a tldp pane, '%s': the user follows your work in it. Your context was just reset, so first read %s, your list of this work.\n"+
-			"Add what is missing, tick what is done, and keep it up to date as you go. New work gets its own section there, not another pane.\n"+
+		fmt.Printf("You have a tldp pane, '%s': the user follows your work in it. Your context was just reset, and %s has the whole list of this work.\n"+
+			"Add what is missing, finish what is done, and keep it up to date as you go. New work gets its own section there, not another pane.\n"+
 			"The tldp skill has the rules.\n%s", name, filepath.Join(d, "STATUS.md"), status.How(d))
 		if open := status.StillOpen(status.Read(d)); open != "" {
 			fmt.Print("Still open:\n" + open)

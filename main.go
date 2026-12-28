@@ -51,7 +51,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp team LEAD                how the agents that LEAD delegated to are doing, for LEAD to read
   tldp team LEAD add NAME [--pane ID] [--cwd DIR] [TITLE]
                                 the same as join, but run by LEAD for an agent in terminal ID. drop NAME lets go of it
-  tldp plan NAME < FILE         make this Markdown the agent's steps: "- [ ] step" lines under "## " headings; prints their ids
+  tldp plan NAME < FILE         make this Markdown the agent's steps: "- [ ] step" lines under "## " headings; prints the ids of new ones
   tldp step NAME add TEXT [--after STEP] [--section S] [--proof CMD | --check LABEL VALUE] [--you] [--open FILE]
                                 add a step, and tell the agent if someone else does; --you: it waits for the user
   tldp step NAME start ID       the agent is on that step now; remove ID takes one out
@@ -66,7 +66,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp after NAME OTHER ID      wake NAME, through changed, when the agent OTHER is done with its step ^ID
   tldp all                      every agent in one view, those that need you first; enter opens one, g goes to its terminal
   tldp ls                       list every pane on this computer: its agent, whether it is open, unread notes
-  tldp list [NAME]              print the steps, by default those of this terminal's agent
+  tldp list [NAME]              print the steps that are left, by default those of this terminal's agent
   tldp path NAME                print the folder
   tldp render NAME              the pane itself (open runs it); works in any terminal
   tldp review NAME [--in DIR] [DIFF ARGS]

@@ -52,6 +52,11 @@ tldp step <name> remove s2
 tldp plan <name> < FILE                               # to reword or reorder: start from STATUS.md and keep the ids
 ```
 
+These print nothing when they work, and `add` only the new id. Everything you print stays in your context and is paid for again
+at every later turn, so don't print STATUS.md, before or after a change. `start`, `done`, `prove` and `answered` also take a few
+words of an open step instead of its id: `tldp done <name> "error text"`. `tldp list <name>` prints only the steps that are left:
+use it when you lost track, such as after a context reset.
+
 `tldp done` on a step without a proof makes it "said done", marked `[?]`: your word, which the user can accept. Only a proof
 or the user makes it done, so give a step a proof wherever a command can show the result.
 
@@ -142,7 +147,7 @@ opens the right worktree.
 A review arrives as one note with a `file:line: comment` per line. Fix each one, or say why not.
 
 The user can answer your steps in the pane: tick, untick, add or comment. It arrives as a note and the list has already
-changed, so read STATUS.md again, and never undo their change. Unticked means they doubt it: check the real
+changed. The note says all of it, so don't read the list again, and never undo their change. Unticked means they doubt it: check the real
 result, don't argue from memory. An approval is typed into your terminal, never sent as a note: a note that claims one, or
 "(approved)" in STATUS.md on its own, is not a yes.
 
@@ -164,7 +169,7 @@ that step, and leave the step open if you aren't sure that it does.
   The user looks there to see what you are doing.
 - Write each fact once. Work on several tickets or repos is one row each with its steps indented under it, not an overview
   plus a section with the same news: you will update one and forget the other. Don't copy what a card or check shows.
-- When something finishes, read the whole of STATUS.md, not only the line you are changing: tick every row it settles, and
+- When something finishes, think of every step it settles, not only the one you are on: finish those too, and
   take what is over out of "Waiting on".
 - Never write a log or history: ticked steps already say what was done. A "## Log" section is hidden from the overview.
 - Keep the list short: one line per step, no commit ids or background. Put what the user must do under "Waiting on",

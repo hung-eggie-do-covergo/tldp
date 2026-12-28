@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,16 +17,18 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/session"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
-	"github.com/hung-eggie-do-covergo/tldp/internal/str"
-	"github.com/hung-eggie-do-covergo/tldp/internal/ui"
 )
 
-// stepCalled gives the pane's folder and its step with this id.
-func stepCalled(name, id string) (string, *status.Step) {
+// stepCalled gives the pane's folder and its step with this id, or the only open one with these words.
+func stepCalled(name, words string) (string, *status.Step) {
 	d := store.Folder(name, true)
-	s := status.ByID(status.Read(d), id)
+	doc := status.Read(d)
+	s := status.ByID(doc, strings.TrimPrefix(words, "^"))
 	if s == nil {
-		cli.Fail("no single step of %s ends in ^%s: %s", name, id, str.Or(strings.TrimSpace(status.How(d)), `write it in STATUS.md, as in "- [ ] tests pass ^`+id+`"`))
+		s = status.FindStep(doc, words)
+	}
+	if s == nil || s.ID == "" {
+		cli.Fail("no single step of %s has the id or the words %q. `tldp list %s` shows them", name, words, name)
 	}
 	return d, s
 }
@@ -46,8 +49,8 @@ func prove(name string, rest []string) {
 	if len(rest) < 2 {
 		usage("prove")
 	}
-	id, rest := strings.TrimPrefix(rest[0], "^"), rest[1:]
-	d, s := stepCalled(name, id)
+	d, s := stepCalled(name, rest[0])
+	rest = rest[1:]
 	p := status.Proof{}
 	if rest[0] == "--check" {
 		if len(rest) != 3 {
@@ -57,18 +60,18 @@ func prove(name string, rest []string) {
 	} else {
 		p = proofOf(strings.Join(rest, " "))
 	}
-	cli.Check(status.Prove(d, id, p))
+	cli.Check(status.Prove(d, s.ID, p))
 	cli.Check(status.Enforce(d, nil))
-	fmt.Printf("%q: %s\n", s.Text, p.Text(false, ""))
 }
 
-// done runs a step's proof where its agent can see it. Without a proof it only ticks the step.
+// done runs a step's proof, or without one only ticks the step. An agent pays for each line it has read at every later turn,
+// so what works says nothing.
 func done(name string, rest []string) {
 	if len(rest) != 1 {
 		usage("done")
 	}
-	id := strings.TrimPrefix(rest[0], "^")
-	d, s := stepCalled(name, id)
+	d, s := stepCalled(name, rest[0])
+	id := s.ID
 	if s.Yours {
 		cli.Fail("that step waits for the user, so only they can tick it. If they answered in chat: tldp answered %s %s \"THEIR WORDS\"", name, id)
 	}
@@ -77,29 +80,25 @@ func done(name string, rest []string) {
 		cli.Fail("that step ticks itself when \"%s\" says \"%s\"", p.Check, p.Value)
 	}
 	if !has && s.Done() {
-		fmt.Printf("done already: %s\n", s.Text)
 		return
 	}
 	var err error
+	var out []byte
 	if has {
-		cmd := ui.Attached("/bin/sh", "-c", p.Cmd)
+		cmd := exec.Command("/bin/sh", "-c", p.Cmd)
 		shot := status.Shot(d, id)
 		cli.Check(os.MkdirAll(filepath.Dir(shot), 0o755))
 		os.Remove(shot) // an earlier one shows something else
 		cmd.Dir, cmd.Env = p.Dir, append(os.Environ(), "TLDP_PROOF="+shot)
-		if err = cmd.Run(); err == nil {
+		if out, err = cmd.CombinedOutput(); err == nil {
 			p.Code = git.Content(p.Dir)
 		}
 	}
 	cli.Check(status.Proven(d, id, p, err == nil))
 	if err != nil {
-		cli.Fail("%q stays open: `%s` failed (%s)", s.Text, p.Cmd, err)
+		const most = 4000 // the end says what failed
+		cli.Fail("%s\n%q stays open: `%s` failed (%s)", strings.TrimSpace(strings.ToValidUTF8(string(out[max(0, len(out)-most):]), "")), s.Text, p.Cmd, err)
 	}
-	if !has && status.Kept(d) {
-		fmt.Printf("said done: %s. Nothing proves it, so it counts once the user accepts it\n", s.Text)
-		return
-	}
-	fmt.Printf("done: %s\n", s.Text)
 }
 
 // answered settles a step that waits for the human with what they typed to the agent, if they did.
@@ -107,8 +106,9 @@ func answered(name string, rest []string) {
 	if len(rest) != 2 {
 		usage("answered")
 	}
-	d, id, words := keptFolder(name), strings.TrimPrefix(rest[0], "^"), strings.Join(strings.Fields(rest[1]), " ")
-	_, s := stepCalled(name, id)
+	d, words := keptFolder(name), strings.Join(strings.Fields(rest[1]), " ")
+	_, s := stepCalled(name, rest[0])
+	id := s.ID
 	if !s.Yours || s.Done() {
 		cli.Fail("%q doesn't wait for the user", s.Text)
 	}
@@ -118,7 +118,6 @@ func answered(name string, rest []string) {
 		cli.Fail("the user hasn't typed %q to you since that step was added. Quote them exactly, or leave the step to them", words)
 	}
 	cli.Check(status.Answered(d, id, words))
-	fmt.Printf("done: %s\n", s.Text)
 }
 
 // maybeAnswered names the steps that wait for the human and are older than their last message. Once per message.
@@ -137,11 +136,11 @@ func maybeAnswered(d string) {
 	text := ""
 	for i := range doc {
 		if s := status.StepAt(doc, i); s != nil && s.Yours && !s.Done() && told.After(status.AskedAt(d, s.ID)) {
-			text += "  ^" + s.ID + " " + str.Short(s.Text, 80) + "\n"
+			text += " ^" + s.ID
 		}
 	}
 	if text != "" {
-		fmt.Printf("The user wrote to you since these began to wait for them. Settle those they answered: tldp answered %s ID \"THEIR WORDS\"\n%s", filepath.Base(d), text)
+		fmt.Printf("still waiting for the user, who wrote since:%s. If answered: tldp answered %s ID \"THEIR WORDS\"\n", text, filepath.Base(d))
 	}
 	cli.Check(store.Write(f, ""))
 }

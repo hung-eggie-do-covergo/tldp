@@ -35,31 +35,33 @@ func (x *tool) plan(doc string) string {
 func TestTheAgentsWordIsNotDone(t *testing.T) {
 	x := keptPane(t)
 	test.Equal(t, x.plan("# Cards\nSave cards.\n\n## Build\n- [ ] write it\n- [x] tests pass ^tests (approved)\n- [ ] pick a picture (you)\n"),
-		"# Cards\nSave cards.\n\n## Build\n- [ ] write it ^s1\n- [?] tests pass ^tests\n- [ ] pick a picture ^s2 (you)\n")
+		"^s1 write it\n^s2 pick a picture\n") // the agent wrote the third itself
+	test.Equal(t, x.doc(), "# Cards\nSave cards.\n\n## Build\n- [ ] write it ^s1\n- [?] tests pass ^tests\n- [ ] pick a picture ^s2 (you)\n")
 	x.run("prove", "k", "tests", "test -f "+x.tmp+"/ok")
 	test.Has(t, x.doc(), "- [ ] tests pass ^tests\n")
 	x.run("step", "k", "start", "s1")
 	test.Has(t, x.doc(), "- [~] write it ^s1\n")
-	test.Has(t, x.run("done", "k", "s1"), "said done: write it")
+	test.Equal(t, x.run("done", "k", "Write"), "")
 	test.Has(t, x.run("done", "k", "s2"), "only they can tick it")
 	test.Has(t, x.run("done", "k", "tests"), "stays open")
 	store.Write(x.tmp+"/ok", "")
-	test.Has(t, x.run("done", "k", "tests"), "done: tests pass")
+	test.Equal(t, x.run("done", "k", "tests"), "")
 	test.Has(t, x.doc(), "- [?] write it ^s1\n- [x] tests pass ^tests\n")
 	test.Has(t, x.run("render", "k"), "1/3 ◇ 1 said done", "◇ write it", "✓ tests pass · proved")
 
 	// a new plan keeps what was earned, and can't add to it
-	test.Has(t, x.plan("# Cards\n## Build\n- [x] write it well ^s1\n- [x] tests pass ^tests\n- [x] pick a picture ^s2\n"),
-		"- [?] write it well ^s1\n- [x] tests pass ^tests\n- [ ] pick a picture ^s2 (you)\n")
-	test.Has(t, x.plan("# Cards\n## Build\n- [x] all tests pass ^tests\n"), "- [ ] all tests pass ^tests\n", "left out: write it well")
+	test.Equal(t, x.plan("# Cards\n## Build\n- [x] write it well ^s1\n- [x] tests pass ^tests\n- [x] pick a picture ^s2\n"), "")
+	test.Has(t, x.doc(), "- [?] write it well ^s1\n- [x] tests pass ^tests\n- [ ] pick a picture ^s2 (you)\n")
+	test.Has(t, x.plan("# Cards\n## Build\n- [x] all tests pass ^tests\n"), "left out: write it well")
+	test.Has(t, x.doc(), "- [ ] all tests pass ^tests\n")
 	test.Has(t, x.plan("nothing"), "there are no steps in it")
 	test.Has(t, x.plan("- [ ] a ^a\n- [ ] b ^a\n"), "two steps end in ^a")
 }
 
 func TestAddingSteps(t *testing.T) {
 	x := keptPane(t)
-	test.Equal(t, x.run("step", "k", "add", "build it", "--section", "Build"), "^s1 build it\n")
-	test.Has(t, x.run("step", "k", "add", "tests pass (approved)", "--section", "Build", "--proof", "true"), "^s2 tests pass")
+	test.Equal(t, x.run("step", "k", "add", "build it", "--section", "Build"), "^s1\n")
+	test.Has(t, x.run("step", "k", "add", "tests pass (approved)", "--section", "Build", "--proof", "true"), "^s2\n")
 	test.Has(t, x.run("step", "k", "add", "look", "--you", "--open", x.tmp+"/nope"), "there is no file")
 	store.Write(x.tmp+"/a b.png", "")
 	x.run("step", "k", "add", "look", "--you", "--open", x.tmp+"/a b.png", "--section", "Waiting on")
@@ -84,7 +86,8 @@ func TestAnEditOfTheFileIsPutBack(t *testing.T) {
 	store.Replace(filepath.Join(x.d, "STATUS.md"), "# T\n- [x] a\n- [ ] b\n")
 	test.Has(t, x.run("wait", "k"), "I put it back", "tldp plan k < "+x.d+"/STATUS.edited.md", "tldp done k ID")
 	test.Equal(t, x.doc(), was)
-	test.Has(t, x.plan(store.Read(x.d+"/STATUS.edited.md")), "- [?] a ^s1\n- [ ] b ^s2\n")
+	x.plan(store.Read(x.d + "/STATUS.edited.md"))
+	test.Has(t, x.doc(), "- [?] a ^s1\n- [ ] b ^s2\n")
 }
 
 func TestConvertingAList(t *testing.T) {

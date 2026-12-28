@@ -75,6 +75,12 @@ meanwhile, the pane says so and changes nothing.
 **Listening.** `wait` and `changed` hold a shared lock for as long as they run. To know whether an agent listens, the pane tries
 to take that lock. The system frees it when a program ends, however it ends, so the answer is never out of date.
 
+## Saying little
+
+What an agent prints stays in its context, and every later turn pays for it again. So a command that works says nothing, or only a new id. A proof's
+output shows only when it fails, and then its end. A step can be named by a few of its words, so that nobody prints the list to find an id, and
+`tldp list` gives only what is left. The reminder is one line.
+
 ## Knowing the terminal
 
 An agent's terminal is known from what Rex, tmux or herdr put in its environment. A Claude Code session that was moved to the background is an

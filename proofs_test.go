@@ -17,9 +17,9 @@ import (
 func TestAStepIsDoneWhenItsCommandPasses(t *testing.T) {
 	x := newTool(t)
 	x.steps("# T\n- [~] tests pass ^tests\n- [ ] look (you)\n- [ ] plain ^plain\n")
-	test.Has(t, x.run("prove", "p", "nope", "true"), "no single step of p ends in ^nope")
+	test.Has(t, x.run("prove", "p", "nope", "true"), `no single step of p has the id or the words "nope"`)
 	flagFile := filepath.Join(x.tmp, "ok")
-	test.Has(t, x.run("prove", "p", "^tests", "echo looking; test -f "+flagFile), `"tests pass": proof: echo looking`)
+	test.Equal(t, x.run("prove", "p", "^tests", "echo looking; test -f "+flagFile), "")
 
 	failed := x.start("done", "p", "tests")
 	test.Has(t, x.end(failed), "looking\n", "stays open", "exit status 1")
@@ -31,7 +31,7 @@ func TestAStepIsDoneWhenItsCommandPasses(t *testing.T) {
 	test.Has(t, x.doc(), "- [ ] tests pass ^tests\n")
 
 	store.Write(flagFile, "")
-	test.Has(t, x.run("done", "p", "tests"), "done: tests pass")
+	test.Equal(t, x.run("done", "p", "tests"), "") // also not what the command printed
 	test.Has(t, x.doc(), "- [x] tests pass ^tests\n")
 	test.Has(t, x.run("render", "p"), "✓ tests pass · proved ")
 	test.HasNot(t, x.run("render", "p"), "^tests")
@@ -44,7 +44,7 @@ func TestAStepIsDoneWhenItsCommandPasses(t *testing.T) {
 func TestDoneWithoutAProof(t *testing.T) {
 	x := newTool(t)
 	x.steps("# T\n- [ ] plain ^plain\n- [ ] look ^look (you)\n")
-	test.Has(t, x.run("done", "p", "plain"), "done: plain")
+	test.Equal(t, x.run("done", "p", "plain"), "")
 	test.Has(t, x.doc(), "- [x] plain ^plain\n")
 	test.Equal(t, len(status.Proofs(x.d)), 0)
 	test.Has(t, x.run("done", "p", "look"), "only they can tick it")
@@ -74,7 +74,7 @@ func TestAStepAnsweredInChat(t *testing.T) {
 	test.Has(t, x.run("answered", "p", "s2", " "), refused)
 	test.Has(t, x.run("answered", "p", "s1", "yes"), "doesn't wait for the user")
 	test.Has(t, x.run("done", "p", "s2"), `tldp answered p s2`)
-	test.Has(t, x.run("answered", "p", "^s2", "yes, go on"), "done: Approve: merge")
+	test.Equal(t, x.run("answered", "p", "approve: merge", "yes, go on"), "")
 	test.Has(t, x.doc(), "- [x] Approve: merge ^s2 (you)\n")
 	test.Has(t, x.run("render", "p"), `you said "yes, go on"`)
 
@@ -85,7 +85,7 @@ func TestAStepAnsweredInChat(t *testing.T) {
 	test.Has(t, x.run("answered", "p", "s2", "yes, go on"), refused)
 	test.HasNot(t, x.run("render", "p"), "you said")
 	typed(`{"type":"attachment","timestamp":%q,"attachment":{"type":"queued_command","prompt":"now yes","origin":{"kind":"human"}}}`)
-	test.Has(t, x.run("answered", "p", "s2", "now yes"), "done: ")
+	test.Equal(t, x.run("answered", "p", "s2", "now yes"), "")
 }
 
 func TestAnAnswerInASessionThatReplacedTheLinkedOne(t *testing.T) {
@@ -97,16 +97,16 @@ func TestAnAnswerInASessionThatReplacedTheLinkedOne(t *testing.T) {
 	store.Save(filepath.Join(x.d, ".agent.json"), mux.Place{Mux: "rex", Pane: "block:7", Session: "s-1"})
 	x.steps("# T\n- [ ] build\n- [ ] merge it (you)\n")
 	status.Keep(x.d)
-	test.HasNot(t, x.run("step", "p", "start", "s1"), "wrote to you")
+	test.HasNot(t, x.run("step", "p", "start", "s1"), "wrote since")
 	log := filepath.Join(x.tmp, "projects/x/s-2.jsonl")
 	os.MkdirAll(filepath.Dir(log), 0o755)
 	row := fmt.Sprintf(`{"timestamp":%q,"origin":{"kind":"human"},"message":{"content":"yes"}}`+"\n", time.Now().Add(time.Second).UTC().Format("2006-01-02T15:04:05.000Z"))
 	store.Write(log, row+strings.Repeat(`{"type":"assistant"}`+"\n", 100_000)) // more than one look back
-	test.Has(t, x.run("step", "p", "add", "docs"), "wrote to you since", "tldp answered p ID", "  ^s2 merge it\n")
+	test.Has(t, x.run("step", "p", "add", "docs"), "wrote since: ^s2. If answered: tldp answered p ID")
 	os.Chtimes(filepath.Join(x.d, ".answers_asked"), time.Now().Add(time.Minute), time.Now().Add(time.Minute))
-	test.HasNot(t, x.run("step", "p", "start", "s3"), "wrote to you") // once per message
-	test.Has(t, x.run("answered", "p", "s2", "yes"), "done: merge it")
-	test.Has(t, x.run("list", "p"), "- [x] merge it ^s2 (you)")
+	test.HasNot(t, x.run("step", "p", "start", "s3"), "wrote since") // once per message
+	test.Equal(t, x.run("answered", "p", "s2", "yes"), "")
+	test.Equal(t, x.run("list", "p"), "- [~] build ^s1\n- [~] docs ^s3\n") // what is left
 }
 
 func TestAStepThatFollowsACheck(t *testing.T) {
@@ -115,7 +115,7 @@ func TestAStepThatFollowsACheck(t *testing.T) {
 	x.steps("# T\n- [ ] it is merged ^merged\n")
 	test.Has(t, x.run("prove", "p", "merged", "--check", "pr", "merged"), "has no check 'pr'")
 	x.run("check", "p", "pr", "cat "+x.tmp+"/value")
-	test.Has(t, x.run("prove", "p", "merged", "--check", "pr", "merged"), "when pr is merged")
+	test.Equal(t, x.run("prove", "p", "merged", "--check", "pr", "merged"), "")
 	test.Has(t, x.run("done", "p", "merged"), "ticks itself")
 	p := x.start("changed", "p")
 	x.settled()
