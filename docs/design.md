@@ -124,7 +124,9 @@ A step ends in an id, such as `^tests`, and `.proofs.json` says what proves it. 
 code is 0. A proof that is a check is recorded when the check says the right value.
 
 There is no command that lets an agent call an unproved step done: `tldp done` makes it "said done", and `tldp plan` reads `[x]` as that. A plan
-also can't approve a step, or take over one that is yours. A step that is opened again loses its pass.
+also can't approve a step, or take over one that is yours. When you answer such a step in the chat, `tldp answered` settles it with your words, which
+have to be in a message that Claude Code recorded as typed by you after the step was added. Whether they answer that step is the agent's
+reading, so the pane shows them. It records an answer and approves nothing. A step that is opened again loses its pass.
 
 With a pass goes the id of the git tree that the folder held, new files included, built with a temporary index and object folder. The
 pane builds it again every minute. Another id means "code changed since". A commit alone doesn't change it.

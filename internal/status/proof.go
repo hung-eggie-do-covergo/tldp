@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
@@ -21,6 +22,7 @@ type Proof struct {
 	Code    string  `json:"code,omitempty"`   // what the work tree held then
 	Passed  float64 `json:"passed,omitempty"` // when; 0 is not yet
 	ByHuman bool    `json:"by_human,omitempty"`
+	Said    string  `json:"said,omitempty"`    // what the human answered in chat, which settled it
 	Held    bool    `json:"held,omitempty"`    // the human unticked it, so the check may not tick it again
 	Changed bool    `json:"changed,omitempty"` // it was another proof before
 }
@@ -100,12 +102,42 @@ func Proven(d, id string, ran Proof, passed bool) error {
 	})
 }
 
+// AskedAt gives when a step got its state: since then it waits for the human.
+func AskedAt(d, id string) time.Time {
+	for _, x := range kept(d).Rows {
+		if x.ID == id {
+			return time.UnixMilli(int64(x.Since * 1000))
+		}
+	}
+	return time.Time{}
+}
+
+// Answered settles a step with what the human said in chat.
+func Answered(d, id, words string) error {
+	return store.Locked(d, func() error {
+		s := ByID(Read(d), id)
+		if s == nil {
+			return errors.New("the step changed meanwhile, look again")
+		}
+		if err := s.change(d, "tick", ""); err != nil {
+			return err
+		}
+		all := Proofs(d)
+		all[id] = Proof{Said: words, Passed: proc.Now()}
+		return store.Save(proofFile(d), all)
+	})
+}
+
 // byHuman keeps the human's word on a step: it counts without the proof.
 func (s *Step) byHuman(d string, ticked bool) error {
 	all := Proofs(d)
 	p, ok := all[s.ID]
 	if !ok {
 		return nil
+	}
+	if p.Said != "" {
+		delete(all, s.ID)
+		return store.Save(proofFile(d), all)
 	}
 	if p.Passed, p.ByHuman, p.Held = 0, ticked, !ticked; ticked {
 		p.Passed = proc.Now()
@@ -131,6 +163,10 @@ func Enforce(d string, values map[string]string) error {
 			}
 			says := p.Check != "" && !p.Held && slices.Contains(strings.Split(values[p.Check], str.Sep), p.Value)
 			switch {
+			case p.Said != "" && !s.Done(): // asked again
+				delete(all, id)
+				moved = true
+				continue
 			case says && (!s.Done() || p.Passed == 0):
 				if p.Passed, moved = proc.Now(), true; !s.Done() {
 					if err := s.change(d, "tick", ""); err != nil {
@@ -169,6 +205,8 @@ func (p Proof) Text(done bool, now string) string {
 	switch {
 	case done && p.Passed == 0:
 		return "not proved"
+	case done && p.Said != "":
+		return `you said "` + str.Short(p.Said, 60) + `"`
 	case done && p.ByHuman:
 		return "your word"
 	case done:

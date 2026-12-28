@@ -88,6 +88,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `tldp prove NAME ID CMD` | The step is done when `CMD` ends with exit code 0, and not before. It runs in the folder where you ran `prove`. |
 | `tldp prove NAME ID --check LABEL VALUE` | The step ticks itself when that check says `VALUE`, such as `merged`. |
 | `tldp done NAME ID` | Runs the proof, and the step is done if it passes. Without a proof it is only *said done*, until you accept it. A step marked `(you)` is refused. |
+| `tldp answered NAME ID "WORDS"` | You answered a step marked `(you)` in the chat instead of the pane. It is done if you typed these words to the agent since the step was added, which `tldp` looks up in Claude Code's record of the session. |
 | `tldp state NAME`, `tldp state --at TERMINAL` | Prints JSON for other programs: what the agent is on, what is next, and what waits for you. `TERMINAL` is the agent's, such as `$REX_BLOCK`. |
 | `tldp after NAME OTHER ID` | Wakes `NAME`, through `changed`, when the agent `OTHER` is done with its step. |
 | `tldp plan NAME < FILE` | Makes this Markdown the agent's list, and prints it with an id for each step. What was done stays done, if its words are the same. `[x]` counts as said done. |

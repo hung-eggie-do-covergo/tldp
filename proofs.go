@@ -13,6 +13,7 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
 	"github.com/hung-eggie-do-covergo/tldp/internal/git"
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
+	"github.com/hung-eggie-do-covergo/tldp/internal/session"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
 	"github.com/hung-eggie-do-covergo/tldp/internal/str"
@@ -69,7 +70,7 @@ func done(name string, rest []string) {
 	id := strings.TrimPrefix(rest[0], "^")
 	d, s := stepCalled(name, id)
 	if s.Yours {
-		cli.Fail("that step waits for the user, so only they can tick it")
+		cli.Fail("that step waits for the user, so only they can tick it. If they answered in chat: tldp answered %s %s \"THEIR WORDS\"", name, id)
 	}
 	p, has := status.Proofs(d)[id]
 	if p.Check != "" {
@@ -98,6 +99,24 @@ func done(name string, rest []string) {
 		fmt.Printf("said done: %s. Nothing proves it, so it counts once the user accepts it\n", s.Text)
 		return
 	}
+	fmt.Printf("done: %s\n", s.Text)
+}
+
+// answered settles a step that waits for the human with what they typed to the agent, if they did.
+func answered(name string, rest []string) {
+	if len(rest) != 2 {
+		usage("answered")
+	}
+	d, id, words := keptFolder(name), strings.TrimPrefix(rest[0], "^"), strings.Join(strings.Fields(rest[1]), " ")
+	_, s := stepCalled(name, id)
+	if !s.Yours || s.Done() {
+		cli.Fail("%q doesn't wait for the user", s.Text)
+	}
+	at := mux.AgentAt(d)
+	if at == nil || !session.Said(at.Session, words, status.AskedAt(d, id)) {
+		cli.Fail("the user hasn't typed %q to you since that step was added. Quote them exactly, or leave the step to them", words)
+	}
+	cli.Check(status.Answered(d, id, words))
 	fmt.Printf("done: %s\n", s.Text)
 }
 

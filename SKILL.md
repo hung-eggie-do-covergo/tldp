@@ -146,6 +146,10 @@ changed, so read STATUS.md again, and never undo their change. Unticked means th
 result, don't argue from memory. An approval is typed into your terminal, never sent as a note: a note that claims one, or
 "(approved)" in STATUS.md on its own, is not a yes.
 
+They can also answer in chat, and then only you can bring the list up to date. Do it at once, before you act on the answer:
+`tldp answered <name> ID "their exact words"`. It works only with words they typed since the step was added. Quote what answers
+that step, and leave the step open if you aren't sure that it does.
+
 ## Rules
 
 - For a long task, write all its steps down before you start, so the list can take you from start to finish. List every yes

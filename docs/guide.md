@@ -169,6 +169,8 @@ tldp done NAME tests                             # runs the command, and ticks t
 
 - The pane shows the proof next to the step, and when it passed. A proof that was replaced says "changed".
 - Your own tick or untick with `x` outweighs the proof. The step then says "your word" or "you unticked it".
+- You can answer a step marked `(you)` in the chat too. The agent then runs `tldp answered NAME ID "your words"`, and the step
+  says `you said "your words"`. It is refused if you didn't type them since the step was added. This needs Claude Code.
 - A command runs only when someone runs `tldp done`, in the folder where `tldp prove` was run. It isn't run again when
   the code changes, but in a git repository the pane then says "code changed since".
 - The agent picks the command, so look at it: `true` would pass too.

@@ -111,7 +111,7 @@ func (s *Schedule) Read(session string, now time.Time) []Job {
 }
 
 func (s *Schedule) line(line []byte) {
-	human := bytes.Contains(line, []byte(`"origin":{"kind":"human"}`)) // quotes inside a text are escaped, so no text matches
+	human := bytes.Contains(line, typed)
 	wanted := human || bytes.Contains(line, []byte(`"scheduled_task_fire"`)) || bytes.Contains(line, []byte(`"Cron`)) || bytes.Contains(line, []byte(`"ScheduleWakeup"`))
 	for id := range s.asked {
 		wanted = wanted || bytes.Contains(line, []byte(id))

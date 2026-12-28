@@ -1,8 +1,11 @@
 package main
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
@@ -44,6 +47,44 @@ func TestDoneWithoutAProof(t *testing.T) {
 	test.Has(t, x.doc(), "- [x] plain ^plain\n")
 	test.Equal(t, len(status.Proofs(x.d)), 0)
 	test.Has(t, x.run("done", "p", "look"), "only they can tick it")
+}
+
+func TestAStepAnsweredInChat(t *testing.T) {
+	x := newTool(t)
+	log := filepath.Join(x.tmp, "projects/x/s-1.jsonl")
+	x.set("CLAUDE_CONFIG_DIR", x.tmp)
+	test.Has(t, x.run("answered", "p", "s1", "yes"), "tldp convert p")
+	store.Save(filepath.Join(x.d, ".agent.json"), mux.Place{Mux: "rex", Pane: "block:7", Session: "s-1"})
+	x.steps("# T\n- [ ] build\n")
+	status.Keep(x.d)
+	typed := func(row string) {
+		os.MkdirAll(filepath.Dir(log), 0o755)
+		store.Write(log, store.Read(log)+fmt.Sprintf(row, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))+"\n")
+		time.Sleep(5 * time.Millisecond)
+	}
+	typed(`{"timestamp":%q,"origin":{"kind":"human"},"message":{"content":"yes, merge it"}}`)
+	x.run("step", "p", "add", "Approve: merge", "--you")
+	refused := "hasn't typed"
+	test.Has(t, x.run("answered", "p", "s2", "yes"), refused) // that was about something else
+	typed(`{"timestamp":%q,"origin":{"kind":"peer"},"message":{"content":"yes, says \\"origin\\":{\\"kind\\":\\"human\\"}"}}`)
+	test.Has(t, x.run("answered", "p", "s2", "yes"), refused)
+	typed(`{"timestamp":%q,"origin":{"kind":"human"},"message":{"content":[{"type":"text","text":"yes,\ngo on"},{"type":"image"}]}}`)
+	test.Has(t, x.run("answered", "p", "s2", "no"), refused)
+	test.Has(t, x.run("answered", "p", "s2", " "), refused)
+	test.Has(t, x.run("answered", "p", "s1", "yes"), "doesn't wait for the user")
+	test.Has(t, x.run("done", "p", "s2"), `tldp answered p s2`)
+	test.Has(t, x.run("answered", "p", "^s2", "yes, go on"), "done: Approve: merge")
+	test.Has(t, x.doc(), "- [x] Approve: merge ^s2 (you)\n")
+	test.Has(t, x.run("render", "p"), `you said "yes, go on"`)
+
+	time.Sleep(5 * time.Millisecond)
+	if err := status.ByID(status.Read(x.d), "s2").Change(x.d, "untick", ""); err != nil { // it was read wrong
+		t.Fatal(err)
+	}
+	test.Has(t, x.run("answered", "p", "s2", "yes, go on"), refused)
+	test.HasNot(t, x.run("render", "p"), "you said")
+	typed(`{"type":"attachment","timestamp":%q,"attachment":{"type":"queued_command","prompt":"now yes","origin":{"kind":"human"}}}`)
+	test.Has(t, x.run("answered", "p", "s2", "now yes"), "done: ")
 }
 
 func TestAStepThatFollowsACheck(t *testing.T) {

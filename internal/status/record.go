@@ -50,7 +50,8 @@ func How(d string) string {
 		return ""
 	}
 	name := filepath.Base(d)
-	return fmt.Sprintf("(Change this list with `tldp step %[1]s start ID`, `tldp done %[1]s ID`, `tldp step %[1]s add TEXT` or `tldp plan %[1]s < FILE`, not by editing STATUS.md.)\n", name)
+	return fmt.Sprintf("(Change this list with `tldp step %[1]s start ID`, `tldp done %[1]s ID`, `tldp step %[1]s add TEXT` or `tldp plan %[1]s < FILE`, not by editing STATUS.md.\n"+
+		"A step marked (you) that they answered in chat: `tldp answered %[1]s ID \"THEIR WORDS\"`.)\n", name)
 }
 
 func kept(d string) (r record) {
