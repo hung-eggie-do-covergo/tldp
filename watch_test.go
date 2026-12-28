@@ -137,6 +137,34 @@ func TestManyWritersLoseAndRepeatNothing(t *testing.T) {
 	test.Equal(t, got, want)
 }
 
+func TestTheSenderSeesWhatBecameOfItsNotes(t *testing.T) {
+	x := newTool(t)
+	x.run("init", "sam", "Sam")
+	x.set("TLDP_FROM", "sam")
+	test.Equal(t, x.run("sent", "p"), "no notes from sam to p\n")
+	x.run("note", "p", "first\nof two lines")
+	test.Equal(t, x.run("sent", "p"), "unread, and nothing is listening: first of two lines\n")
+	old := time.Now().Add(-time.Hour)
+	os.Chtimes(filepath.Join(x.d, "STATUS.md"), old, old)
+	x.run("wait", "p")
+	test.Has(t, x.run("sent", "p"), "ago, nothing since: first of two lines\n")
+	test.HasNot(t, x.run("render", "p"), "picked up") // it may still be at it
+	x.run("note", "p", "second")
+	size, _ := store.Unread(x.d)
+	store.Write(filepath.Join(x.d, ".inbox_taken"), fmt.Sprintf("%d %d\n", size, time.Now().Add(-10*time.Minute).Unix()))
+	store.Write(filepath.Join(x.d, ".inbox_read"), fmt.Sprint(size))
+	test.Has(t, x.run("render", "p"), "2 notes picked up, no change or reply since")
+
+	x.set("TLDP_FROM", "p")
+	x.run("note", "sam", "thanks")
+	x.set("TLDP_FROM", "sam")
+	test.Has(t, x.run("sent", "p"), "10m ago, replied: second\n")
+	now := time.Now()
+	os.Chtimes(filepath.Join(x.d, "STATUS.md"), now, now)
+	test.Has(t, x.run("sent", "p"), "10m ago, replied, list changed since: second\n")
+	test.HasNot(t, x.run("render", "p"), "picked up")
+}
+
 func TestANoteThatSomethingElseTookIsStillHeard(t *testing.T) {
 	x := newTool(t)
 	x.run("note", "p", "old")

@@ -152,6 +152,7 @@ type Facts struct {
 	Age          float64                 // of the steps, in seconds
 	Heard, Blind bool                    // whether a note wakes the agent, and whether it misses changed checks
 	Unread       int                     // notes
+	Quiet        int                     // notes the agent took and did nothing visible about
 	Edited       bool                    // by the agent itself, as in older panes
 	Proofs       map[string]status.Proof // by the step's id
 	Settled      map[string]float64      // when each was done, by its id
@@ -454,6 +455,9 @@ func (f Frame) foot(sections, steps int) []string {
 			text += ": nothing is listening"
 		}
 		foot = append(foot, ui.Paint(str.Short(text, f.Width), "warn"))
+	}
+	if f.Quiet > 0 {
+		foot = append(foot, ui.Paint(str.Short("● "+str.Plural(f.Quiet, "note")+" picked up, no change or reply since", f.Width), "warn"))
 	}
 	if f.Newer != "" && f.Height > 12 {
 		foot = append(foot, f.offer("do:upgrade", "↑ tldp "+f.Newer+" is out", ": click here, or upgrade from the menu"))

@@ -20,6 +20,8 @@ when its background commands end, such as Claude Code.
 - `tldp changed NAME` ends when a check changes. After a merge, or when the steps look old, it lists the open lines too.
 
 A note that is saved while nothing listens gives `tldp note` exit code 3, so the sender knows. The pane counts the unread ones.
+`tldp sent NAME` tells the sender what became of its notes: picked up, and whether the agent's list changed or it replied since. If neither
+happened within 5 minutes, the agent's pane says so too. `tl;dp` can't know whether a change was about the note.
 
 Apart from PRs and your own commands, tl;dp can watch a branch (`tldp ci`), a GitHub deployment (`tldp deploy`) and whether an
 address answers (`tldp url`).

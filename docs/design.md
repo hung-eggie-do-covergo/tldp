@@ -81,6 +81,9 @@ to take that lock. The system frees it when a program ends, however it ends, so 
 under the lock, so the next `wait` goes on where the last one ended. A running `wait` goes by the place where it started, not by the mark: if
 something else takes a note meanwhile, the agent still hears it. Two of them can both return a note, since twice is better than never.
 
+`.inbox_taken` keeps when each part of the inbox was taken. "Picked up" means that a `wait` or `inbox` printed it. What follows is worked out from
+the time of `STATUS.md` and from notes going back, so it says "list changed since" and not "done".
+
 It also ends, with a reason, if the pane was removed, if its agent has exited (Claude Code puts its process number in `CLAUDE_PID`), or if the
 agent now runs in another terminal. Otherwise an abandoned `wait` could take a note that was meant for the next one.
 

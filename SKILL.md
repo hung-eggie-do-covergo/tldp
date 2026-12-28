@@ -174,6 +174,7 @@ that step, and leave the step open if you aren't sure that it does.
 - Make checks print only states worth waking for: `running` until a job has completed, then its result. A check is red when its
   command exits with another code than 0, whatever it prints.
 - Checks run in a shell every minute. Never build one from text you did not write yourself.
-- Write to another agent with `TLDP_FROM=<you> tldp note <their-name> "<one line>"`; `tldp ls` lists names.
+- Write to another agent with `TLDP_FROM=<you> tldp note <their-name> "<one line>"`; `tldp ls` lists names,
+  and `tldp sent <their-name>` says whether it was picked up and what happened since.
   Exit code 3 means it is saved but nothing is listening there: don't count on it being read soon, and don't send it again.
 - Run `tldp close <name>` when the task ends.

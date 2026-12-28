@@ -215,6 +215,40 @@ func note(name string, rest []string) {
 	}
 }
 
+// sent says what became of the last notes from here. What the agent thought of them can't be known, only what it did.
+func sent(name string, _ []string) {
+	d, me, mine := store.Folder(name, true), sender(), []store.Note{}
+	for _, n := range store.Notes(d) {
+		if n.Who == me {
+			mine = append(mine, n)
+		}
+	}
+	if len(mine) == 0 {
+		fmt.Printf("no notes from %s to %s\n", me, name)
+	}
+	for _, n := range mine[max(0, len(mine)-10):] {
+		state := "unread, and nothing is listening"
+		switch {
+		case !n.Read && store.Listening(d):
+			state = "unread, a wait is running"
+		case n.Read && n.Taken.IsZero():
+			state = "picked up"
+		case n.Read:
+			state = "picked up " + str.Ago(time.Since(n.Taken).Seconds()) + " ago"
+			if n.Replied {
+				state += ", replied"
+			}
+			if n.Changed {
+				state += ", list changed since"
+			}
+			if !n.Replied && !n.Changed {
+				state += ", nothing since"
+			}
+		}
+		fmt.Printf("%s: %s\n", state, str.Short(n.Text, 80))
+	}
+}
+
 // scratch adds to the pad that the user and the agent share. Nobody is woken: it is for looking things up.
 func scratch(name string, rest []string) {
 	d, text := store.Folder(name, true), strings.Join(rest, " ")

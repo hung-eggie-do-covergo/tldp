@@ -40,6 +40,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp note NAME TEXT           leave a note in NAME's inbox (human or another agent); exit code 3: saved, but nothing listens
   tldp scratch NAME [TEXT]      add TEXT to the scratch pad at the bottom of the pane; without it, print the pad
   tldp wait NAME                block until the inbox gets a note, print the new ones
+  tldp sent NAME                what became of your last notes to NAME: picked up, and whether its list changed or it replied since
   tldp inbox [NAME]             print the new notes without waiting, for hooks; by default those for this terminal
   tldp recall                   for a hook that runs when an agent lost its context: tells it of its pane and open steps
   tldp changed NAME             block until a check changes, also since the last run; print what changed
@@ -126,6 +127,7 @@ var onPane = map[string]func(name string, rest []string){
 	"url":         addURL,
 	"uncheck":     dropCheck,
 	"note":        note,
+	"sent":        sent,
 	"scratch":     scratch,
 	"wait":        func(name string, _ []string) { wait(store.Folder(name, true)) },
 	"changed":     func(name string, _ []string) { changed(store.Folder(name, true)) },

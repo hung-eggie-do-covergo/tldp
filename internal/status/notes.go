@@ -3,7 +3,6 @@ package status
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
@@ -30,7 +29,7 @@ func TakeNotes(d string, from int64) (found bool, err error) {
 			os.Stdout.WriteString(MarkIt + How(d))
 		}
 		found = true
-		return store.Write(filepath.Join(d, ".inbox_read"), strconv.Itoa(len(b)))
+		return store.Took(d, len(b))
 	})
 	return
 }

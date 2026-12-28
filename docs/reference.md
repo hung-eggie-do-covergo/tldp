@@ -54,6 +54,7 @@ this page.
 | --- | --- |
 | `tldp note NAME TEXT` | Leaves a note for the agent. It is signed with the pane of the terminal you send it from, else with your user name. |
 | `tldp wait NAME` | For the agent, in the background: ends when there are new notes, and prints them. It can also end with a [reminder](guide.md#how-waking-works). |
+| `tldp sent NAME` | What became of your last 10 notes to that agent: unread or picked up, and whether its list changed or it replied since. |
 | `tldp inbox [NAME]` | Prints the new notes, or nothing, and never waits. Without a name: for the pane of this terminal. Made for hooks. |
 | `tldp recall` | For a hook that runs when the agent lost its context: prints which pane it has and what is still open. |
 

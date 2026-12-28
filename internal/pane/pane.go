@@ -475,7 +475,7 @@ func (p *Pane) look() {
 		p.facts = Facts{Known: map[string]string{}}
 		return
 	}
-	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Proofs: status.Proofs(p.D), Settled: status.Settled(p.D), Code: p.code, Scratch: readScratch(p.D), Edited: !status.Kept(p.D), Heard: store.Listening(p.D)}
+	p.facts = Facts{Known: checks.Owners(p.D), Age: status.StepsAge(p.D), Unread: store.UnreadNotes(p.D), Quiet: quiet(p.D), Proofs: status.Proofs(p.D), Settled: status.Settled(p.D), Code: p.code, Scratch: readScratch(p.D), Edited: !status.Kept(p.D), Heard: store.Listening(p.D)}
 	p.facts.Blind = !store.Watching(p.D) && slices.ContainsFunc(p.live, func(e *checks.Entry) bool { return !e.Settled() })
 }
 
@@ -509,4 +509,13 @@ func (p *Pane) Run() {
 	if p.Loop(); p.renew {
 		cli.Check(p.restart())
 	}
+}
+
+func quiet(d string) (count int) {
+	for _, n := range store.Notes(d) {
+		if n.Quiet() {
+			count++
+		}
+	}
+	return
 }
