@@ -120,29 +120,29 @@ func answered(name string, rest []string) {
 	cli.Check(status.Answered(d, id, words))
 }
 
-// maybeAnswered names the steps that wait for the human and are older than their last message. Once per message.
+// maybeAnswered names the steps that wait for the human and are older than their last message. Each only once.
 func maybeAnswered(d string) {
+	if at := mux.AgentAt(d); at == nil || at.ID() != mux.Here().ID() || !status.Kept(d) { // another agent changed the list
+		return
+	}
 	doc, f := status.Read(d), filepath.Join(d, ".answers_asked")
-	if at := mux.AgentAt(d); at == nil || at.ID() != mux.Here().ID() { // another agent changed the list
-		return
-	}
-	if !status.Kept(d) || status.ForYou(doc) == 0 {
-		return
-	}
-	told := session.LastTyped(os.Getenv("CLAUDE_CODE_SESSION_ID"))
-	if told.IsZero() || !told.After(edited(f)) {
-		return
-	}
-	text := ""
+	named, told, text := strings.Fields(store.Read(f)), time.Time{}, ""
 	for i := range doc {
-		if s := status.StepAt(doc, i); s != nil && s.Yours && !s.Done() && told.After(status.AskedAt(d, s.ID)) {
+		s := status.StepAt(doc, i)
+		if s == nil || !s.Yours || s.Done() || slices.Contains(named, "^"+s.ID) {
+			continue
+		}
+		if told.IsZero() {
+			told = session.LastTyped(os.Getenv("CLAUDE_CODE_SESSION_ID"))
+		}
+		if told.After(status.AskedAt(d, s.ID)) {
 			text += " ^" + s.ID
 		}
 	}
 	if text != "" {
 		fmt.Printf("still waiting for the user, who wrote since:%s. If answered: tldp answered %s ID \"THEIR WORDS\"\n", text, filepath.Base(d))
+		cli.Check(store.Write(f, strings.Join(named, " ")+text))
 	}
-	cli.Check(store.Write(f, ""))
 }
 
 func after(name string, rest []string) {

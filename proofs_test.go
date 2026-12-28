@@ -103,8 +103,7 @@ func TestAnAnswerInASessionThatReplacedTheLinkedOne(t *testing.T) {
 	row := fmt.Sprintf(`{"timestamp":%q,"origin":{"kind":"human"},"message":{"content":"yes"}}`+"\n", time.Now().Add(time.Second).UTC().Format("2006-01-02T15:04:05.000Z"))
 	store.Write(log, row+strings.Repeat(`{"type":"assistant"}`+"\n", 100_000)) // more than one look back
 	test.Has(t, x.run("step", "p", "add", "docs"), "wrote since: ^s2. If answered: tldp answered p ID")
-	os.Chtimes(filepath.Join(x.d, ".answers_asked"), time.Now().Add(time.Minute), time.Now().Add(time.Minute))
-	test.HasNot(t, x.run("step", "p", "start", "s3"), "wrote since") // once per message
+	test.HasNot(t, x.run("step", "p", "start", "s3"), "wrote since") // once
 	test.Equal(t, x.run("answered", "p", "s2", "yes"), "")
 	test.Equal(t, x.run("list", "p"), "- [~] build ^s1\n- [~] docs ^s3\n") // what is left
 }
