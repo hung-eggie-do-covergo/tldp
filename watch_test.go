@@ -113,7 +113,7 @@ func TestWithoutGh(t *testing.T) {
 	test.Has(t, x.run("pr-state", "acme/api#7"), "needs GitHub's gh")
 }
 
-func TestManyWritersAndTwoReadersLoseAndRepeatNothing(t *testing.T) {
+func TestManyWritersLoseAndRepeatNothing(t *testing.T) {
 	x := newTool(t)
 	writers, want := []*running{}, []string{}
 	for i := 0; i < 30; i++ {
@@ -121,13 +121,11 @@ func TestManyWritersAndTwoReadersLoseAndRepeatNothing(t *testing.T) {
 		writers = append(writers, x.start("note", "p", want[i]))
 	}
 	notes, got := regexp.MustCompile(`n\d+-\d+\.`), []string{}
-	readers := []*running{x.start("wait", "p"), x.start("wait", "p")}
+	reader := x.start("wait", "p")
 	x.until("all 30 notes", func() bool {
-		for i, r := range readers {
-			if !r.alive() {
-				got = append(got, notes.FindAllString(r.out.String(), -1)...)
-				readers[i] = x.start("wait", "p")
-			}
+		if !reader.alive() {
+			got = append(got, notes.FindAllString(reader.out.String(), -1)...)
+			reader = x.start("wait", "p")
 		}
 		return len(got) >= 30
 	})
@@ -137,6 +135,22 @@ func TestManyWritersAndTwoReadersLoseAndRepeatNothing(t *testing.T) {
 	sort.Strings(got)
 	sort.Strings(want)
 	test.Equal(t, got, want)
+}
+
+func TestANoteThatSomethingElseTookIsStillHeard(t *testing.T) {
+	x := newTool(t)
+	x.run("note", "p", "old")
+	x.run("wait", "p")
+	p := x.start("wait", "p")
+	x.until("it listens", func() bool { return store.Listening(x.d) })
+	store.Locked(x.d, func() error {
+		store.AddNote(x.d, "sam", "new")
+		size, _ := store.Unread(x.d)
+		return store.Write(filepath.Join(x.d, ".inbox_read"), fmt.Sprint(size))
+	})
+	out := x.end(p)
+	test.Has(t, out, "[sam] new")
+	test.HasNot(t, out, "old")
 }
 
 func TestANoteAfterTheInboxWasCleared(t *testing.T) {

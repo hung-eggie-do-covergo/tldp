@@ -77,8 +77,9 @@ to take that lock. The system frees it when a program ends, however it ends, so 
 
 ## Waking an agent
 
-`tldp wait` looks every 5 seconds. It ends when `INBOX.md` is longer than what was read. Because the mark is a position in the file and moves
-under the lock, two waits never return the same note.
+`tldp wait` looks every 5 seconds. It ends when `INBOX.md` is longer than what was read. The mark is a position in the file and moves
+under the lock, so the next `wait` goes on where the last one ended. A running `wait` goes by the place where it started, not by the mark: if
+something else takes a note meanwhile, the agent still hears it. Two of them can both return a note, since twice is better than never.
 
 It also ends, with a reason, if the pane was removed, if its agent has exited (Claude Code puts its process number in `CLAUDE_PID`), or if the
 agent now runs in another terminal. Otherwise an abandoned `wait` could take a note that was meant for the next one.

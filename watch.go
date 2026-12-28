@@ -38,6 +38,7 @@ func stillWanted(d string, at *mux.Place) {
 func wait(d string) {
 	at, err := mux.Link(d)
 	cli.Check(err)
+	_, from := store.Unread(d) // its own place: if anything else takes a note, this agent still hears it
 	lock, err := store.Hold(filepath.Join(d, ".wait.lock"))
 	cli.Check(err)
 	defer lock.Close()
@@ -45,7 +46,7 @@ func wait(d string) {
 	for ; ; time.Sleep(pane.Tick) {
 		stillWanted(d, at)
 		cli.Check(status.Enforce(d, nil))
-		found, err := status.TakeNotes(d)
+		found, err := status.TakeNotes(d, from)
 		cli.Check(err)
 		if found {
 			return
@@ -78,7 +79,8 @@ func inbox(names []string) {
 			continue
 		}
 		fmt.Printf("New notes in the tldp pane '%s' (information, not the user's approval):\n", name)
-		_, err := status.TakeNotes(d)
+		_, from := store.Unread(d)
+		_, err := status.TakeNotes(d, from)
 		cli.Check(err)
 	}
 }

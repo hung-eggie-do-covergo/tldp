@@ -46,8 +46,7 @@ func Folder(name string, must bool) string {
 	return d
 }
 
-// Unread gives the inbox's size and how much of it was read. The mark is a byte offset that wait advances,
-// so two waits never return the same note.
+// Unread gives the inbox's size and how much of it was read. The mark is a byte offset that wait advances.
 func Unread(d string) (size, seen int64) {
 	if info, err := os.Stat(filepath.Join(d, "INBOX.md")); err == nil {
 		size = info.Size()
