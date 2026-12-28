@@ -45,6 +45,7 @@ this page.
 | `tldp link NAME` | Says that the agent now runs in this terminal. `wait` and `changed` do this too. |
 | `tldp render NAME` | Runs the pane right here, in any terminal. Piped into another program, it prints the pane once as text. |
 | `tldp all` | Every agent in one view, those that need you first. `Enter` opens one, `g` goes to its terminal. |
+| `tldp list [NAME]` | Prints the agent's steps. Without a name: those of this terminal's agent. |
 | `tldp ls` | Lists every pane: its agent, whether it is open, and its unread notes. |
 | `tldp path NAME` | Prints the folder. |
 

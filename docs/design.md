@@ -75,6 +75,13 @@ meanwhile, the pane says so and changes nothing.
 **Listening.** `wait` and `changed` hold a shared lock for as long as they run. To know whether an agent listens, the pane tries
 to take that lock. The system frees it when a program ends, however it ends, so the answer is never out of date.
 
+## Knowing the terminal
+
+An agent's terminal is known from what Rex, tmux or herdr put in its environment. A Claude Code session that was moved to the background is an
+exception: it has the environment of its helper, which another agent may have started. For those, `tldp` finds the session that shows it in
+Claude Code's records, and reads that one's environment. If there is none, the terminal is unknown: nothing is linked to it, and a note is
+signed "an agent". An approval is typed into a terminal, so a guess could give it to the wrong agent.
+
 ## Waking an agent
 
 `tldp wait` looks every 5 seconds. It ends when `INBOX.md` is longer than what was read. The mark is a position in the file and moves

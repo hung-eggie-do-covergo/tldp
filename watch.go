@@ -267,6 +267,9 @@ func sender() string {
 	for _, d := range openHere() {
 		return filepath.Base(d)
 	}
+	if os.Getenv("CLAUDECODE") != "" { // its terminal is unknown, and it must not pass for the user
+		return "an agent"
+	}
 	return store.UserName("?")
 }
 

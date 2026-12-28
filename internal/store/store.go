@@ -22,6 +22,11 @@ var Root = func() string {
 	return filepath.Join(Home(), ".agent_scratchpad")
 }()
 
+// ClaudeDir is where Claude Code keeps its records.
+func ClaudeDir() string {
+	return str.Or(os.Getenv("CLAUDE_CONFIG_DIR"), filepath.Join(Home(), ".claude"))
+}
+
 func Dir(name string) string { return filepath.Join(Root, name) }
 
 // Panes gives every pane's folder, sorted. Other tools may keep a STATUS.md here as well; only ours has an inbox.

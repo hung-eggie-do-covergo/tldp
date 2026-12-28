@@ -134,6 +134,21 @@ func plan(name string, _ []string) {
 	}
 }
 
+// showSteps prints the list as it stands.
+func showSteps(names []string) {
+	if len(names) == 0 {
+		for _, d := range openHere() {
+			names = append(names, filepath.Base(d))
+		}
+	}
+	if len(names) == 0 {
+		usage("list")
+	}
+	for _, name := range names {
+		fmt.Println(strings.TrimSpace(strings.Join(status.Read(store.Folder(name, true)), "\n")))
+	}
+}
+
 // convert makes tldp keep a list that the agent has edited until now, and tells it.
 func convert(name string, _ []string) {
 	d := store.Folder(name, true)

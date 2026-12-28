@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,14 +14,12 @@ import (
 	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
-	"github.com/hung-eggie-do-covergo/tldp/internal/str"
 )
 
 var ID = regexp.MustCompile(`^[\w-]+$`)
 
 func Files(session string) (files []string) {
-	base := str.Or(os.Getenv("CLAUDE_CONFIG_DIR"), filepath.Join(store.Home(), ".claude"))
-	projects := filepath.Join(base, "projects", "*")
+	projects := filepath.Join(store.ClaudeDir(), "projects", "*")
 	files, _ = filepath.Glob(filepath.Join(projects, session+".jsonl"))
 	folders, _ := filepath.Glob(filepath.Join(projects, session, "subagents"))
 	for _, d := range folders {
@@ -70,6 +69,37 @@ func Said(session, words string, after time.Time) bool {
 		}
 	}
 	return false
+}
+
+// LastTyped gives when the human last wrote to the agent. It reads from the end, since a record can be hundreds of megabytes.
+func LastTyped(session string) (at time.Time) {
+	files := []string{}
+	if ID.MatchString(session) {
+		files = Files(session)
+	}
+	if len(files) == 0 {
+		return
+	}
+	f, err := os.Open(files[0])
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	size, _ := f.Seek(0, io.SeekEnd)
+	for part := int64(1 << 20); ; part *= 4 {
+		b := make([]byte, min(part, size))
+		f.ReadAt(b, size-int64(len(b)))
+		lines := bytes.Split(b, []byte("\n"))
+		for i := len(lines) - 1; i >= 0; i-- { // the first may be cut off, and then doesn't parse
+			var row struct{ Timestamp time.Time }
+			if bytes.Contains(lines[i], typed) && json.Unmarshal(lines[i], &row) == nil {
+				return row.Timestamp
+			}
+		}
+		if part >= size {
+			return
+		}
+	}
 }
 
 // textOf reads a message: plain text, or blocks when it came with a picture.

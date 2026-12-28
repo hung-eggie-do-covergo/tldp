@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,6 +86,27 @@ func TestAStepAnsweredInChat(t *testing.T) {
 	test.HasNot(t, x.run("render", "p"), "you said")
 	typed(`{"type":"attachment","timestamp":%q,"attachment":{"type":"queued_command","prompt":"now yes","origin":{"kind":"human"}}}`)
 	test.Has(t, x.run("answered", "p", "s2", "now yes"), "done: ")
+}
+
+func TestAnAnswerInASessionThatReplacedTheLinkedOne(t *testing.T) {
+	x := newTool(t)
+	x.set("CLAUDE_CONFIG_DIR", x.tmp)
+	for k, v := range map[string]string{"TMUX": "", "HERDR_PANE_ID": "", "REX_BLOCK": "block:7", "TLDP_FROM": "p", "CLAUDE_CODE_SESSION_ID": "s-2"} {
+		x.set(k, v)
+	}
+	store.Save(filepath.Join(x.d, ".agent.json"), mux.Place{Mux: "rex", Pane: "block:7", Session: "s-1"})
+	x.steps("# T\n- [ ] build\n- [ ] merge it (you)\n")
+	status.Keep(x.d)
+	test.HasNot(t, x.run("step", "p", "start", "s1"), "wrote to you")
+	log := filepath.Join(x.tmp, "projects/x/s-2.jsonl")
+	os.MkdirAll(filepath.Dir(log), 0o755)
+	row := fmt.Sprintf(`{"timestamp":%q,"origin":{"kind":"human"},"message":{"content":"yes"}}`+"\n", time.Now().Add(time.Second).UTC().Format("2006-01-02T15:04:05.000Z"))
+	store.Write(log, row+strings.Repeat(`{"type":"assistant"}`+"\n", 100_000)) // more than one look back
+	test.Has(t, x.run("step", "p", "add", "docs"), "wrote to you since", "tldp answered p ID", "  ^s2 merge it\n")
+	os.Chtimes(filepath.Join(x.d, ".answers_asked"), time.Now().Add(time.Minute), time.Now().Add(time.Minute))
+	test.HasNot(t, x.run("step", "p", "start", "s3"), "wrote to you") // once per message
+	test.Has(t, x.run("answered", "p", "s2", "yes"), "done: merge it")
+	test.Has(t, x.run("list", "p"), "- [x] merge it ^s2 (you)")
 }
 
 func TestAStepThatFollowsACheck(t *testing.T) {

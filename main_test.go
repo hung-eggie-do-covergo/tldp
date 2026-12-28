@@ -44,6 +44,8 @@ func newTool(t *testing.T) *tool {
 	script(filepath.Join(x.tmp, "tldp"), "#!/bin/sh\nTLDP_RUN=1 exec "+mux.Quote(self)+` "$@"`+"\n")
 	x.set("PATH", x.tmp+":"+os.Getenv("PATH"))
 	x.set("TLDP_HOME", filepath.Join(x.tmp, "root"))
+	x.set("CLAUDECODE", "") // the tests may be run by an agent
+	x.set("CLAUDE_JOB_DIR", "")
 	x.run("init", "p", "Title")
 	x.d = filepath.Join(x.tmp, "root", "p")
 	x.steps(x.doc())

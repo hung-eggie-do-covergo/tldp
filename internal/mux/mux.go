@@ -28,6 +28,9 @@ type Place struct {
 // Here is this terminal, or nil. tmux first: it is the one started inside the others.
 func Here() *Place {
 	env := os.Getenv
+	if job := env("CLAUDE_JOB_DIR"); job != "" {
+		env = shownBy(filepath.Base(job))
+	}
 	if env("TMUX") != "" && env("TMUX_PANE") != "" {
 		return &Place{Mux: "tmux", Pane: env("TMUX_PANE"), Server: strings.Split(env("TMUX"), ",")[0]}
 	}
@@ -38,6 +41,29 @@ func Here() *Place {
 		return &Place{Mux: "rex", Pane: env("REX_BLOCK"), Server: env("REX_SERVER")}
 	}
 	return nil
+}
+
+// shownBy reads the environment of the Claude Code session that shows this one from the background. Its own names whichever terminal
+// started the helper, often another agent's. Unknown gives nothing, since a wrong terminal could get the user's approval.
+func shownBy(job string) func(string) string {
+	found, _ := filepath.Glob(filepath.Join(store.ClaudeDir(), "sessions", "*.json"))
+	for _, f := range found {
+		var s struct {
+			PID         int
+			ParkedJobID string
+		}
+		if store.Load(f, &s) && s.PID > 0 && s.ParkedJobID == job {
+			lines, _ := proc.Run([]string{"ps", "eww", "-o", "command=", "-p", fmt.Sprint(s.PID)}, os.Environ(), 5*time.Second)
+			said := strings.Join(lines, " ")
+			return func(key string) string {
+				if m := regexp.MustCompile(` ` + key + `=(\S+)`).FindStringSubmatch(said); m != nil {
+					return m[1]
+				}
+				return ""
+			}
+		}
+	}
+	return func(string) string { return "" }
 }
 
 func LoadPlace(p string) *Place {

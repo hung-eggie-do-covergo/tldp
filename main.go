@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
@@ -65,6 +66,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp after NAME OTHER ID      wake NAME, through changed, when the agent OTHER is done with its step ^ID
   tldp all                      every agent in one view, those that need you first; enter opens one, g goes to its terminal
   tldp ls                       list every pane on this computer: its agent, whether it is open, unread notes
+  tldp list [NAME]              print the steps, by default those of this terminal's agent
   tldp path NAME                print the folder
   tldp render NAME              the pane itself (open runs it); works in any terminal
   tldp review NAME [--in DIR] [DIFF ARGS]
@@ -98,6 +100,7 @@ var alone = map[string]func(rest []string){
 	"inbox":        inbox,
 	"recall":       recall,
 	"ls":           func([]string) { list() },
+	"list":         showSteps,
 	"all":          func([]string) { render(pane.New(pane.Everyone)) },
 	"config":       func([]string) { showConfig() },
 	"pr-state":     showPR,
@@ -178,4 +181,7 @@ func main() {
 		usage(cmd)
 	}
 	do(rest[0], rest[1:])
+	if slices.Contains([]string{"step", "done", "answered", "plan"}, cmd) {
+		maybeAnswered(store.Dir(rest[0]))
+	}
 }

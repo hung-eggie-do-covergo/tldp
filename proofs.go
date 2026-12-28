@@ -112,12 +112,38 @@ func answered(name string, rest []string) {
 	if !s.Yours || s.Done() {
 		cli.Fail("%q doesn't wait for the user", s.Text)
 	}
-	at := mux.AgentAt(d)
-	if at == nil || !session.Said(at.Session, words, status.AskedAt(d, id)) {
+	asked, at := status.AskedAt(d, id), mux.AgentAt(d)
+	// The session that runs this may have replaced the linked one.
+	if !session.Said(os.Getenv("CLAUDE_CODE_SESSION_ID"), words, asked) && (at == nil || !session.Said(at.Session, words, asked)) {
 		cli.Fail("the user hasn't typed %q to you since that step was added. Quote them exactly, or leave the step to them", words)
 	}
 	cli.Check(status.Answered(d, id, words))
 	fmt.Printf("done: %s\n", s.Text)
+}
+
+// maybeAnswered names the steps that wait for the human and are older than their last message. Once per message.
+func maybeAnswered(d string) {
+	doc, f := status.Read(d), filepath.Join(d, ".answers_asked")
+	if at := mux.AgentAt(d); at == nil || at.ID() != mux.Here().ID() { // another agent changed the list
+		return
+	}
+	if !status.Kept(d) || status.ForYou(doc) == 0 {
+		return
+	}
+	told := session.LastTyped(os.Getenv("CLAUDE_CODE_SESSION_ID"))
+	if told.IsZero() || !told.After(edited(f)) {
+		return
+	}
+	text := ""
+	for i := range doc {
+		if s := status.StepAt(doc, i); s != nil && s.Yours && !s.Done() && told.After(status.AskedAt(d, s.ID)) {
+			text += "  ^" + s.ID + " " + str.Short(s.Text, 80) + "\n"
+		}
+	}
+	if text != "" {
+		fmt.Printf("The user wrote to you since these began to wait for them. Settle those they answered: tldp answered %s ID \"THEIR WORDS\"\n%s", filepath.Base(d), text)
+	}
+	cli.Check(store.Write(f, ""))
 }
 
 func after(name string, rest []string) {
