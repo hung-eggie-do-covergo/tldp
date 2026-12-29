@@ -51,8 +51,13 @@ func orchestrate(lead string, rest []string) {
 Run both in the background. Each ends when there is something for you, and then you start it again:
   tldp changed %[1]s    an agent finished, stopped, exited or needs the user
   tldp wait %[1]s       a note from an agent or the user
-How they are all doing: tldp team %[1]s
-Change an agent's steps: TLDP_FROM=%[1]s tldp step NAME add "..." (or remove "...")
+How they are all doing: tldp team %[1]s. Read it when you wake, before you decide.
+Change an agent's steps: TLDP_FROM=%[1]s tldp step NAME add "..." (or remove "..."), and in no other way. The user can change
+them too: you get a note, and the agent knows already.
+Your own list holds only what you do yourself: the pane shows theirs.
+An agent that runs already and can't join: tldp team %[1]s add NAME --pane ITS-TERMINAL --cwd ITS-FOLDER
+One agent needs another's step: tldp after NAME OTHER ID wakes NAME once that step is done.
+When an agent's work is over: tldp team %[1]s drop NAME
 `, lead)
 	if text := team.Brief(d); text != "" {
 		fmt.Print("Your agents now:\n" + text)
