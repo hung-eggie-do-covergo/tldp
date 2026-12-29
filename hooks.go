@@ -38,8 +38,19 @@ func hooks(args []string) {
 	changed := false
 	for _, h := range claudeHooks {
 		groups, _ := events[h.event].([]any)
-		kept := slices.DeleteFunc(slices.Clone(groups), func(g any) bool { return strings.Contains(fmt.Sprint(g), h.command) })
-		if has := len(kept) < len(groups); has != remove {
+		kept, has := []any{}, false
+		for _, g := range groups { // a group can hold other people's commands beside ours
+			group, _ := g.(map[string]any)
+			list, _ := group["hooks"].([]any)
+			rest := slices.DeleteFunc(slices.Clone(list), func(c any) bool { return strings.Contains(fmt.Sprint(c), h.command) })
+			if has = has || len(rest) < len(list); len(rest) == len(list) {
+				kept = append(kept, g)
+			} else if len(rest) > 0 {
+				group["hooks"] = rest
+				kept = append(kept, group)
+			}
+		}
+		if has != remove {
 			continue
 		}
 		if changed = true; !remove {

@@ -109,7 +109,11 @@ func TestHooksForClaudeCode(t *testing.T) {
 	x.set("CLAUDE_CONFIG_DIR", filepath.Dir(file))
 	os.Mkdir(filepath.Dir(file), 0o755)
 	mine := `{"hooks":{"UserPromptSubmit":[{"hooks":[{"command":"mine <x>","type":"command"}]}]},"model":"m"}`
-	os.WriteFile(file, []byte(mine), 0o600)
+	shared := `{"hooks":{"UserPromptSubmit":[{"hooks":[{"command":"mine <x>","type":"command"},{"command":"/bin/tldp inbox","type":"command"}]}]},"model":"m"}`
+	os.WriteFile(file, []byte(shared), 0o600)
+	x.run("hooks", "--remove") // only ours leaves a group that it shares
+	test.Has(t, store.Read(file), "mine <x>")
+	test.HasNot(t, store.Read(file), "tldp")
 	test.Equal(t, x.run("hooks"), "")
 	first := store.Read(file)
 	test.Has(t, first, `"command": "tldp inbox"`, `"command": "tldp recall"`, `"matcher": "resume|clear|compact"`, `"command": "mine <x>"`, `"model": "m"`)
