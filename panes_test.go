@@ -56,7 +56,9 @@ func TestEveryAgentInOneView(t *testing.T) {
 	x.d = filepath.Join(x.tmp, "root", "red")
 	x.run("changed", "red") // hears that it failed, so the next one goes on listening
 	x.start("changed", "red")
-	x.until("the broken check", func() bool { return strings.Contains(store.Read(filepath.Join(x.d, ".broken.json")), "ci") })
+	x.until("the broken check, and somebody listening for it", func() bool {
+		return strings.Contains(store.Read(filepath.Join(x.d, ".broken.json")), "ci") && store.Watching(x.d)
+	})
 	out := x.run("all")
 	test.Matches(t, out, `(?s)● hot +1/1 +needs you: say yes\n +Heating the house\..*◎ red +0/1 +broken: ci.*✓ calm`)
 	test.HasNot(t, out, "over")

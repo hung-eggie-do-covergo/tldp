@@ -18,25 +18,30 @@ func Short() bool {
 	if store.Exists(sure) {
 		return true
 	}
-	// Each process that knows the shorter file leaves its number: a pane that restarts as a new version keeps its start time.
+	// A pane that restarts as a new version keeps its start time, so it leaves its number. Anything started later is new anyway.
 	first := filepath.Join(news, "first")
 	if os.MkdirAll(news, 0o755); !store.Exists(first) && store.Write(first, "") != nil {
 		return false
 	}
-	store.Write(filepath.Join(news, strconv.Itoa(os.Getpid())), "")
 	since, err := os.Stat(first)
 	lines, code := proc.Run([]string{"ps", "-U", strconv.Itoa(os.Getuid()), "-o", "pid=,etime=,comm="}, os.Environ(), 5*time.Second)
 	if err != nil || code != 0 {
 		return false
 	}
+	old := false
 	for _, l := range lines {
 		f := strings.Fields(l)
-		if len(f) < 3 || filepath.Base(f[len(f)-1]) != "tldp" || store.Exists(filepath.Join(news, f[0])) {
+		if len(f) < 3 || filepath.Base(f[len(f)-1]) != "tldp" || !time.Now().Add(-ran(f[1])).Before(since.ModTime()) {
 			continue
 		}
-		if time.Now().Add(-ran(f[1])).Before(since.ModTime()) {
-			return false
+		if f[0] == strconv.Itoa(os.Getpid()) {
+			store.Write(filepath.Join(news, f[0]), "")
+		} else if !store.Exists(filepath.Join(news, f[0])) {
+			old = true
 		}
+	}
+	if old {
+		return false
 	}
 	os.RemoveAll(news)
 	return store.Write(sure, "") == nil
