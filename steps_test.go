@@ -180,3 +180,10 @@ func TestStatusStaysWholeWhileAnOlderTldpRuns(t *testing.T) {
 	test.HasNot(t, store.Read(x.d+"/STATUS.md"), "fixed it")
 	test.Equal(t, store.Exists(short), true)
 }
+
+func TestTheFormsAgentsType(t *testing.T) {
+	x := keptPane(t)
+	x.plan("# T\n- [ ] one\n- [ ] two\n")
+	test.Equal(t, x.run("step", "k", "done", "s1"), "")
+	test.Equal(t, x.run("step", "k"), "- [ ] two ^s2\n")
+}

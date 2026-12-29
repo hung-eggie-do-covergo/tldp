@@ -180,7 +180,7 @@ func (p *Pane) tell(what, text string) {
 
 // accept is the same for all of those steps.
 func (p *Pane) accept() {
-	n, err := status.Accept(p.D)
+	n, err := status.Accept(p.D, proc.Now())
 	p.reread()
 	switch {
 	case err != nil:

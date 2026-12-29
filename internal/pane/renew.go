@@ -8,20 +8,20 @@ import (
 	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
 )
 
-// program is the file this pane runs from, as it was at the start.
-type program struct {
+// Program is the file this process runs from, as it was at the start.
+type Program struct {
 	path string
 	was  os.FileInfo
 }
 
-func thisProgram() (p program) {
+func Self() (p Program) {
 	p.path, _ = os.Executable()
 	p.was, _ = os.Stat(p.path)
 	return
 }
 
 // replaced says whether there is another version there now, and it works.
-func (p program) replaced() bool {
+func (p Program) replaced() bool {
 	now, err := os.Stat(p.path)
 	if err != nil || p.was == nil || os.SameFile(now, p.was) && now.ModTime().Equal(p.was.ModTime()) {
 		return false
@@ -37,3 +37,10 @@ func (p *Pane) atRest() bool {
 
 // restart goes on as the new version, in the same terminal.
 func (p *Pane) restart() error { return syscall.Exec(p.program.path, os.Args, os.Environ()) }
+
+// Renew does the same for wait and changed, which run for days: left on the old version, they would undo what the new one writes.
+func (p Program) Renew() {
+	if p.replaced() {
+		syscall.Exec(p.path, os.Args, os.Environ())
+	}
+}

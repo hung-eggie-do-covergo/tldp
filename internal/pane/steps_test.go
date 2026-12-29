@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
+	"github.com/hung-eggie-do-covergo/tldp/internal/proc"
 	"github.com/hung-eggie-do-covergo/tldp/internal/screen/screentest"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
 	"github.com/hung-eggie-do-covergo/tldp/internal/store"
@@ -253,6 +254,8 @@ func TestAcceptingWhatTheAgentSaysIsDone(t *testing.T) {
 	test.Has(t, see(), "x accept", "shift+a accept all")
 	p.keys("x", "\r")
 	test.Has(t, file(), "- [x] a ^s1\n- [?] b ^s2\n")
+	early, _ := status.Accept(p.D, proc.Now()-60) // what the pane does by itself, once accept_after has passed
+	test.Equal(t, early, 0)
 	p.keys("A")
 	test.Has(t, see(), "3/5", "accepted 2 steps as done")
 	test.Has(t, file(), "- [x] c ^s3\n- [ ] d ^s4\n")

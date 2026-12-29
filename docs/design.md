@@ -155,6 +155,9 @@ The pane and `changed` each run the checks for themselves, because either can be
 A step ends in an id, such as `^tests`, and `.proofs.json` says what proves it. `tldp done` runs the command and records the time if its exit
 code is 0. A proof that is a check is recorded when the check says the right value.
 
+An open pane accepts a step that has been "said done" for an hour (`accept_after`): half of all finished steps had no proof and no tick, and a
+list that stays half unsettled tells you nothing. Only the pane does it, so it never happens while nobody could have looked.
+
 There is no command that lets an agent call an unproved step done: `tldp done` makes it "said done", and `tldp plan` reads `[x]` as that. A plan
 also can't approve a step, or take over one that is yours. When you answer such a step in the chat, `tldp answered` settles it with your words, which
 have to be in a message that Claude Code recorded as typed by you after the step was added. Whether they answer that step is the agent's

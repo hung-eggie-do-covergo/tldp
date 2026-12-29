@@ -19,6 +19,7 @@ type Settings struct {
 	Prefix, Theme, Appearance, Review, Look string
 	SideBySide, Notify, Mouse, Updates      bool
 	OldAfter                                float64 // minutes without an edit; 0 is never
+	AcceptAfter                             float64 // minutes until a step that is said to be done counts as done; 0 is never
 }
 
 // Binding is a key sequence and what it does. A Lua function's action is "lua:" and its number.
@@ -69,7 +70,7 @@ func New(path string) *Config {
 }
 
 func (c *Config) defaults() {
-	c.Set = Settings{Theme: "terminal", Appearance: "auto", Look: "glass", Review: "builtin", Notify: true, Mouse: true, Updates: true, OldAfter: 10}
+	c.Set = Settings{Theme: "terminal", Appearance: "auto", Look: "glass", Review: "builtin", Notify: true, Mouse: true, Updates: true, OldAfter: 10, AcceptAfter: 60}
 	c.Themes, c.Actions, c.Keys = ui.BuiltinThemes(), append([]ui.Action{}, ui.Actions...), nil
 	c.calls, c.Runs, c.funcs = nil, map[string]int{}, nil
 }
@@ -131,7 +132,7 @@ func (c *Config) Title(action, other string) string {
 	return other
 }
 
-var SettingNames = []string{"prefix", "theme", "appearance", "look", "review", "side_by_side", "notify", "mouse", "updates", "old_after"}
+var SettingNames = []string{"prefix", "theme", "appearance", "look", "review", "side_by_side", "notify", "mouse", "updates", "old_after", "accept_after"}
 
 func (c *Config) set(key string, v lua.LValue) error {
 	texts := map[string]*string{"prefix": &c.Set.Prefix, "theme": &c.Set.Theme, "appearance": &c.Set.Appearance, "look": &c.Set.Look, "review": &c.Set.Review}
@@ -148,12 +149,12 @@ func (c *Config) set(key string, v lua.LValue) error {
 			return fmt.Errorf("%s must be true or false", key)
 		}
 		*at = bool(b)
-	} else if key == "old_after" {
+	} else if at, ok := map[string]*float64{"old_after": &c.Set.OldAfter, "accept_after": &c.Set.AcceptAfter}[key]; ok {
 		n, ok := v.(lua.LNumber)
 		if !ok || !(n >= 0) {
-			return fmt.Errorf("old_after must be a number of minutes, or 0 for never")
+			return fmt.Errorf("%s must be a number of minutes, or 0 for never", key)
 		}
-		c.Set.OldAfter = float64(n)
+		*at = float64(n)
 	} else {
 		return fmt.Errorf("unknown setting %s; there are %s", key, strings.Join(SettingNames, ", "))
 	}

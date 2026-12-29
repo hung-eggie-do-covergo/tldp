@@ -42,8 +42,9 @@ func wait(d string) {
 	lock, err := store.Hold(filepath.Join(d, ".wait.lock"))
 	cli.Check(err)
 	defer lock.Close()
-	resting := &rest{}
+	resting, self := &rest{}, pane.Self()
 	for ; ; time.Sleep(pane.Tick) {
+		self.Renew()
 		stillWanted(d, at)
 		cli.Check(status.Enforce(d, nil))
 		found, err := status.TakeNotes(d, from)
@@ -93,7 +94,9 @@ func changed(d string) {
 	lock, err := store.Hold(filepath.Join(d, ".changed.lock"))
 	cli.Check(err)
 	defer lock.Close()
+	self := pane.Self()
 	for next := time.Now(); ; time.Sleep(pane.Tick) {
+		self.Renew()
 		stillWanted(d, at)
 		onlyTeam := time.Now().Before(next)
 		if !onlyTeam {

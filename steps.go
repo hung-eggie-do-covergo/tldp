@@ -25,6 +25,14 @@ func keptFolder(name string) string {
 
 // step changes a list, and tells the agent it belongs to, unless that is who changes it.
 func step(name string, rest []string) {
+	if len(rest) == 0 { // what agents type to see their steps
+		showSteps([]string{name})
+		return
+	}
+	if rest[0] == "done" {
+		done(name, rest[1:])
+		return
+	}
 	if len(rest) < 2 {
 		usage("step")
 	}

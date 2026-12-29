@@ -42,7 +42,7 @@ You change the list with commands. An edit of `STATUS.md` is put back.
 
 ```bash
 tldp step <name> start s2            # before you begin a step
-tldp done <name> s2                  # when it is done
+tldp done <name> s2                  # when it is done (tldp step <name> done s2 works too)
 tldp step <name> add "Lint" [--section Build] [--after s2] [--proof 'make lint' | --check 'api#7' merged]
 tldp step <name> add "Review the cut" --you --open /full/path/v5.mp4   # waits for the user
 tldp step <name> add "Fixed the flaky test" --done                     # work that is over already
@@ -52,8 +52,8 @@ tldp plan <name> < FILE              # to reword or reorder: start from STATUS.m
 
 - A few words of an open step work in place of its id: `tldp done <name> "error text"`.
 - `add` prints the new id. A step that is open already isn't added twice.
-- `done` without a proof makes a step "said done", `[?]`: your word, which the user can accept. Only a proof or the user makes
-  it done.
+- `done` without a proof makes a step "said done", `[?]`: your word, which the user can accept. Only a proof, the user, or an
+  hour unchallenged in their pane makes it done.
 - No `steps.json` in the folder: a pane from before this, where you edit `STATUS.md` yourself. `tldp convert <name>` switches it.
 
 ## Proofs

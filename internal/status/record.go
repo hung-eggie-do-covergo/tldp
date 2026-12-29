@@ -377,13 +377,13 @@ func Add(d, section string, after *Step, text string) (id string, there bool, er
 	return
 }
 
-// Accept takes the agent's word for all it says is done, and gives how many steps that is.
-func Accept(d string) (n int, err error) {
+// Accept takes the agent's word for all it said was done by then, and gives how many steps that is.
+func Accept(d string, by float64) (n int, err error) {
 	err = store.Locked(d, func() error {
 		r := kept(d)
 		rows := slices.Clone(r.Rows)
 		for i := range rows {
-			if rows[i].State == "said" {
+			if rows[i].State == "said" && rows[i].Since <= by {
 				rows[i].State = "done"
 				n++
 			}

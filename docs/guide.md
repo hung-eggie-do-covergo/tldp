@@ -51,6 +51,19 @@ a second one. `tldp recall` tells it which pane it has, what is still open and w
 
 It prints nothing when that terminal has no open pane.
 
+### Notes while nothing listens
+
+An agent that forgot to start `tldp wait` again doesn't hear its notes. With this second hook it reads them at your next message
+instead. `tldp inbox` prints nothing while a `wait` runs, or when there is no new note:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "tldp inbox" }] }]
+  }
+}
+```
+
 ## What it is about
 
 The text right under the title in `STATUS.md`, up to the first list or heading, stays in a box at the top on every tab:
@@ -157,6 +170,8 @@ working, because then they should have moved.
 
 The agent can't make a step done by saying so. A step is done when its proof passes, or when you tick it. What the agent only calls done is
 *said done*: it has a `◇` instead of a `✓`, and the top line counts it apart. `x` accepts one such step, `A` all of them.
+A step you leave said done for an hour with its pane open is accepted by itself: you had that long to doubt it. `accept_after`
+changes the hour, and `0` leaves every such step to you.
 
 A proof belongs to the id at the end of a step, which the pane hides:
 
@@ -283,6 +298,7 @@ tldp.theme("mine", { extends = "gruvbox", dark = { bg = "#101014" } })
 | `side_by_side = true` | start reviews side by side |
 | `notify = false` | no notifications |
 | `old_after = 20` | show how old the steps are after 20 minutes, not 10; `0` never does |
+| `accept_after = 0` | never accept a step that is only said to be done by itself; a number is minutes, not the usual 60 |
 | `mouse = false` | leave the mouse to the terminal |
 | `updates = false` | don't ask GitHub once a day for a newer release |
 

@@ -86,3 +86,17 @@ func TestTmuxUpgradingFromTheMenu(t *testing.T) {
 	x.tmux("send-keys", "-t", view, "Enter")
 	x.shows(view, "I am new, for p") // the same terminal, without closing it
 }
+
+func TestAListenerGoesOnAsTheNewVersion(t *testing.T) {
+	x := newTool(t)
+	_, bin, _ := released(x, "v0.1.0")
+	p := &running{Cmd: exec.Command(bin, "wait", "p"), done: make(chan bool)}
+	p.Env, p.Stdout, p.Stderr = append(os.Environ(), x.env...), &p.out, &p.out
+	test.Equal(t, p.Start(), nil)
+	go func() { p.Wait(); close(p.done) }()
+	x.Cleanup(func() { p.Process.Kill(); <-p.done })
+	x.until("it listens", func() bool { return store.Listening(x.d) })
+	script(bin+".new", "#!/bin/sh\ncase $1 in --version) echo tldp v9.9.9 ;; wait) echo I am new, for $2 ;; esac\n")
+	os.Rename(bin+".new", bin)
+	test.Equal(t, x.end(p), "I am new, for p\n") // the same process, so the agent's harness still waits for it
+}

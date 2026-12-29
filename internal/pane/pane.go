@@ -58,7 +58,7 @@ type Pane struct {
 	page      Browser
 	lead      string // who leads this agent
 	lookNow   chan bool
-	program   program
+	program   Program
 	renew     bool   // it ends to restart as a new version
 	newer     string // a release that is newer than this
 
@@ -74,7 +74,7 @@ func New(name string) *Pane {
 		store.Folder(name, true)
 	}
 	p := &Pane{name: name, D: store.Dir(name), again: make(chan bool, 1), lookNow: make(chan bool, 1), lastAlert: map[string]time.Time{}}
-	p.Page, p.Place, p.lead, p.program = p, p.place, team.Lead(p.D), thisProgram()
+	p.Page, p.Place, p.lead, p.program = p, p.place, team.Lead(p.D), Self()
 	p.configure()
 	return p
 }
@@ -226,12 +226,15 @@ func (p *Pane) watch() {
 		var jobs []session.Job
 		var asked *mux.Ask
 		p.Mu.Lock()
-		old, d, home, homeWho, mates := p.who, p.D, p.home, p.homeWho, p.team
+		old, d, home, homeWho, mates, accept := p.who, p.D, p.home, p.homeWho, p.team, p.Config.Set.AcceptAfter
 		p.Mu.Unlock()
 		if d != of {
 			plan, of = &session.Schedule{}, d
 		}
 		status.Enforce(d, nil)
+		if accept > 0 && status.Kept(d) { // the user had that long to doubt it
+			status.Accept(d, proc.Now()-accept*60)
+		}
 		mates = team.All(d, mates)
 		if at := mux.AgentAt(store.Dir(home)); home != "" && at != nil {
 			homeWho = at.Agent(homeWho)

@@ -248,6 +248,7 @@ In a pane from before v0.8, without a `steps.json`, the agent edits the file its
 | `mouse` | `false` leaves the mouse to the terminal | `true` |
 | `updates` | `false` stops asking GitHub once a day for a newer release | `true` |
 | `old_after` | minutes until the pane shows how old the steps are; `0` never does | `10` |
+| `accept_after` | minutes until an open pane accepts a step that is only said to be done; `0` never does | `60` |
 
 | Function | |
 | --- | --- |
