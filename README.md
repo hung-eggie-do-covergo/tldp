@@ -66,19 +66,30 @@ Eight review comments in five minutes, for one key press.
 - **A poke for you** when it needs an answer, or your PR has news.
 - **Everything at a glance:** what the work is about, steps, PRs, checks and scheduled tasks.
 - **Answer its questions** and permission prompts from the pane.
-- **A checklist you can answer:** untick a step to have it checked again, add one, or approve one.
-- **Proof.** Give a step a command, and it is done when that passes. What the agent only says is done is shown as just that.
 - **Notes** to the agent, from you or from another agent.
 - **A scratch pad** you share with it, for the links and commands you keep looking up.
 - **Agents that lead agents.** One pane shows every agent yours delegated to. Open one to change its steps, or jump to its
   terminal. The lead hears when one finishes or gets stuck, and one agent can wait for another's step.
-- **Your agent's browser, live in the pane.** Only in Rex, with [rex-browser](https://github.com/hung-eggie-do-covergo/rex-browser):
-  watch the page it works on, open it on your iPad with a click, and answer when it needs you to sign in.
-- **Code review** in the terminal. Your comments go straight to the agent.
+
+### A checklist you can answer
+
+Untick a step to have it checked again, add one, or approve one. Give a step a command, and it is done when that passes. What the
+agent only says is done is shown as just that.
+
+![Unticking a step with a reason, and the agent finds the bug. Adding a step after another. Approving the step that waits for you, which types your yes into the agent's terminal.](docs/steps.gif)
+
+### Code review in the terminal
+
+Comment on a line or a selection. Your comments go straight to the agent, and the next review opens only what changed.
 
 ![Choosing a worktree, commenting on a line and on a selection, viewing side by side, marking files reviewed and sending. The agent wakes, fixes both, and the second review opens only the file that changed.](docs/review.gif)
 
-![Unticking a step with a reason, and the agent finds the bug. Adding a step after another. Approving the step that waits for you, which types your yes into the agent's terminal.](docs/steps.gif)
+### Your agent's browser, live in the pane
+
+Watch the page it works on, open it on your iPad with a click, and answer when it needs you to sign in. Only in Rex, with
+[rex-browser](https://github.com/hung-eggie-do-covergo/rex-browser). [How they work together](docs/guide.md#the-browser)
+
+![An agent books a table on a website, and the pane shows the page live with the agent's cursor. The page asks for a sign-in. You press Done in the pane, and the agent goes on and books the table.](docs/browser.gif)
 
 ## Install
 
@@ -158,8 +169,5 @@ Built something with it too? [Make a badge](docs/badges/README.md) in your proje
 
 <a href="https://github.com/hung-eggie-do-covergo/rex-browser"><img src="docs/rex-browser.png" alt="Better with Rex Browser. See the page your agent is on, and step in when it needs you. The pane shows a live picture of a sign-in page, with Done and Can't beside it." width="100%"></a>
 
-In Rex, [rex-browser](https://github.com/hung-eggie-do-covergo/rex-browser) gives your agent a real browser that you can take over from
-your iPad. The pane shows its page live, opens it with a click, and lets you answer when it needs you. [How they work together](docs/guide.md#the-browser)
-
 <sub>The first GIF is a real Claude Code session, sped up, on a made-up project with a stand-in for GitHub. The others show the
-real tool with a scripted agent. Checks run more often than they normally do. The last picture is drawn from the real pane and browser, on a made-up website. [Apache 2.0](LICENSE) licence.</sub>
+real tool with a scripted agent, and the browser one a made-up website. Checks run more often than they normally do. The last picture is drawn from the real pane and browser, on a made-up website. [Apache 2.0](LICENSE) licence.</sub>

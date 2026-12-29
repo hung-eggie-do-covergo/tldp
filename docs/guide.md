@@ -100,6 +100,8 @@ This is for [Rex](https://www.superlogical.com/rex) only. [rex-browser](https://
 gives your agents a real browser that you can take over from an iPad or another Mac, and the two know each other. While your
 agent has a page open there, the pane shows it:
 
+![An agent books a table on a website, and the pane shows the page live with the agent's cursor. The page asks for a sign-in. You press Done in the pane, and the agent goes on and books the table.](browser.gif)
+
 - **A live picture of the page**, with the agent's cursor on it and what it is doing. Click it, or press `w`, and the page opens
   on the device you are at. `W` hides the picture, and `Q` closes the page when it's no
   longer needed.
