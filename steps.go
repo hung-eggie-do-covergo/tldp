@@ -48,7 +48,7 @@ func step(name string, rest []string) {
 	default:
 		usage("step")
 	}
-	if sender() == name {
+	if said == "" || sender() == name {
 		return
 	}
 	heard, err := store.Deliver(d, sender(), said)
@@ -78,11 +78,14 @@ func addStep(name, d string, rest []string) string {
 	} else if proof != "" {
 		by = proofOf(proof)
 	}
-	mine := slices.Index(rest, "--you")
+	mine, finished := slices.Index(rest, "--you"), false
 	if mine >= 0 {
 		rest = slices.Delete(slices.Clone(rest), mine, mine+1)
 	}
-	if section != "" || open != "" || mine >= 0 || by != (status.Proof{}) {
+	if i := slices.Index(rest, "--done"); i >= 0 {
+		finished, rest = true, slices.Delete(slices.Clone(rest), i, i+1)
+	}
+	if section != "" || open != "" || mine >= 0 || finished || by != (status.Proof{}) {
 		keptFolder(name)
 	}
 	text := strings.Join(strings.Fields(strings.Join(rest, " ")), " ")
@@ -107,13 +110,20 @@ func addStep(name, d string, rest []string) string {
 	if next != "" {
 		after = stepLike(name, d, next)
 	}
-	id, err := status.Add(d, section, after, line)
+	id, there, err := status.Add(d, section, after, line)
 	cli.Check(err)
+	if there {
+		fmt.Printf("^%s is in the list already, and still open\n", id)
+		return ""
+	}
 	if by != (status.Proof{}) {
 		cli.Check(status.Prove(d, id, by))
 	}
 	if id != "" {
 		fmt.Println("^" + id)
+	}
+	if finished { // work that was done before it was written down
+		done(name, []string{id})
 	}
 	if after != nil {
 		return after.Answer("after", text)
@@ -140,7 +150,7 @@ func plan(name string, _ []string) {
 	}
 }
 
-// showSteps prints the steps that are left. What is done is in STATUS.md, and would only cost the agent.
+// showSteps prints the steps that are left. What is done would only cost the agent.
 func showSteps(names []string) {
 	if len(names) == 0 {
 		for _, d := range openHere() {

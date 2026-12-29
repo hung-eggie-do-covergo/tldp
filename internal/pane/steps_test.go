@@ -21,7 +21,7 @@ func stepsPane(t *testing.T) (p *Pane, see func() string, file, inbox func() str
 	store.Write(f, plan)
 	see = func() string { return test.StripAll(p.Lines(90, 40, 0)) }
 	see()
-	return p, see, func() string { return store.Read(f) }, func() string { return store.Read(filepath.Join(p.D, "INBOX.md")) }
+	return p, see, func() string { return strings.Join(status.Read(p.D), "\n") + "\n" }, func() string { return store.Read(filepath.Join(p.D, "INBOX.md")) }
 }
 
 func TestUntickingAsksTheAgentToCheckAgain(t *testing.T) {

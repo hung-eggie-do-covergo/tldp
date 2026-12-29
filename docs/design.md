@@ -48,7 +48,8 @@ they run in the background ends. So `tldp wait` does nothing until there is a no
 | File | |
 | --- | --- |
 | `steps.json` | the steps: words, id, state, whose it is, and since when |
-| `STATUS.md` | the same as Markdown, written from it |
+| `STATUS.md` | the steps that are left, as Markdown, written from it |
+| `DONE.md` | the finished steps, written from it |
 | `INBOX.md` | the notes, only ever added to |
 | `SCRATCH.txt` | the scratch pad, written by the user and the agent |
 | `checks.tsv` | a label, a tab and a shell command per line |
@@ -79,7 +80,15 @@ to take that lock. The system frees it when a program ends, however it ends, so 
 
 What an agent prints stays in its context, and every later turn pays for it again. So a command that works says nothing, or only a new id. A proof's
 output shows only when it fails, and then its end. A step can be named by a few of its words, so that nobody prints the list to find an id, and
-`tldp list` gives only what is left. The reminder is one line.
+`tldp list` gives only what is left, and so does `STATUS.md`: an agent that prints the file anyway pays for the open steps, not for all it ever did.
+The reminder is one line.
+
+A `tldp` from before `STATUS.md` got shorter would take the shorter file for an edit by hand and put it back, and `wait` and `changed` can run for
+days. So after an upgrade the file stays whole until no such process is left: `tldp` asks `ps`, and the ones that know the shorter file leave their
+number in `.short-by`. Once that is so, an empty `.short` says it for good.
+
+The same goes for what an agent writes. A step that is open already isn't added a second time, and `step add --done` records finished work in one
+command, so that it doesn't stay in the list as open.
 
 ## Knowing the terminal
 
@@ -87,6 +96,9 @@ An agent's terminal is known from what Rex, tmux or herdr put in its environment
 exception: it has the environment of its helper, which another agent may have started. For those, `tldp` finds the session that shows it in
 Claude Code's records, and reads that one's environment. If there is none, the terminal is unknown: nothing is linked to it, and a note is
 signed "an agent". An approval is typed into a terminal, so a guess could give it to the wrong agent.
+
+A terminal holds one agent. When an agent starts to listen as one pane, any other pane that was linked to its terminal lets go, and shows that its
+agent is gone.
 
 ## Waking an agent
 

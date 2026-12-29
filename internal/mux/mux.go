@@ -104,6 +104,20 @@ func Link(d string) (*Place, error) {
 	return at, nil
 }
 
+// Listen is Link for an agent that starts to listen. A terminal holds one agent, so a pane it had before lets go.
+func Listen(d string) (*Place, error) {
+	at, err := Link(d)
+	if at == nil || at.Pane == ViewAt(d).ID() {
+		return at, err
+	}
+	for _, other := range store.Panes() {
+		if o := AgentAt(other); other != d && o != nil && o.Mux == at.Mux && o.Server == at.Server && o.Pane == at.Pane {
+			os.Remove(filepath.Join(other, ".agent.json"))
+		}
+	}
+	return at, err
+}
+
 // tell runs a command of the terminal's multiplexer: its output and whether it worked.
 func (p *Place) tell(args ...string) (string, bool) {
 	env, argv := os.Environ(), []string{p.Mux}

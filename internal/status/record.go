@@ -80,22 +80,60 @@ func parse(doc string) (rows []row) {
 	return
 }
 
-func (r record) String() (doc string) {
+func (r record) String() string { return r.doc(func(row) bool { return true }) }
+
+func (x row) finished() bool { return x.State == "done" || x.State == "said" }
+
+// doc gives the list with only these steps. A section goes with the last of its steps, and one without steps stays.
+func (r record) doc(keep func(row) bool) (doc string) {
+	part, top, steps, kept := "", true, 0, 0
+	end := func() {
+		if top || steps == 0 || kept > 0 {
+			doc += part
+		}
+		part, top, steps, kept = "", false, 0, 0
+	}
 	for _, x := range r.Rows {
 		if x.State == "" {
-			doc += x.Text + "\n"
+			if strings.HasPrefix(x.Text, "## ") {
+				end()
+			}
+			part += x.Text + "\n"
 			continue
 		}
-		doc += x.Indent + "- [" + markOf[x.State] + "] " + x.Text + " ^" + x.ID
+		if steps++; !keep(x) {
+			continue
+		}
+		kept++
+		part += x.Indent + "- [" + markOf[x.State] + "] " + x.Text + " ^" + x.ID
 		if x.Yours {
-			doc += " (you)"
+			part += " (you)"
 		}
 		if x.Approved {
-			doc += " (approved)"
+			part += " (approved)"
 		}
-		doc += "\n"
+		part += "\n"
 	}
+	end()
 	return
+}
+
+// left is what STATUS.md says. An agent pays for every line it reads there, so what is finished is in DONE.md.
+func (r record) left() string { return r.doc(func(x row) bool { return !x.finished() }) }
+
+// file is what STATUS.md has to say now.
+func (r record) file() string {
+	if Short() {
+		return r.left()
+	}
+	return r.String()
+}
+
+func (r record) write(d string) error {
+	if err := store.Replace(filepath.Join(d, "DONE.md"), r.doc(row.finished)); err != nil {
+		return err
+	}
+	return store.Replace(filepath.Join(d, "STATUS.md"), r.file())
 }
 
 // load gives the list as Markdown, and save takes it back.
@@ -143,7 +181,7 @@ func (r record) with(d string, rows []row) error {
 	if err := store.Save(recordFile(d), r); err != nil {
 		return err
 	}
-	return store.Replace(filepath.Join(d, "STATUS.md"), r.String())
+	return r.write(d)
 }
 
 // Keep makes tldp keep this list from now on. Of what is ticked, only what was proved or was the user's part is done.
@@ -170,7 +208,7 @@ func Convert(d string) (said int, old, tell string, err error) {
 	}
 	_, said, _ = Marks(Read(d))
 	return said, old, fmt.Sprintf(`tldp keeps your list from now on. Your work stays the same, only how you change the list is different.
-Don't edit STATUS.md any more: an edit is put back. Read it to see each step's id, the word after ^.
+Don't edit STATUS.md any more: an edit is put back. It has the steps that are left, each with its id, the word after ^.
 Before a step: tldp step %[1]s start ID. After it: tldp done %[1]s ID.
 A new one: tldp step %[1]s add "..." [--section "..."] [--proof 'CMD'] [--you]. The whole list: tldp plan %[1]s < FILE.
 A step without a proof is only "said done" until the user accepts it, so give it one where a command can show the result.
@@ -221,11 +259,30 @@ func Plan(d, doc string) (gone []string, err error) {
 			}
 		}
 		for _, o := range left {
-			gone = append(gone, o.Text)
+			if o.finished() { // STATUS.md doesn't show those, so a plan made from it can't
+				rows = back(rows, o)
+			} else {
+				gone = append(gone, o.Text)
+			}
 		}
 		return was.with(d, rows)
 	})
 	return
+}
+
+// back puts a finished step under its heading again, below the other finished ones.
+func back(rows []row, o placed) []row {
+	at := 0
+	if o.section != "" {
+		if at = slices.IndexFunc(rows, func(x row) bool { return x.State == "" && x.Text == o.section }) + 1; at == 0 {
+			rows = append(rows, row{}, row{Text: o.section})
+			at = len(rows)
+		}
+	}
+	for at < len(rows) && (rows[at].finished() || rows[at].State == "" && rows[at].Text != "" && !strings.HasPrefix(rows[at].Text, "## ")) {
+		at++
+	}
+	return slices.Insert(rows, at, *o.row)
 }
 
 type placed struct {
@@ -267,18 +324,21 @@ func (x *row) replaces(old row) {
 // putBack undoes an edit of STATUS.md itself, keeps it beside, and says what to do instead.
 func putBack(d string) error {
 	f, edited := filepath.Join(d, "STATUS.md"), filepath.Join(d, "STATUS.edited.md")
-	if !Kept(d) || store.Read(f) == load(d) {
+	if !Kept(d) || store.Read(f) == kept(d).file() {
 		return nil
 	}
 	return store.Locked(d, func() error {
-		now := store.Read(f)
-		if now == load(d) {
+		now, r := store.Read(f), kept(d)
+		if now == r.file() {
 			return nil
+		}
+		if now == r.String() || now == r.left() { // written before STATUS.md could leave out what is finished
+			return r.write(d)
 		}
 		if err := store.Write(edited, now); err != nil {
 			return err
 		}
-		if err := store.Replace(f, load(d)); err != nil {
+		if err := r.write(d); err != nil {
 			return err
 		}
 		return store.AddNote(d, "tldp", "STATUS.md was edited by hand. tldp writes that file, so I put it back. Your version is in "+edited+
@@ -287,9 +347,16 @@ func putBack(d string) error {
 }
 
 // Add puts a step after another, or at the end of a section, or after the last one. It gives the id, if tldp keeps the list.
-func Add(d, section string, after *Step, text string) (id string, err error) {
+// there: an open step says the same already, so nothing was added.
+func Add(d, section string, after *Step, text string) (id string, there bool, err error) {
 	text = approved.ReplaceAllString(text, "") // only the user's key gives that
 	err = store.Locked(d, func() error {
+		for _, x := range parse(load(d)) {
+			if x.State != "" && !x.finished() && x.Text == parse("- [ ] " + text)[0].Text {
+				id, there = x.ID, true
+				return nil
+			}
+		}
 		had := map[string]bool{}
 		for _, x := range kept(d).Rows {
 			had[x.ID] = true

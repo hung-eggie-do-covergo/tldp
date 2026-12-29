@@ -22,7 +22,7 @@ var skill string
 
 const help = `tl;dp: a status pane an agent keeps beside its terminal, plus an inbox that wakes it.
 
-Each pane is a folder ~/.agent_scratchpad/NAME/ holding STATUS.md (the steps; tldp writes it),
+Each pane is a folder ~/.agent_scratchpad/NAME/ holding STATUS.md (the steps that are left; tldp writes it),
 checks.tsv (label<TAB>shell command, re-run every minute) and INBOX.md (notes to the agent).
 Set TLDP_HOME to keep the folders somewhere else.
 
@@ -52,7 +52,7 @@ Set TLDP_HOME to keep the folders somewhere else.
   tldp team LEAD add NAME [--pane ID] [--cwd DIR] [TITLE]
                                 the same as join, but run by LEAD for an agent in terminal ID. drop NAME lets go of it
   tldp plan NAME < FILE         make this Markdown the agent's steps: "- [ ] step" lines under "## " headings; prints the ids of new ones
-  tldp step NAME add TEXT [--after STEP] [--section S] [--proof CMD | --check LABEL VALUE] [--you] [--open FILE]
+  tldp step NAME add TEXT [--after STEP] [--section S] [--proof CMD | --check LABEL VALUE] [--you] [--open FILE] [--done]
                                 add a step, and tell the agent if someone else does; --you: it waits for the user
   tldp step NAME start ID       the agent is on that step now; remove ID takes one out
   tldp convert NAME             let tldp keep a list that an agent edited in STATUS.md until now

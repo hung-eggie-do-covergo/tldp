@@ -36,7 +36,7 @@ func stillWanted(d string, at *mux.Place) {
 }
 
 func wait(d string) {
-	at, err := mux.Link(d)
+	at, err := mux.Listen(d)
 	cli.Check(err)
 	_, from := store.Unread(d) // its own place: if anything else takes a note, this agent still hears it
 	lock, err := store.Hold(filepath.Join(d, ".wait.lock"))
@@ -86,7 +86,7 @@ func inbox(names []string) {
 }
 
 func changed(d string) {
-	at, err := mux.Link(d)
+	at, err := mux.Listen(d)
 	cli.Check(err)
 	lock, err := store.Hold(filepath.Join(d, ".changed.lock"))
 	cli.Check(err)

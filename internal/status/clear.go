@@ -23,9 +23,10 @@ func ClearDone(d string) (n int, undo func() bool, err error) {
 	undo = func() (ok bool) { // unless someone wrote it since
 		store.Locked(d, func() error {
 			if ok = load(d) == now; ok && Kept(d) { // as it was, times included
-				ok = store.Replace(recordFile(d), was) == nil
+				ok = store.Replace(recordFile(d), was) == nil && kept(d).write(d) == nil
+			} else if ok {
+				ok = store.Replace(f, old) == nil
 			}
-			ok = ok && store.Replace(f, old) == nil
 			return nil
 		})
 		return

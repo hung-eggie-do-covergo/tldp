@@ -94,7 +94,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 | `tldp state NAME`, `tldp state --at TERMINAL` | Prints JSON for other programs: what the agent is on, what is next, and what waits for you. `TERMINAL` is the agent's, such as `$REX_BLOCK`. |
 | `tldp after NAME OTHER ID` | Wakes `NAME`, through `changed`, when the agent `OTHER` is done with its step. |
 | `tldp plan NAME < FILE` | Makes this Markdown the agent's list, and prints it with an id for each step. What was done stays done, if its words are the same. `[x]` counts as said done. |
-| `tldp step NAME add TEXT` | Adds a step at the end, prints its id, and tells the agent if someone else adds it. `--after STEP` or `--section NAME` says where, `--proof CMD` or `--check LABEL VALUE` what proves it. `--you`: it waits for you, and `--open FILE` is what you have to look at. |
+| `tldp step NAME add TEXT` | Adds a step at the end, prints its id, and tells the agent if someone else adds it. If an open step says the same already, it only prints that one's id. `--done`: the work is over already, so the step is said done at once. `--after STEP` or `--section NAME` says where, `--proof CMD` or `--check LABEL VALUE` what proves it. `--you`: it waits for you, and `--open FILE` is what you have to look at. |
 | `tldp step NAME start ID` | The agent is on that step now. |
 | `tldp step NAME remove STEP` | Takes a step out, and tells the agent if someone else does. `STEP` is an id or words from it. |
 | `tldp convert NAME` | For a pane from before v0.8: tl;dp keeps its list from now on, and the agent is told how to change it. A finished step without a proof becomes said done. The old file stays as `STATUS.old.md`. |
@@ -287,7 +287,8 @@ A pane is a folder, `~/.agent_scratchpad/NAME/`:
 | File | |
 | --- | --- |
 | `steps.json` | the steps, as tl;dp keeps them |
-| `STATUS.md` | the same to read |
+| `STATUS.md` | the steps that are left, to read |
+| `DONE.md` | the finished steps, to read |
 | `INBOX.md` | every note, oldest first |
 | `SCRATCH.txt` | the scratch pad |
 | `checks.tsv` | the checks: a label, a tab and a shell command per line |

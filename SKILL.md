@@ -5,7 +5,7 @@ description: Keep a live status pane beside this agent's terminal, with an inbox
 
 # tl;dp
 
-One task gets one folder, `~/.agent_scratchpad/<name>/`: `STATUS.md` (your checklist, written by tldp), live checks, and an inbox.
+One task gets one folder, `~/.agent_scratchpad/<name>/`: `STATUS.md` (the steps that are left, written by tldp; the finished ones are in `DONE.md`), live checks, and an inbox.
 The pane shows it to the user. `changed` and `wait` wake you.
 
 ## Start
@@ -48,11 +48,12 @@ tldp step <name> start s2                             # before you begin a step
 tldp done <name> s2                                   # when it is done
 tldp step <name> add "Lint" [--section Build] [--after s2] [--proof 'make lint' | --check 'api#7' merged]
 tldp step <name> add "Review the cut" --you --open /full/path/v5.mp4      # waits for the user
+tldp step <name> add "Fixed the flaky test" --done    # work that is over already: one command, not add and then done
 tldp step <name> remove s2
-tldp plan <name> < FILE                               # to reword or reorder: start from STATUS.md and keep the ids
+tldp plan <name> < FILE                               # to reword or reorder: start from STATUS.md and keep the ids; finished steps stay
 ```
 
-These print nothing when they work, and `add` only the new id. Everything you print stays in your context and is paid for again
+These print nothing when they work, and `add` only the new id. A step that is open already isn't added twice: `add` gives its id. Everything you print stays in your context and is paid for again
 at every later turn, so don't print STATUS.md, before or after a change. `start`, `done`, `prove` and `answered` also take a few
 words of an open step instead of its id: `tldp done <name> "error text"`. `tldp list <name>` prints only the steps that are left:
 use it when you lost track, such as after a context reset.
