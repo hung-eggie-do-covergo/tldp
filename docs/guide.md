@@ -36,8 +36,8 @@ An agent restarted in a new terminal links itself the next time it runs either c
 ### After a compaction
 
 When Claude Code compacts, clears or resumes a session, the agent can forget that it has a pane: its list goes stale, or it opens
-a second one. `tldp recall` tells it which pane it has, what is still open and what it has to start again. Merge this into
-`~/.claude/settings.json`, keeping what is there:
+a second one. `tldp recall` tells it which pane it has, what is still open and what it has to start again. `tldp hooks` adds this hook and the
+next one to `~/.claude/settings.json` for you, and `tldp hooks --remove` takes them out. By hand, merge this in, keeping what is there:
 
 ```json
 {

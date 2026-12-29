@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,4 +101,28 @@ func TestAListenerGoesOnAsTheNewVersion(t *testing.T) {
 	script(bin+".new", "#!/bin/sh\ncase $1 in --version) echo tldp v9.9.9 ;; wait) echo I am new, for $2 ;; esac\n")
 	os.Rename(bin+".new", bin)
 	test.Equal(t, x.end(p), "I am new, for p\n") // the same process, so the agent's harness still waits for it
+}
+
+func TestHooksForClaudeCode(t *testing.T) {
+	x := newTool(t)
+	file := filepath.Join(x.tmp, "claude", "settings.json")
+	x.set("CLAUDE_CONFIG_DIR", filepath.Dir(file))
+	os.Mkdir(filepath.Dir(file), 0o755)
+	mine := `{"hooks":{"UserPromptSubmit":[{"hooks":[{"command":"mine <x>","type":"command"}]}]},"model":"m"}`
+	os.WriteFile(file, []byte(mine), 0o600)
+	test.Equal(t, x.run("hooks"), "")
+	first := store.Read(file)
+	test.Has(t, first, `"command": "tldp inbox"`, `"command": "tldp recall"`, `"matcher": "resume|clear|compact"`, `"command": "mine <x>"`, `"model": "m"`)
+	x.run("hooks")
+	test.Equal(t, store.Read(file), first) // once
+	info, _ := os.Stat(file)
+	test.Equal(t, info.Mode().Perm(), os.FileMode(0o600))
+	x.run("hooks", "--remove")
+	var was, now any
+	json.Unmarshal([]byte(mine), &was)
+	json.Unmarshal([]byte(store.Read(file)), &now)
+	test.Equal(t, fmt.Sprint(now), fmt.Sprint(was))
+	os.WriteFile(file, []byte("{oops"), 0o600)
+	test.Has(t, x.run("hooks"), "isn't valid JSON")
+	test.Equal(t, store.Read(file), "{oops")
 }

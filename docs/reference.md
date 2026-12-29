@@ -58,6 +58,7 @@ this page.
 | `tldp sent NAME` | What became of your last 10 notes to that agent: unread or picked up, and whether its list changed or it replied since. |
 | `tldp inbox [NAME]` | Prints the new notes, or nothing, and never waits. Without a name: for the pane of this terminal. Made for hooks. |
 | `tldp recall` | For a hook that runs when the agent lost its context: prints which pane it has and what is still open. |
+| `tldp hooks [--remove]` | Adds those two hooks to Claude Code's `settings.json`, or takes only those out. The rest of the file keeps its content; its keys end up in alphabetical order. |
 
 ### Watching
 

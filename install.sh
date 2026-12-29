@@ -36,6 +36,7 @@ main() {
 		if [ -f "$other" ]; then "$bin/tldp" skill > "$other"; fi
 	done
 	echo "installed $("$bin/tldp" --version) in $bin"
+	if [ -d "$HOME/.claude" ]; then echo "run 'tldp hooks' once, so Claude Code remembers its pane and reads notes it missed"; fi
 	echo "for another agent than Claude Code: https://github.com/hung-eggie-do-covergo/tldp#set-up-your-agent"
 	case ":$PATH:" in *":$bin:"*) ;; *) echo "add $bin to your PATH to use it" ;; esac
 }
