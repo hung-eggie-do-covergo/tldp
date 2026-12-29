@@ -129,7 +129,7 @@ tldp check cards "version on staging" 'curl -fsS https://staging.example.com/ver
 
 | Command | |
 | --- | --- |
-| `tldp upgrade` | Installs the latest release over this one. Open panes restart by themselves. |
+| `tldp upgrade` | Installs the latest release over this one. Open panes restart by themselves and come back to the step, tab or agent you were on; one waits while you type or have a menu open. `wait` and `changed` go on as the new version too. |
 | `tldp config` | Prints the keys and themes, and says what is wrong with `init.lua`. |
 | `tldp skill` | Prints the skill that teaches an agent to use tl;dp. |
 | `tldp badge [NAME] [--icon FILE \| --logo FILE] [--color #RRGGBB] [--material glass\|leather] [--out FILE]` | Makes a "Built with tl;dp" badge. See [Badges](badges/README.md). |

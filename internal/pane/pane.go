@@ -505,6 +505,10 @@ func (p *Pane) Lines(n, height, tick int) []string {
 
 func (p *Pane) Run() {
 	status.Short() // a pane that came here from an older version says so, even if its own list never asks
+	if at := os.Getenv(spotIn); at != "" {
+		os.Unsetenv(spotIn) // or what the pane starts would get it too
+		p.goBack(at)
+	}
 	go proc.Guard(p.poll)
 	go proc.Guard(p.watch)
 	if os.Getenv("REX_BLOCK") != "" {

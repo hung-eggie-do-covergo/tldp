@@ -277,3 +277,17 @@ func TestLettingTldpKeepTheSteps(t *testing.T) {
 	p.do("convert", nil)
 	test.Has(t, see(), "tldp keeps these steps already")
 }
+
+func TestANewVersionComesBackToWhereYouWere(t *testing.T) {
+	p, see, _, _ := stepsPane(t)
+	p.keys("\x1b[B")
+	test.Equal(t, p.atRest(), true) // a chosen step no longer keeps the pane on the old version
+	was := see()
+	test.Has(t, was, "x untick")
+	next := testPane(t)
+	next.name, next.D = p.name, p.D
+	next.goBack(p.spot())
+	test.Equal(t, test.StripAll(next.Lines(90, 40, 0)), was)
+	p.keys("x")
+	test.Equal(t, p.atRest(), false) // but what they type does
+}
