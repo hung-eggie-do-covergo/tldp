@@ -167,6 +167,7 @@ func showSteps(names []string) {
 				fmt.Println(strings.TrimSpace(s.Line))
 			}
 		}
+		fmt.Print(behind(store.Dir(name)))
 	}
 }
 

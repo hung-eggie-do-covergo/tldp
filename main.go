@@ -181,6 +181,7 @@ func main() {
 		usage(cmd)
 	}
 	do(rest[0], rest[1:])
+	fmt.Print(behind(store.Dir(rest[0])))
 	if slices.Contains([]string{"step", "done", "answered", "plan"}, cmd) {
 		maybeAnswered(store.Dir(rest[0]))
 	}

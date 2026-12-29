@@ -15,8 +15,8 @@ when its background commands end, such as Claude Code.
   nothing that will wake it, when none is marked `[~]`, or none `(you)` so that you may not know it waits for you. The agent gets the lines that are still open, so it can tick what it
   forgot. It is reminded again only after it has ticked something else. This needs a terminal that shows whether the agent is
   idle: tmux, herdr or Rex.
-  With Claude Code it also ends once if the agent hasn't edited its steps 5 minutes after you wrote to it, even while it works,
-  so new requests end up in the list.
+  With Claude Code, an agent that hasn't changed its steps 5 minutes after you wrote to it is told so with its next note or
+  `tldp` command, so new requests end up in the list. It isn't woken for that.
 - `tldp changed NAME` ends when a check changes. After a merge, or when the steps look old, it lists the open lines too.
 
 A note that is saved while nothing listens gives `tldp note` exit code 3, so the sender knows. The pane counts the unread ones.

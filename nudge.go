@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hung-eggie-do-covergo/tldp/internal/checks"
+	"github.com/hung-eggie-do-covergo/tldp/internal/cli"
 	"github.com/hung-eggie-do-covergo/tldp/internal/mux"
 	"github.com/hung-eggie-do-covergo/tldp/internal/session"
 	"github.com/hung-eggie-do-covergo/tldp/internal/status"
@@ -38,9 +39,6 @@ func (r *rest) reminder(d string) string {
 	f, jobs := filepath.Join(d, ".reminded"), r.plan.Read(at.Session, time.Now())
 	if time.Since(r.plan.Told) < restFor {
 		return ""
-	}
-	if r.plan.Told.After(edited(filepath.Join(d, "STATUS.md"))) && r.plan.Told.After(edited(f)) { // also while it works: that can take hours
-		return "(From tldp, not a note.) The user wrote since you last changed your steps. Add what they asked for, finish what is over, and go on.\n"
 	}
 	if r.who = at.Agent(r.who); r.who.State != "idle" {
 		r.idle = time.Time{}
@@ -76,6 +74,21 @@ func (r *rest) reminder(d string) string {
 		text += "Nothing listens to " + strings.Join(unheard, ", ") + ": start `tldp changed " + filepath.Base(d) + "` in the background.\n"
 	}
 	return text
+}
+
+// behind says, once for each message, that the user wrote and the list is the same 5 minutes later. It comes with what the agent
+// reads anyway, a note or what its own command prints: waking it for this would cost a whole turn.
+func behind(d string) string {
+	at, f := mux.AgentAt(d), filepath.Join(d, ".reminded")
+	if at == nil || at.ID() != mux.Here().ID() {
+		return ""
+	}
+	told := session.LastTyped(at.Session)
+	if told.IsZero() || time.Since(told) < restFor || !told.After(edited(filepath.Join(d, "STATUS.md"))) || !told.After(edited(f)) {
+		return ""
+	}
+	cli.Check(store.Write(f, reminded))
+	return "(From tldp, not a note.) The user wrote since you last changed your steps. Add what they asked for, finish what is over, and go on.\n"
 }
 
 func edited(path string) (at time.Time) {

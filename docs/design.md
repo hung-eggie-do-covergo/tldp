@@ -114,8 +114,11 @@ agent now runs in another terminal. Otherwise an abandoned `wait` could take a n
 
 `wait` can remind the agent as well:
 
-- **You wrote to it, and 5 minutes later it hasn't edited `STATUS.md`.** When you wrote comes from Claude Code's record.
 - **It has been idle for 5 minutes with steps left**, no `changed` is running, and nothing is marked `[~]` or nothing `(you)`.
+
+A second reminder doesn't wake it: **you wrote to it, and 5 minutes later it hasn't changed its steps.** When you wrote comes from Claude Code's
+record. A wake-up costs a whole turn with the whole conversation, so this line comes with what the agent reads anyway: its next note, or what its
+next `tldp` command prints.
 
 `.reminded` keeps what was ticked at that moment. The next reminder comes only after that has changed, so an agent that leaves
 something open on purpose isn't asked over and over.

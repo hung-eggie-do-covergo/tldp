@@ -49,6 +49,7 @@ func wait(d string) {
 		found, err := status.TakeNotes(d, from)
 		cli.Check(err)
 		if found {
+			fmt.Print(behind(d))
 			return
 		}
 		if text := resting.reminder(d); text != "" {
@@ -82,6 +83,7 @@ func inbox(names []string) {
 		_, from := store.Unread(d)
 		_, err := status.TakeNotes(d, from)
 		cli.Check(err)
+		fmt.Print(behind(d))
 	}
 }
 

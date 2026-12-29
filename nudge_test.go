@@ -83,13 +83,14 @@ func TestAnAgentIsToldOnceWhenItsStepsAreOlderThanYourMessage(t *testing.T) {
 	p := x.start("wait", "p")
 	wrote(`{"type":"user","timestamp":%q,"origin":{"kind":"task-notification"},"message":{"content":"done"}}`)
 	x.quiet(p, "about a message it had seen, or one from a command")
-	began := time.Now()
 	wrote(typed)
-	test.Has(t, x.end(p), "The user wrote since you last changed your steps")
-	test.Equal(t, time.Since(began) >= 300*time.Millisecond, true) // not right after the answer
-	p = x.start("wait", "p")
-	x.quiet(p, "twice about one message")
+	test.HasNot(t, x.run("list", "p"), "The user wrote") // not right after the answer
+	x.quiet(p, "by waking it, which costs a whole turn")
+	test.Has(t, x.run("list", "p"), "The user wrote since you last changed your steps") // with what it reads anyway
+	test.HasNot(t, x.run("list", "p"), "The user wrote")                                // once
 	x.value(`{"result":{"pane":{"agent":"a","agent_status":"working"}}}`)
 	wrote(`{"type":"attachment","timestamp":%q,"attachment":{"type":"queued_command","origin":{"kind":"human"}}}`)
-	test.Has(t, x.end(p), "The user wrote since you last changed your steps")
+	x.quiet(p, "by waking it, also for the next message")
+	store.AddNote(x.d, "sam", "hi")
+	test.Has(t, x.end(p), "[sam] hi", "The user wrote since you last changed your steps") // or with its next note
 }

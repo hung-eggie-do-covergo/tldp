@@ -82,8 +82,8 @@ step left waits for something or for the user's yes. A check that is already bro
 on what `tldp pr` or `tldp check` prints. If your harness doesn't tell you when a background command ends, run
 `tldp inbox <name>` between steps.
 
-`wait` also wakes you once if you stop with steps open and nothing watched, and once if the user wrote and your list is
-unchanged 5 minutes later. What you schedule with Claude Code's own tools shows in the pane by itself; anything else planned
+`wait` also wakes you once if you stop with steps open and nothing watched. If the user wrote and your list is unchanged 5
+minutes later, your next tldp command or note says so. What you schedule with Claude Code's own tools shows in the pane by itself; anything else planned
 for later goes under "## Scheduled".
 
 ## Other agents
