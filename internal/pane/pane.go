@@ -501,6 +501,7 @@ func (p *Pane) Lines(n, height, tick int) []string {
 }
 
 func (p *Pane) Run() {
+	status.Short() // a pane that came here from an older version says so, even if its own list never asks
 	go proc.Guard(p.poll)
 	go proc.Guard(p.watch)
 	if os.Getenv("REX_BLOCK") != "" {
