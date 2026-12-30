@@ -139,6 +139,15 @@ func TestTheAgentsStateReachesTheHuman(t *testing.T) {
 	p.busySince = p.busySince.Add(-(long + 1) * time.Second)
 	agent("blocked", "working", "blocked", "working", "idle", "gone")
 	test.Equal(t, *sent, []string{"the agent needs your answer", "the agent has stopped working", "the agent has exited"})
+	test.Equal(t, p.Over, false) // one look can fail
+	agent("gone")
+	test.Equal(t, p.Over, true)
+}
+
+func TestAPaneOpenedForAnAgentThatLeftStays(t *testing.T) {
+	p, _, agent := alertPane(t)
+	agent("gone", "gone", "gone")
+	test.Equal(t, p.Over, false) // you opened it to read what it did
 }
 
 func TestQuietWhenLookingOrSwitchedOff(t *testing.T) {

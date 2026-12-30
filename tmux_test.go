@@ -163,7 +163,7 @@ func TestTmuxTabPokeAndAgentGone(t *testing.T) {
 	x.shows(view, "press Enter there")
 	test.Has(t, x.tmux("capture-pane", "-p", "-J", "-t", x.agent), "tldp wait p")
 	x.tmux("respawn-pane", "-k", "-t", x.agent, "sh")
-	x.shows(view, "agent gone")
+	x.until("the pane to leave with its agent", func() bool { return len(strings.Fields(x.tmux("list-windows", "-F", "#{window_id}"))) == 1 })
 }
 
 func TestTmuxAPaneOpenedBeforeItsAgent(t *testing.T) {

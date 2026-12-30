@@ -33,6 +33,9 @@ you something or has exited.
 
 An agent restarted in a new terminal links itself the next time it runs either command.
 
+When the agent exits, or its terminal closes, its pane closes too. `tldp NAME` opens it again to read what it did, and that one
+stays.
+
 ### After a compaction
 
 When Claude Code compacts, clears or resumes a session, the agent can forget that it has a pane: its list goes stale, or it opens

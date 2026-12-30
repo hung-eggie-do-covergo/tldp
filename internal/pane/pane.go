@@ -60,6 +60,7 @@ type Pane struct {
 	lookNow   chan bool
 	program   Program
 	renew     bool   // it ends to restart as a new version
+	met       bool   // its agent was there, so it can leave
 	newer     string // a release that is newer than this
 
 	home     string // the pane's own name, while it shows another agent's
@@ -112,6 +113,11 @@ func (p *Pane) notifyAs(name, text string) {
 func (p *Pane) agentChanged(old, new *mux.Who) {
 	if new.State == "working" && p.busySince.IsZero() {
 		p.busySince = time.Now()
+	}
+	if new.State != "gone" {
+		p.met = true
+	} else if p.met && p.home == "" && old != nil && old.State == "gone" { // twice: one failed look is no exit
+		p.Over = true // a pane without its agent shows nothing that still changes
 	}
 	if old == nil || old.State == new.State {
 		return
