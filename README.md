@@ -60,11 +60,20 @@ One real run, for a change across three repos with a PR in each:
 
 Eight review comments in five minutes, for one key press.
 
+## The list outlives the context
+
+A long session gets compacted, or you clear it to start fresh. The agent forgets; the pane doesn't. Its steps, checks, notes
+and scratch pad are files on disk, and the moment Claude Code compacts, clears or resumes, tl;dp tells the agent which pane is
+its own and what is still open. It picks up at the next step, and you don't explain the job twice.
+
+So clear as often as you like: a fresh context for the agent, the same list for you.
+
 ## What you get
 
 - **An agent that wakes itself** when CI, a PR or any command you watch changes.
 - **A poke for you** when it needs an answer, or your PR has news.
 - **Everything at a glance:** what the work is about, steps, PRs, checks and scheduled tasks.
+- **A list that survives `/clear`** and compaction: the agent is told its open steps again and goes on.
 - **Answer its questions** and permission prompts from the pane.
 - **Notes** to the agent, from you or from another agent.
 - **A scratch pad** you share with it, for the links and commands you keep looking up.
@@ -105,8 +114,8 @@ Or download it from the [releases](https://github.com/hung-eggie-do-covergo/tldp
 This puts `tldp` in `~/.local/bin`, and teaches Claude Code to use it, if you have that. The pane says when there is a newer
 release; `tldp upgrade` or a click installs it, and open panes restart as that by themselves.
 
-In a long session, Claude Code compacts its context and can forget the pane, or stop listening for notes. Two hooks tell it
-again, and `tldp hooks` adds them to your Claude Code settings ([what they do](docs/guide.md#after-a-compaction)).
+To have the agent [keep its list across a clear or a compaction](#the-list-outlives-the-context), and keep listening for
+notes, run `tldp hooks`. It adds two hooks to your Claude Code settings ([what they do](docs/guide.md#after-a-compaction)).
 
 ### Set up your agent
 
