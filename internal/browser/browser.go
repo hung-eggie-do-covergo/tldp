@@ -30,7 +30,15 @@ type Page struct {
 	}
 	Paused bool
 	Doing  string
-	Hand   Hand // the agent's cursor
+	Hand   Hand  // the agent's cursor
+	Tabs   []Tab // every tab of that terminal; none from an older rex-browser
+}
+
+// Tab is one tab of an agent. Main is the one in Page.Tab and the picture.
+type Tab struct {
+	Title, URL, Agent string
+	Main              bool
+	Ask               string // what its agent waits for the human to do there
 }
 
 // Hand is a place on the page, as a part of its width and height.

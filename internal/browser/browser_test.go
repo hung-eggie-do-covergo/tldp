@@ -39,7 +39,7 @@ func TestTalkingToTheBrowser(t *testing.T) {
 		json.NewDecoder(r.Body).Decode(&got)
 		switch fmt.Sprint(got) {
 		case "{state block:1 []}":
-			fmt.Fprintln(w, `{"ok":{"tab":{"title":"Settings","url":"https://a.b/c"},"ask":{"message":"Sign in","step":"s1"},"hand":{"x":0.5,"y":0.25}}}`)
+			fmt.Fprintln(w, `{"ok":{"tab":{"title":"Settings","url":"https://a.b/c"},"ask":{"message":"Sign in","step":"s1"},"hand":{"x":0.5,"y":0.25},"tabs":[{"title":"Settings","main":true,"active":true},{"title":"Sign in","url":"https://c.d/","agent":"two","ask":"Sign in here"}]}}`)
 		case "{state block:2 []}":
 			fmt.Fprintln(w, `{"ok":{}}`)
 		case "{picture block:1 []}", "{picture block:1 [old]}":
@@ -54,6 +54,7 @@ func TestTalkingToTheBrowser(t *testing.T) {
 	}))
 	page := Of("block:1")
 	test.Equal(t, []string{page.Tab.Title, page.Ask.Message, page.Ask.Step, fmt.Sprint(page.Hand)}, []string{"Settings", "Sign in", "s1", "{0.5 0.25}"})
+	test.Equal(t, page.Tabs, []Tab{{Title: "Settings", Main: true}, {Title: "Sign in", URL: "https://c.d/", Agent: "two", Ask: "Sign in here"}})
 	test.Equal(t, Of("block:2") == nil, true)
 	id, img := Picture("block:1", "old")
 	test.Equal(t, id+fmt.Sprint(img.Bounds()), "new(0,0)-(80,50)")

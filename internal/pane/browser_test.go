@@ -79,6 +79,21 @@ func TestAnsweringTheBrowser(t *testing.T) {
 	test.HasNot(t, store.Read(filepath.Join(p.D, "INBOX.md")), "done my part")
 }
 
+func TestTheOtherTabs(t *testing.T) {
+	p := browsing(t)
+	test.HasNot(t, p.see(t, 80, 50), "·") // an older rex-browser sends none, and one tab is as before
+	p.page.Tabs = []browser.Tab{
+		{Title: "Settings", URL: "https://a.b/c", Agent: "claude", Main: true},
+		{Title: "Docs", URL: "https://b.example/x", Agent: "claude"},
+		{Title: "Login", URL: "https://c.example/login", Agent: "two", Ask: "Sign in here"},
+	}
+	seen := p.see(t, 80, 50)
+	test.Has(t, seen, "● two: Sign in here", "· Docs  b.example")
+	test.Equal(t, strings.Index(seen, "● two") < strings.Index(seen, "· Docs"), true)
+	test.Equal(t, strings.Count(seen, "Settings"), 1)
+	test.HasNot(t, seen, "Login")
+}
+
 func TestNoBrowserOutsideRex(t *testing.T) {
 	p := browsing(t)
 	t.Setenv("REX_BLOCK", "")

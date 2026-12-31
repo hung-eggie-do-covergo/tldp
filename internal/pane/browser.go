@@ -138,17 +138,14 @@ func (f Frame) browser() (lines []string) {
 	} else {
 		lines = append(lines, f.onPage(n)...)
 	}
+	lines = append(lines, f.otherTabs(n)...)
 	return f.card("Browser", "do:browser_small", []ui.Hint{{b.CloseKey, "close"}, {b.SmallKey, map[bool]string{true: "picture", false: "hide"}[b.Small]}, {b.OpenKey, "open"}}, lines)
 }
 
 // onPage says in n columns where the agent is, and what it does or needs there.
 func (f Frame) onPage(n int) (lines []string) {
 	b := f.Browser
-	site := b.Tab.URL
-	if at, err := url.Parse(site); err == nil && at.Host != "" {
-		site = at.Host
-	}
-	site = str.Clean(site)
+	site := siteOf(b.Tab.URL)
 	title := str.Short(str.Or(str.Clean(b.Tab.Title), site), n)
 	lines = []string{ui.Clickable("do:browser", ui.Paint(title, "title")), ui.Paint(str.Short(site, n), "dim")}
 	switch {
@@ -159,6 +156,49 @@ func (f Frame) onPage(n int) (lines []string) {
 		lines = append(lines, ui.Paint(str.Short("you have it, the agent waits", n), "warn"))
 	case b.Doing != "":
 		lines = append(lines, ui.Paint(f.spin, "warn")+" "+str.Short(str.Clean(b.Doing), n-2))
+	}
+	return
+}
+
+// siteOf gives the host of an address, or all of it without one.
+func siteOf(address string) string {
+	if at, err := url.Parse(address); err == nil && at.Host != "" {
+		address = at.Host
+	}
+	return str.Clean(address)
+}
+
+// otherTabs gives a line for each tab that is not in the picture, those that ask for the human first.
+func (f Frame) otherTabs(n int) (lines []string) {
+	main := ""
+	for _, t := range f.Browser.Tabs {
+		if t.Main {
+			main = t.Agent
+		}
+	}
+	for _, asks := range []bool{true, false} {
+		for _, t := range f.Browser.Tabs {
+			if t.Main || (t.Ask != "") != asks {
+				continue
+			}
+			site := siteOf(t.URL)
+			name := str.Or(str.Clean(t.Title), site)
+			if asks { // the question says where, so the title would only repeat it
+				name = str.Clean(t.Ask)
+			}
+			if t.Agent != main { // another agent in the same terminal
+				name = str.Clean(t.Agent) + ": " + name
+			}
+			if asks {
+				lines = append(lines, ui.Paint("● "+str.Short(name, n-2), "warn"))
+				continue
+			}
+			line := "· " + str.Short(name, n-2)
+			if room := n - str.Size(line) - 2; room >= 8 && site != name {
+				line += "  " + ui.Paint(str.Short(site, room), "dim")
+			}
+			lines = append(lines, line)
+		}
 	}
 	return
 }
